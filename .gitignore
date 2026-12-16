@@ -1,0 +1,24 @@
+# Dependencias y builds
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Cloudflare / secretos locales (nunca al repo)
+.wrangler/
+.dev.vars
+.env*
+
+# Zips originales de terceros (se verifican por SHA-256, no se versionan)
+vendor/
+
+# Salida generada por `pnpm assets:build`
+.assets-cache/
+apps/web/public/assets/kenney/
+
+# Datos personales del dueño que se importan en local (p. ej. local/javier.myzum.yaml)
+local/*
+!local/README.md
+
+# Worktrees de sesiones de Claude Code
+.claude/worktrees/
