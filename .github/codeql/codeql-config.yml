@@ -1,12 +1,14 @@
 name: Myzum CodeQL
 
-# Exclusiones revisadas. Cada una lleva su justificación y debe revisarse si cambia el
-# código afectado.
-query-filters:
-  # js/file-access-to-http avisa de peticiones de red construidas con datos leídos de
-  # disco (riesgo: exfiltrar archivos). El único caso es tools/assets (assets:fetch):
-  # solo el nombre del zip del lockfile revisado forma parte de la URL, el host debe
-  # estar en ALLOWED_DOWNLOAD_HOSTS (también tras redirecciones) y el contenido se
-  # verifica por SHA-256. El worker no tiene acceso a disco. Ver THREAT_MODEL T39.
-  - exclude:
-      id: js/file-access-to-http
+# Todas las reglas de `security-extended` están activas en todo el repo. La única
+# excepción es UN archivo, no una regla (ADR 0013):
+#
+# tools/assets/src/lib/fetch-pack.ts es un script de desarrollo que no se despliega
+# (`pnpm assets:fetch`). Construye la URL de descarga con el nombre del zip que lee del
+# lockfile revisado, y CodeQL lo marca como js/file-access-to-http. Mitigaciones:
+#   - solo hosts de ALLOWED_DOWNLOAD_HOSTS, por https y sin credenciales ni puertos,
+#     comprobado también tras las redirecciones (tests en tools/assets/test/);
+#   - el contenido descargado se verifica por SHA-256 antes de usarse.
+# Revisa esta excepción si el archivo cambia de propósito o empieza a enviar datos.
+paths-ignore:
+  - tools/assets/src/lib/fetch-pack.ts
