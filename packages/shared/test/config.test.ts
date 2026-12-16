@@ -41,8 +41,8 @@ describe('PageConfig v1', () => {
   });
 
   it.each([
-    ['carácter bidi (Trojan Source)', 'Ada‮nimdA'],
-    ['carácter de anchura cero', 'Ada​Demo'],
+    ['carácter bidi (Trojan Source)', 'Ada\u202EnimdA'],
+    ['carácter de anchura cero', 'Ada\u200BDemo'],
     ['control', 'Ada\u0007'],
     ['vacío tras recortar', '   '],
     ['demasiado largo', 'x'.repeat(61)],
