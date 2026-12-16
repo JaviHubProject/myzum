@@ -1,0 +1,33 @@
+# Licencias de los assets
+
+Cada archivo gráfico, 3D, tipográfico o de audio del repositorio, incluidos los que genera
+`pnpm assets:build`, debe estar cubierto por una fila de esta tabla. El CI ejecuta
+`pnpm assets:check` y **falla** si encuentra un asset sin entrada, una entrada incompleta
+o una licencia fuera de la lista permitida: `CC0-1.0`, `MIT`, `OFL-1.1` y `CC-BY-4.0`
+(esta última exige crédito en [CREDITS.md](CREDITS.md)).
+
+Formato: la primera columna es un glob entre comillas invertidas, relativo a la raíz del
+repo. Ver [docs/assets.md](docs/assets.md).
+
+<!-- assets:begin -->
+
+| Ruta (glob)                                      | Nombre                                       | Autor                  | Licencia | Origen                                   |
+| ------------------------------------------------ | -------------------------------------------- | ---------------------- | -------- | ---------------------------------------- |
+| `assets/brand/**`                                | Logo e icono de Myzum                        | Javier Conde           | MIT      | Este repositorio                         |
+| `prototipos/oficina-3d/m/**`                     | Furniture Kit 2.0 (convertido a glTF JSON)   | Kenney (www.kenney.nl) | CC0-1.0  | https://kenney.nl/assets/furniture-kit   |
+| `prototipos/oficina-3d/c/**`                     | Mini Characters 2.0 (convertido a glTF JSON) | Kenney (www.kenney.nl) | CC0-1.0  | https://kenney.nl/assets/mini-characters |
+| `apps/web/public/assets/kenney/*/furniture.glb`  | Furniture Kit 2.0 (optimizado)               | Kenney (www.kenney.nl) | CC0-1.0  | https://kenney.nl/assets/furniture-kit   |
+| `apps/web/public/assets/kenney/*/characters/**`  | Mini Characters 2.0 (optimizado)             | Kenney (www.kenney.nl) | CC0-1.0  | https://kenney.nl/assets/mini-characters |
+| `apps/web/public/assets/kenney/*/accessories/**` | Mini Characters 2.0, accesorios (optimizado) | Kenney (www.kenney.nl) | CC0-1.0  | https://kenney.nl/assets/mini-characters |
+
+<!-- assets:end -->
+
+## Packs de origen
+
+| Pack                   | Versión | Archivo                      | SHA-256                                                            |
+| ---------------------- | ------- | ---------------------------- | ------------------------------------------------------------------ |
+| Kenney Furniture Kit   | 2.0     | `kenney_furniture-kit.zip`   | `e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0` |
+| Kenney Mini Characters | 2.0     | `kenney_mini-characters.zip` | `add348e98ab9e23d9973c4740ef2c5cceb229c742106aca2d56b30a8f1241bb7` |
+
+Los hashes de referencia están en `tools/assets/assets.lock.json`. Esta tabla es solo
+informativa.

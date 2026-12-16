@@ -48,6 +48,11 @@ export default tseslint.config(
     },
   },
   {
+    // En tests se permite `!` para acceder a fixtures conocidos sin ruido.
+    files: ['**/test/**', '**/*.test.ts'],
+    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
+  },
+  {
     // El servidor nunca debe poder generar ni temporizar actividad simulada:
     // así el modo simulación no tiene side channels por construcción (ADR 0005).
     files: ['apps/worker/**'],

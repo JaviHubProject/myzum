@@ -1,0 +1,70 @@
+{
+  "$comment": "Modelos de Kenney que necesita el preset web-app. Fuente de verdad para `pnpm assets:build`; la definición del preset (M1) debe usar solo estos ids.",
+  "preset": "web-app",
+  "furniture": {
+    "pack": "kenney-furniture-kit",
+    "models": [
+      "bear",
+      "bookcaseClosed",
+      "bookcaseClosedWide",
+      "bookcaseOpen",
+      "books",
+      "cabinetTelevision",
+      "cardboardBoxClosed",
+      "cardboardBoxOpen",
+      "chairDesk",
+      "coatRackStanding",
+      "computerKeyboard",
+      "computerMouse",
+      "computerScreen",
+      "desk",
+      "deskCorner",
+      "floorFull",
+      "kitchenCabinet",
+      "kitchenCoffeeMachine",
+      "kitchenFridgeSmall",
+      "lampRoundTable",
+      "lampSquareFloor",
+      "laptop",
+      "loungeSofa",
+      "plantSmall1",
+      "plantSmall2",
+      "pottedPlant",
+      "radio",
+      "rugRectangle",
+      "rugRound",
+      "rugSquare",
+      "sideTable",
+      "speaker",
+      "tableCoffee",
+      "televisionModern",
+      "trashcan",
+      "wall",
+      "wallDoorway",
+      "wallHalf",
+      "wallWindow"
+    ]
+  },
+  "characters": {
+    "pack": "kenney-mini-characters",
+    "models": [
+      "character-female-a",
+      "character-female-d",
+      "character-male-a",
+      "character-male-c",
+      "character-robot",
+      "character-worker"
+    ],
+    "accessories": ["aid-glasses", "shield-round"],
+    "animations": [
+      "static",
+      "idle",
+      "walk",
+      "sprint",
+      "sit",
+      "interact-right",
+      "emote-yes",
+      "emote-no"
+    ]
+  }
+}

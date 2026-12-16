@@ -1,0 +1,30 @@
+{
+  "$comment": "Packs de terceros fijados por SHA-256. Cambiar un hash exige revisar el contenido del pack nuevo y su licencia (ver docs/assets.md).",
+  "lockVersion": 1,
+  "packs": [
+    {
+      "id": "kenney-furniture-kit",
+      "name": "Furniture Kit",
+      "version": "2.0",
+      "author": "Kenney (www.kenney.nl)",
+      "license": "CC0-1.0",
+      "sourcePage": "https://kenney.nl/assets/furniture-kit",
+      "file": "kenney_furniture-kit.zip",
+      "url": null,
+      "sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+      "modelsDir": "Models/GLTF format/"
+    },
+    {
+      "id": "kenney-mini-characters",
+      "name": "Mini Characters",
+      "version": "2.0",
+      "author": "Kenney (www.kenney.nl)",
+      "license": "CC0-1.0",
+      "sourcePage": "https://kenney.nl/assets/mini-characters",
+      "file": "kenney_mini-characters.zip",
+      "url": null,
+      "sha256": "add348e98ab9e23d9973c4740ef2c5cceb229c742106aca2d56b30a8f1241bb7",
+      "modelsDir": "Models/GLB format/"
+    }
+  ]
+}
