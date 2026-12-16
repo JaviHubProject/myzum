@@ -1,14 +1,7 @@
 name: Myzum CodeQL
 
-# Todas las reglas de `security-extended` están activas en todo el repo. La única
-# excepción es UN archivo, no una regla (ADR 0013):
-#
-# tools/assets/src/lib/fetch-pack.ts es un script de desarrollo que no se despliega
-# (`pnpm assets:fetch`). Construye la URL de descarga con el nombre del zip que lee del
-# lockfile revisado, y CodeQL lo marca como js/file-access-to-http. Mitigaciones:
-#   - solo hosts de ALLOWED_DOWNLOAD_HOSTS, por https y sin credenciales ni puertos,
-#     comprobado también tras las redirecciones (tests en tools/assets/test/);
-#   - el contenido descargado se verifica por SHA-256 antes de usarse.
-# Revisa esta excepción si el archivo cambia de propósito o empieza a enviar datos.
-paths-ignore:
-  - tools/assets/src/lib/fetch-pack.ts
+# Todas las reglas de `security-extended` analizan todo el repo, sin exclusiones de reglas
+# ni de rutas. La única alerta aceptada (js/file-access-to-http en
+# tools/assets/src/lib/fetch-pack.ts) se descarta a mano en code scanning como
+# "won't fix", con su justificación (ADR 0013); así el resto de reglas sigue
+# analizando ese archivo y cualquier alerta nueva en él vuelve a aparecer.
