@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Myzum · Oficina 3D</title>
+<meta name="claude:search" content="Prototipo de oficina isométrica en 3D low-poly para el portfolio Myzum: seis salas (frontend, backend, base de datos, auth, CI/CD y seguridad) con muebles y personajes animados que trabajan sentados, van a por café y reaccionan a eventos simulados de un pipeline. Se puede girar la cámara, activar un filtro pixel art y pulsar a un agente para ver su ficha. Estilo parecido a Habbo o a un juego de gestión.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#2a1450;--bg2:#0f0819;--ink:#f4f0ff;--acc:#ffd24a;--panel:#140c24ee;--line:#ffffff1f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,var(--bg),var(--bg2));color:var(--ink);font:15px/1.45 Outfit,system-ui,sans-serif}
+button{font:inherit;color:inherit;background:#ffffff14;border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:hover{background:#ffffff24}button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button[aria-pressed=true]{background:var(--acc);color:#1b1230;border-color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#app{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 320px}
+#stage{position:relative;overflow:hidden}
+#stage canvas{display:block;width:100%!important;height:100%!important}
+#stage.pixel canvas{image-rendering:pixelated}
+#top{position:absolute;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+#top>*{pointer-events:auto}
+#title{display:flex;align-items:center;gap:10px;margin-right:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px 6px 8px}
+#title b{font-size:18px;font-weight:800}
+#title span{font-size:13px;opacity:.75}
+.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:#ffd24a26;color:var(--acc);border:1px solid #ffd24a66}
+#loading{position:absolute;inset:0;display:grid;place-items:center;font-size:16px}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;background:#0f0819cc;border:1px solid var(--line)}
+.bubble{position:absolute;transform:translate(-50%,-100%);max-width:200px;font-size:12px;font-weight:600;padding:6px 10px;border-radius:12px;background:#fff;color:#1b1230;box-shadow:0 6px 16px #0006}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#fff}
+.room{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:800;letter-spacing:.02em;padding:3px 9px;border-radius:8px;background:#0f0819b3;color:#fff;white-space:nowrap}
+#hint{position:absolute;left:12px;bottom:12px;font-size:12px;opacity:.75;background:var(--panel);padding:6px 10px;border-radius:10px}
+#side{background:#10091ef2;border-left:1px solid var(--line);padding:16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+#side h2{margin:0;font-size:17px}
+#side .box{background:#ffffff0a;border:1px solid var(--line);border-radius:12px;padding:12px}
+#side p{margin:6px 0 0;font-size:14px}
+.ev{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.ev button{font-size:13px;padding:8px}
+#log{margin:8px 0 0;padding-left:18px;font-size:13px;opacity:.9}
+#credits{font-size:12px;opacity:.6;margin:0}
+@media(max-width:820px){#app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 40%}#side{border-left:0;border-top:1px solid var(--line)}#title span{display:none}}
+</style>
+<div id="app">
+  <div id="stage">
+    <div id="loading">Cargando la oficina…</div>
+    <div id="labels"></div>
+    <div id="top">
+      <div id="title"><svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><path d="M14 14h14l10 12-10 12H14l10-12zM50 50H36L26 38l10-12h14L40 38z" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></svg><b>Roost</b><span>Oficina en Myzum</span></div>
+      <span class="badge" id="mode">Simulación · datos de ejemplo</span>
+      <button id="rotL" aria-label="Girar cámara a la izquierda">⟲</button>
+      <button id="rotR" aria-label="Girar cámara a la derecha">⟳</button>
+      <button id="pix" aria-pressed="false">Filtro pixel</button>
+    </div>
+    <div id="hint">Rueda para zoom · pulsa un agente para abrir su Lens</div>
+  </div>
+  <aside id="side">
+    <div class="box" id="lens"><h2>Lens</h2><p>Pulsa a un agente para ver qué parte de Roost representa y su estado.</p></div>
+    <div class="box"><h2>Simular eventos</h2>
+      <div class="ev"><button data-ev="push">Push a main</button><button data-ev="fail">Fallo del pipeline</button><button data-ev="cve">CVE crítica</button><button data-ev="calm">Volver a la calma</button></div></div>
+    <div class="box"><h2>Registro</h2><ol id="log" reversed></ol></div>
+    <p id="credits">Muebles y personajes: Kenney (kenney.nl), licencia CC0. Racks, cinta de builds y baliza hechos en código.</p>
+  </aside>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const $=s=>document.querySelector(s);
+const stage=$('#stage'),labels=$('#labels');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- Renderer, escena, cámara ----------
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+renderer.setClearColor(0x000000,0);
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const W=12,D=8,CX=W/2,CZ=D/2;
+const cam=new THREE.OrthographicCamera(-1,1,1,-1,0.1,200);
+let camAngle=Math.PI/4,camTarget=Math.PI/4,zoom=1,pixel=false;
+function placeCam(){const r=22;cam.position.set(CX+Math.sin(camAngle)*r,r*0.82,CZ+Math.cos(camAngle)*r);cam.lookAt(CX,0.2,CZ)}
+function resize(){const b=stage.getBoundingClientRect();renderer.setPixelRatio(pixel?0.34:Math.min(devicePixelRatio,2));renderer.setSize(b.width,b.height,false);
+  const asp=b.width/b.height,v=(asp<1.2?8.2:6.3)/zoom;cam.left=-v*asp;cam.right=v*asp;cam.top=v;cam.bottom=-v;cam.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(stage);
+
+scene.add(new THREE.HemisphereLight(0xf3eaff,0x3a2a55,1.35));
+const sun=new THREE.DirectionalLight(0xfff4e0,2.1);sun.position.set(CX+7,14,CZ+9);sun.target.position.set(CX,0,CZ);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:1,far:40});sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.02;
+scene.add(sun,sun.target);
+
+// ---------- Rejilla y A* ----------
+const C=0.25,GW=W/C,GH=D/C,blocked=new Uint8Array(GW*GH);
+const cell=(x,z)=>[Math.floor(x/C),Math.floor(z/C)];
+function blockRect(x0,z0,x1,z1){const[a,b]=cell(x0,z0),[c,d]=cell(x1-1e-4,z1-1e-4);for(let i=Math.max(0,a);i<=Math.min(GW-1,c);i++)for(let j=Math.max(0,b);j<=Math.min(GH-1,d);j++)blocked[j*GW+i]=1}
+function astar(sx,sz,tx,tz){
+  let[si,sj]=cell(sx,sz),[ti,tj]=cell(tx,tz);const N=GW*GH,g=new Float32Array(N).fill(1e9),f=new Float32Array(N).fill(1e9),from=new Int32Array(N).fill(-1),closed=new Uint8Array(N);
+  const S=sj*GW+si,T=tj*GW+ti,h=(i,j)=>{const dx=Math.abs(i-ti),dz=Math.abs(j-tj);return Math.max(dx,dz)+0.414*Math.min(dx,dz)};
+  g[S]=0;f[S]=h(si,sj);const open=[S];
+  while(open.length){let bi=0;for(let k=1;k<open.length;k++)if(f[open[k]]<f[open[bi]])bi=k;const cur=open.splice(bi,1)[0];
+    if(cur===T)break;closed[cur]=1;const ci=cur%GW,cj=(cur/GW)|0;
+    for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ni=ci+di,nj=cj+dj;if(ni<0||nj<0||ni>=GW||nj>=GH)continue;const n=nj*GW+ni;
+      if(closed[n]||(blocked[n]&&n!==T))continue;if(di&&dj&&(blocked[cj*GW+ni]||blocked[nj*GW+ci]))continue;
+      const ng=g[cur]+(di&&dj?1.414:1);if(ng<g[n]){g[n]=ng;f[n]=ng+h(ni,nj);from[n]=cur;if(!open.includes(n))open.push(n)}}}
+  if(from[T]<0&&S!==T)return[{x:tx,z:tz}];
+  const cells=[];for(let c=T;c!==-1&&c!==S;c=from[c])cells.push(c);cells.reverse();
+  const pts=[];let pd=null;cells.forEach((c,k)=>{const i=c%GW,j=(c/GW)|0,prev=k?cells[k-1]:S,d=c-prev;if(d!==pd&&k)pts.push({x:((prev%GW)+.5)*C,z:(((prev/GW)|0)+.5)*C});pd=d});
+  pts.push({x:tx,z:tz});return pts}
+
+// ---------- Carga de modelos ----------
+const loader=new GLTFLoader(),cache={},boxes={};
+async function load(n){if(!cache[n]){cache[n]=loader.loadAsync(n).then(g=>{g.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});boxes[n]=new THREE.Box3().setFromObject(g.scene);return g})}return cache[n]}
+async function place(name,x,z,rot=0,opt={}){
+  const g=await load('m/'+name+'.json'),b=boxes['m/'+name+'.json'],ctr=b.getCenter(new THREE.Vector3());
+  const inner=g.scene.clone(),grp=new THREE.Group();inner.position.set(-ctr.x,-b.min.y,-ctr.z);grp.add(inner);
+  grp.position.set(x,opt.y||0,z);grp.rotation.y=rot;if(opt.s)grp.scale.setScalar(opt.s);scene.add(grp);
+  if(opt.block!==false&&!opt.y){const sz=b.getSize(new THREE.Vector3()),sw=Math.abs(Math.sin(rot))>.5,w=(sw?sz.z:sz.x)*(opt.s||1)/2,d=(sw?sz.x:sz.z)*(opt.s||1)/2;blockRect(x-w,z-d,x+w,z+d)}
+  return grp}
+
+// ---------- Salas ----------
+const rooms=[
+ {id:'front',n:'Frontend',x:0,z:0,c:'#5b7fe0'},{id:'back',n:'Backend',x:4,z:0,c:'#3fa595'},{id:'db',n:'Base de datos',x:8,z:0,c:'#8b6bd6'},
+ {id:'auth',n:'Auth y secretos',x:0,z:4,c:'#d7a43c'},{id:'ci',n:'CI/CD',x:4,z:4,c:'#e0794a'},{id:'sec',n:'Seguridad',x:8,z:4,c:'#d04a5a'}];
+const R=id=>rooms.find(r=>r.id===id);
+const floorMats={};
+function floorTex(hex){const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d'),c=new THREE.Color(hex);
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++){const k=(i+j)%2?0.8:0.88;x.fillStyle='#'+c.clone().multiplyScalar(k).getHexString();x.fillRect(i*16,j*16,16,16)}
+  const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);t.magFilter=THREE.NearestFilter;return t}
+// base del edificio
+const base=new THREE.Mesh(new THREE.BoxGeometry(W+0.3,0.3,D+0.3),new THREE.MeshStandardMaterial({color:0x1d1233,roughness:.9}));base.position.set(CX,-0.15,CZ);base.receiveShadow=true;scene.add(base);
+rooms.forEach(r=>{const m=new THREE.MeshStandardMaterial({map:floorTex(r.c),roughness:.85});floorMats[r.id]=m;
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(4,4),m);p.rotation.x=-Math.PI/2;p.position.set(r.x+2,0.002,r.z+2);p.receiveShadow=true;scene.add(p)});
+// tabiques bajos con puertas
+const partMat=new THREE.MeshStandardMaterial({color:0xeee8f6,roughness:.6}),glassMat=new THREE.MeshStandardMaterial({color:0xbfe3ff,transparent:true,opacity:.28,roughness:.1});
+function segment(x0,z0,x1,z1){const len=Math.hypot(x1-x0,z1-z0),alongX=Math.abs(x1-x0)>0;
+  const low=new THREE.Mesh(new THREE.BoxGeometry(alongX?len:0.08,0.32,alongX?0.08:len),partMat);low.position.set((x0+x1)/2,0.16,(z0+z1)/2);low.castShadow=low.receiveShadow=true;scene.add(low);
+  const gl=new THREE.Mesh(new THREE.BoxGeometry(alongX?len:0.03,0.38,alongX?0.03:len),glassMat);gl.position.set((x0+x1)/2,0.51,(z0+z1)/2);scene.add(gl);
+  blockRect(Math.min(x0,x1)-0.06,Math.min(z0,z1)-0.06,Math.max(x0,x1)+0.06,Math.max(z0,z1)+0.06)}
+[[4,0,4,1.4],[4,2.4,4,5.4],[4,6.4,4,8],[8,0,8,1.4],[8,2.4,8,5.4],[8,6.4,8,8],[0,4,1.4,4],[2.4,4,5.4,4],[6.4,4,9.4,4],[10.4,4,12,4]].forEach(s=>segment(...s));
+
+// ---------- Objetos hechos en código ----------
+const anim=[];// funciones que se llaman cada frame
+const ledMats={g:new THREE.MeshBasicMaterial({color:0x3dff8a}),a:new THREE.MeshBasicMaterial({color:0xffc94a}),r:new THREE.MeshBasicMaterial({color:0xff3b4f}),off:new THREE.MeshBasicMaterial({color:0x223})};
+const racks={};
+function rack(x,z,room,rot=0,h=1.05){const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(0.5,h,0.45),new THREE.MeshStandardMaterial({color:0x4a5268,roughness:.45,metalness:.35}));body.position.y=h/2;body.castShadow=body.receiveShadow=true;g.add(body);
+  const leds=[];for(let r=0;r<7;r++)for(let c=0;c<3;c++){const l=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.04,0.012),ledMats.g);l.position.set(-0.13+c*0.11,0.15+r*0.12,0.229);g.add(l);leds.push(l)}
+  const slot=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.02,0.01),new THREE.MeshStandardMaterial({color:0x111}));for(let r=0;r<7;r++){const s=slot.clone();s.position.set(0,0.12+r*0.12,0.226);g.add(s)}
+  g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);blockRect(x-0.27,z-0.25,x+0.27,z+0.25);(racks[room]=racks[room]||[]).push(...leds);return g}
+function screenGlow(grp,color,w=0.34,h=0.22,y=0.17,zoff=0.052){const m=new THREE.MeshBasicMaterial({color});const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);p.position.set(0,y,zoff);grp.add(p);return m}
+// cinta de builds en CI/CD
+const belt={speed:0.35,boxes:[],stopped:false};
+async function buildBelt(x0,x1,z){const len=x1-x0;
+  const frame=new THREE.Mesh(new THREE.BoxGeometry(len,0.16,0.42),new THREE.MeshStandardMaterial({color:0x3b3f4c,roughness:.5,metalness:.4}));frame.position.set((x0+x1)/2,0.08,z);frame.castShadow=frame.receiveShadow=true;scene.add(frame);
+  const top=new THREE.Mesh(new THREE.BoxGeometry(len,0.02,0.34),new THREE.MeshStandardMaterial({color:0x15151c,roughness:.95}));top.position.set((x0+x1)/2,0.17,z);scene.add(top);
+  blockRect(x0,z-0.24,x1,z+0.24);
+  for(let i=0;i<4;i++){const b=await place('cardboardBoxClosed',x0+0.2+i*len/4,z,0,{y:0.18,s:0.8,block:false});belt.boxes.push(b)}
+  anim.push(dt=>{if(belt.stopped)return;belt.boxes.forEach(b=>{b.position.x+=belt.speed*dt;if(b.position.x>x1-0.15)b.position.x=x0+0.15})})}
+// baliza de alarma
+const beacon={on:false};
+function buildBeacon(x,z){const g=new THREE.Group();const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,1.1),partMat);pole.position.y=0.55;g.add(pole);
+  beacon.mat=new THREE.MeshStandardMaterial({color:0x661a22,emissive:0xff2a3d,emissiveIntensity:0,transparent:true,opacity:.95});
+  const lamp=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.15,0.24,16),beacon.mat);lamp.position.y=1.22;g.add(lamp);
+  beacon.light=new THREE.PointLight(0xff2a3d,0,7,1.2);beacon.light.position.set(0.6,1.3,0.8);g.add(beacon.light);
+  g.position.set(x,0,z);scene.add(g);blockRect(x-0.1,z-0.1,x+0.1,z+0.1)}
+// caja fuerte
+function vault(x,z){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.6,0.5),new THREE.MeshStandardMaterial({color:0x9aa3b5,roughness:.35,metalness:.55}));b.position.y=0.3;b.castShadow=b.receiveShadow=true;g.add(b);
+  const d=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.03,20),new THREE.MeshStandardMaterial({color:0xd7a43c,metalness:.8,roughness:.3}));d.rotation.x=Math.PI/2;d.position.set(0.06,0.34,0.26);g.add(d);
+  const h=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.16,0.03),d.material);h.position.set(-0.17,0.3,0.27);g.add(h);
+  g.position.set(x,0,z);scene.add(g);blockRect(x-0.3,z-0.27,x+0.3,z+0.27)}
+
+// ---------- Puestos de trabajo ----------
+const seats={},screens={};
+async function station(room,x,z,opt={}){
+  await place('desk',x,z,0);
+  const mon=await place('computerScreen',x-(opt.two?0.17:0),z-0.08,0,{y:0.38,block:false});screens[room]=[screenGlow(mon,opt.glow||0x8fd3ff)];
+  if(opt.two){const m2=await place('computerScreen',x+0.2,z-0.08,-0.25,{y:0.38,block:false});screens[room].push(screenGlow(m2,opt.glow||0x8fd3ff))}
+  await place('computerKeyboard',x,z+0.08,0,{y:0.38,block:false});await place('computerMouse',x+0.22,z+0.09,0,{y:0.38,block:false});
+  if(opt.extra)await place(opt.extra,x-0.26,z+0.02,0.4,{y:0.38,block:false});
+  await place('chairDesk',x,z+0.48,Math.PI,{block:false});
+  seats[room]={x,z:z+0.5};}
+
+// ---------- Personajes ----------
+const agentsDef=[
+ {room:'front',model:'female-a',name:'Lía',role:'Agente de interfaz',info:'Construye y prueba la UI de Roost.'},
+ {room:'back',model:'male-c',name:'Teo',role:'Agente de backend',info:'API de correo, colas y sincronización IMAP.'},
+ {room:'db',model:'female-d',name:'Dana',role:'Agente de datos',info:'Esquema, migraciones y copias cifradas.'},
+ {room:'auth',model:'male-a',name:'Óscar',role:'Agente de identidad',info:'OAuth, contraseñas de aplicación y secretos.'},
+ {room:'ci',model:'robot',name:'Cira',role:'Agente de CI/CD',info:'Builds, tests, SBOM y firma de imágenes.'},
+ {room:'sec',model:'worker',name:'Vigo',role:'Agente de seguridad',info:'SAST, SCA, secretos y alertas. Su mascota es el oso.'}];
+const agents=[];let coffee=null;const walls={};
+const status={pipeline:'passing',crit:0,high:1,build:127};
+async function makeAgent(d){const g=await load('c/character-'+d.model+'.json');const obj=SkeletonUtils.clone(g.scene);obj.scale.setScalar(0.82);
+  obj.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(obj);
+  const mixer=new THREE.AnimationMixer(obj),acts={};g.animations.forEach(c=>acts[c.name]=mixer.clipAction(c));
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.22,0.28,32),new THREE.MeshBasicMaterial({color:0xffd24a,transparent:true,opacity:0}));ring.rotation.x=-Math.PI/2;ring.position.y=0.01;scene.add(ring);
+  const tag=document.createElement('div');tag.className='tag';tag.textContent=d.name;labels.appendChild(tag);
+  const bub=document.createElement('div');bub.className='bubble';bub.hidden=true;labels.appendChild(bub);
+  const a={...d,obj,mixer,acts,cur:null,ring,tag,bub,path:[],speed:1,state:'sit',wait:1+Math.random()*4,sayT:0,mode:'idle'};
+  const s=seats[d.room];obj.position.set(s.x,0,s.z);obj.rotation.y=Math.PI;play(a,'sit');agents.push(a);return a}
+function play(a,name,fade=0.25){const n=a.acts[name]||a.acts.idle;if(a.cur===n)return;n.reset().fadeIn(fade).play();if(a.cur)a.cur.fadeOut(fade);a.cur=n;a.curName=name}
+function say(a,t,s=3.5){a.bub.textContent=t;a.bub.hidden=false;a.sayT=s}
+function goTo(a,x,z,{run=false,then='idle',face=null,wait=3}={}){a.path=astar(a.obj.position.x,a.obj.position.z,x,z);a.speed=run?2.3:1.05;a.state='walk';a.then=then;a.face=face;a.wait=wait;play(a,run?'sprint':'walk',0.2)}
+function goSeat(a,run=false){const s=seats[a.room];goTo(a,s.x,s.z,{run,then:'sit',face:Math.PI,wait:4+Math.random()*6})}
+function spotIn(id){const r=R(id);for(let k=0;k<40;k++){const x=r.x+0.6+Math.random()*2.8,z=r.z+1.4+Math.random()*2.2,[i,j]=cell(x,z);if(!blocked[j*GW+i])return{x,z}}return{x:r.x+2,z:r.z+3}}
+function updateAgent(a,dt){a.mixer.update(dt);
+  if(a.sayT>0){a.sayT-=dt;if(a.sayT<=0)a.bub.hidden=true}
+  if(a.state==='walk'){const p=a.path[0];if(!p){arrive(a);return}const o=a.obj.position,dx=p.x-o.x,dz=p.z-o.z,dist=Math.hypot(dx,dz),v=a.speed*dt;
+    const yaw=Math.atan2(dx,dz);let dy=((yaw-a.obj.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;a.obj.rotation.y+=dy*Math.min(1,dt*12);
+    if(dist<=v){o.x=p.x;o.z=p.z;a.path.shift()}else{o.x+=dx/dist*v;o.z+=dz/dist*v}return}
+  a.wait-=dt;if(a.wait>0||a.mode!=='idle')return;
+  if(a.state==='sit'){const r=Math.random();
+    if(r<0.35&&coffee){goTo(a,coffee.x,coffee.z,{face:coffee.face,wait:3+Math.random()*3,then:'coffee'})}
+    else if(r<0.6){const others=rooms.filter(x=>x.id!==a.room&&x.id!=='sec'),t=others[(Math.random()*others.length)|0],s=spotIn(t.id);goTo(a,s.x,s.z,{wait:2+Math.random()*3,then:'visit'})}
+    else a.wait=3+Math.random()*5}
+  else goSeat(a)}
+function arrive(a){if(a.face!=null)a.obj.rotation.y=a.face;
+  if(a.then==='sit'){a.state='sit';play(a,'sit')}
+  else if(a.then==='coffee'){a.state='idle';play(a,'interact-right');setTimeout(()=>{if(a.state==='idle')play(a,'idle')},1400);say(a,'Café ☕',2.2)}
+  else if(a.then==='emote'){a.state='idle';play(a,'emote-yes')}
+  else if(a.then==='alarm'){a.state='idle';play(a,'interact-right')}
+  else{a.state='idle';play(a,'idle')}}
+
+// ---------- Construcción ----------
+async function build(){
+  // paredes traseras (Kenney)
+  const side=async(key,n,fn)=>{const g=new THREE.Group();for(let i=0;i<n;i++){const w=await fn(i);scene.remove(w);g.add(w)}scene.add(g);walls[key]=g};
+  await side('n',W,i=>place(i%3===1?'wallWindow':'wall',i+0.5,-0.03,0,{block:false}));
+  await side('s',W,i=>place(i%3===1?'wallWindow':'wall',i+0.5,D+0.03,Math.PI,{block:false}));
+  await side('w',D,j=>place(j%3===1?'wallWindow':'wall',-0.03,j+0.5,Math.PI/2,{block:false}));
+  await side('e',D,j=>place(j%3===1?'wallWindow':'wall',W+0.03,j+0.5,-Math.PI/2,{block:false}));
+  blockRect(0,0,W,0.12);blockRect(0,0,0.12,D);blockRect(0,D-0.12,W,D);blockRect(W-0.12,0,W,D);
+  // Frontend
+  await station('front',2,1.0,{extra:'laptop',glow:0x9ec1ff});
+  await place('bookcaseOpen',0.55,0.3,0);await place('books',0.55,0.3,0,{y:0.45,block:false});
+  await place('pottedPlant',3.55,0.4,0);await place('rugRound',2,2.6,0,{block:false});await place('lampSquareFloor',3.6,1.7,0);
+  // rincón del café (Frontend, pared izquierda)
+  await place('kitchenCabinet',0.3,2.8,Math.PI/2);await place('kitchenCoffeeMachine',0.3,2.8,Math.PI/2,{y:0.45,block:false});await place('kitchenFridgeSmall',0.33,3.4,Math.PI/2);
+  coffee={x:0.85,z:2.8,face:-Math.PI/2};
+  // Backend
+  await station('back',5.6,1.0,{glow:0x7ff0d8});rack(6.9,0.4,'back');rack(7.45,0.4,'back');
+  await place('cardboardBoxClosed',7.5,1.3,0.3);await place('cardboardBoxOpen',7.4,1.75,-0.2);await place('plantSmall2',5.2,1.0,0,{y:0.38,block:false});
+  // Base de datos
+  await station('db',10.6,1.0,{glow:0xc9a8ff});rack(8.55,0.4,'db');rack(9.1,0.4,'db');rack(9.65,0.4,'db',0,0.8);
+  await place('bookcaseClosedWide',11.4,0.3,0);await place('rugSquare',10.4,2.8,0,{block:false});
+  // Auth
+  await station('auth',2,5.0,{glow:0xffd98a});vault(0.55,4.45);await place('coatRackStanding',3.6,4.4,0);await place('bookcaseClosed',3.6,7.5,Math.PI);await place('pottedPlant',0.4,7.6,0);
+  // CI/CD
+  await station('ci',5.9,5.0,{glow:0xffb48a});await buildBelt(4.4,7.6,6.9);rack(7.55,4.45,'ci',0,0.9);await place('speaker',4.35,4.4,0);
+  // Seguridad
+  await station('sec',10.3,5.0,{two:true,glow:0x9dffb0});
+  await place('cabinetTelevision',11.25,4.42,0);const tvm=await place('televisionModern',11.25,4.42,0,{y:0.31,block:false});screens.tv=[screenGlow(tvm,0x7affc8,0.6,0.34,0.25,0.07)];
+  await place('bear',11.55,5.6,-Math.PI/2,{s:1.5});await place('pottedPlant',11.6,7.6,0);
+  buildBeacon(8.4,4.4);await place('trashcan',8.45,7.6,0);await place('rugRectangle',10.2,6.9,0,{block:false});
+  for(const d of agentsDef)await makeAgent(d);
+  // etiquetas de salas
+  rooms.forEach(r=>{const e=document.createElement('div');e.className='room';e.textContent=r.n;e.style.borderLeft='4px solid '+r.c;labels.appendChild(e);r.el=e});
+  $('#loading').remove();log('Oficina de Roost abierta en modo simulación.');}
+
+// ---------- Eventos simulados ----------
+function A(id){return agents.find(a=>a.room===id)}
+function setRack(room,kind){(racks[room]||[]).forEach(l=>l.material=kind==='r'?(Math.random()<.6?ledMats.r:ledMats.off):l.material)}
+function log(t){const li=document.createElement('li');li.textContent=t;const l=$('#log');l.prepend(li);while(l.children.length>8)l.lastChild.remove()}
+let failMode=false;
+document.querySelectorAll('[data-ev]').forEach(b=>b.addEventListener('click',()=>{const ev=b.dataset.ev;
+  if(ev==='push'){status.build++;status.pipeline='pending';failMode=false;belt.stopped=false;belt.speed=0.9;const ci=A('ci'),fr=A('front');ci.mode='busy';say(ci,'Build #'+status.build+' en marcha');
+    const s=spotIn('ci');fr.mode='busy';goTo(fr,s.x,s.z,{then:'idle',wait:5});say(fr,'¡Mis cambios van en esta!');log('Push a main: arranca el build #'+status.build+'.');
+    setTimeout(()=>{if(status.pipeline!=='pending')return;status.pipeline='passing';belt.speed=0.35;say(ci,'Build OK · imagen firmada');play(ci,'emote-yes');setTimeout(()=>{ci.mode='idle';play(ci,'sit')},2200);fr.mode='idle';log('Build #'+status.build+' correcto: tests, SBOM y firma OK.');refreshLens()},5000)}
+  if(ev==='fail'){status.pipeline='failing';failMode=true;belt.stopped=true;const ci=A('ci'),bk=A('back');ci.mode='busy';say(ci,'Build roto en los tests');play(ci,'emote-no');
+    bk.mode='busy';const s=spotIn('ci');goTo(bk,s.x,s.z,{run:true,then:'idle',wait:6});say(bk,'Voy a mirarlo');log('Build #'+status.build+' falla: el pipeline bloquea el despliegue.')}
+  if(ev==='cve'){status.crit++;beacon.on=true;const sc=A('sec'),bk=A('back'),ci=A('ci');sc.mode='busy';say(sc,'¡CVE crítica en una dependencia!',5);
+    const t=seats.sec;goTo(sc,t.x+0.6,t.z+0.9,{run:true,then:'alarm',face:Math.PI});
+    [bk,ci].forEach((a,k)=>{a.mode='busy';const s=spotIn('sec');goTo(a,s.x,s.z,{run:true,then:'idle'});say(a,k?'Bloqueo el despliegue':'¿Qué paquete es?',4)});
+    log('Trivy detecta una vulnerabilidad crítica (simulado).')}
+  if(ev==='calm'){status.crit=0;status.pipeline='passing';beacon.on=false;failMode=false;belt.stopped=false;belt.speed=0.35;
+    agents.forEach(a=>{a.mode='idle';a.bub.hidden=true;goSeat(a)});log('Todo resuelto: pipeline en verde y sin vulnerabilidades críticas.')}
+  refreshLens()}));
+
+// ---------- Lens (selección) ----------
+let sel=null;const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
+renderer.domElement.addEventListener('click',e=>{const b=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(mouse,cam);
+  let best=null,bd=1e9;agents.forEach(a=>{const hit=ray.intersectObject(a.obj,true)[0];if(hit&&hit.distance<bd){bd=hit.distance;best=a}});
+  if(!best){// tolerancia: el más cercano en pantalla
+    agents.forEach(a=>{const p=a.obj.position.clone();p.y=0.4;p.project(cam);const d=Math.hypot(p.x-mouse.x,p.y-mouse.y);if(d<0.06&&d<bd){bd=d;best=a}})}
+  sel=best;agents.forEach(a=>a.ring.material.opacity=a===sel?0.95:0);refreshLens()});
+function refreshLens(){const box=$('#lens');if(!sel){box.innerHTML='<h2>Lens</h2><p>Pulsa a un agente para ver qué parte de Roost representa y su estado.</p>';return}
+  const st={passing:'Pipeline OK',failing:'Pipeline roto',pending:'Build en curso'}[status.pipeline];
+  const data=sel.room==='sec'?`${status.crit} críticas · ${status.high} altas`:sel.room==='ci'?`${st} · build #${status.build}`:'Sin incidencias';
+  box.innerHTML='';const h=document.createElement('h2');h.textContent=sel.name+' · '+sel.role;const p1=document.createElement('p');p1.textContent=sel.info;
+  const p2=document.createElement('p');p2.innerHTML='<b>Sala:</b> ';p2.append(R(sel.room).n);const p3=document.createElement('p');p3.innerHTML='<b>Estado:</b> ';p3.append(data);
+  const p4=document.createElement('p');p4.style.cssText='font-size:12px;opacity:.6';p4.textContent='Datos de ejemplo';box.append(h,p1,p2,p3,p4)}
+
+// ---------- Controles ----------
+$('#rotL').onclick=()=>camTarget+=Math.PI/2;$('#rotR').onclick=()=>camTarget-=Math.PI/2;
+$('#pix').onclick=e=>{pixel=!pixel;e.currentTarget.setAttribute('aria-pressed',pixel);stage.classList.toggle('pixel',pixel);resize()};
+stage.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.min(2.2,Math.max(0.7,zoom*(e.deltaY<0?1.1:0.9)));resize()},{passive:false});
+addEventListener('keydown',e=>{if(e.key==='q')camTarget+=Math.PI/2;if(e.key==='e')camTarget-=Math.PI/2});
+
+// ---------- Bucle ----------
+const clock=new THREE.Clock(),v=new THREE.Vector3();let t=0;
+function project(x,y,z){v.set(x,y,z).project(cam);const b=stage.getBoundingClientRect();return[(v.x+1)/2*b.width,(1-v.y)/2*b.height]}
+function frame(){requestAnimationFrame(frame);if(document.hidden)return;const dt=Math.min(clock.getDelta(),0.05);t+=dt;
+  camAngle+=(camTarget-camAngle)*(reduced?1:Math.min(1,dt*6));placeCam();
+  if(walls.n){const sx=Math.sin(camAngle),cz=Math.cos(camAngle);walls.n.visible=cz>0.05;walls.s.visible=cz<-0.05;walls.w.visible=sx>0.05;walls.e.visible=sx<-0.05}
+  anim.forEach(f=>f(dt));agents.forEach(a=>updateAgent(a,dt));
+  // LEDs
+  if(Math.floor(t*6)!==Math.floor((t-dt)*6))Object.entries(racks).forEach(([room,leds])=>leds.forEach(l=>{const bad=room==='ci'&&failMode;const r=Math.random();l.material=bad?(r<.55?ledMats.r:ledMats.off):(r<.08?ledMats.a:r<.16?ledMats.off:ledMats.g)}));
+  // pantallas
+  Object.entries(screens).forEach(([k,ms])=>ms.forEach((m,i)=>{if(!m.base)m.base=m.color.clone();const red=(k==='sec'||k==='tv')&&beacon.on||k==='ci'&&failMode;
+    m.color.copy(red?new THREE.Color(0xff4a5a):m.base).multiplyScalar(0.85+0.15*Math.sin(t*3+i))}));
+  // alarma
+  const pulse=(Math.sin(t*8)+1)/2;if(beacon.mat){beacon.mat.emissiveIntensity=beacon.on?1.5+2.5*pulse:0;beacon.light.intensity=beacon.on?14*pulse:0}
+  floorMats.sec&&floorMats.sec.emissive.setHex(beacon.on?0xb0001c:0).multiplyScalar(beacon.on?pulse:0);
+  floorMats.ci&&floorMats.ci.emissive.setHex(failMode?0x902000:0).multiplyScalar(failMode?pulse:0);
+  renderer.render(scene,cam);
+  // etiquetas HTML
+  agents.forEach(a=>{const o=a.obj.position;a.ring.position.set(o.x,0.01,o.z);const[x,y]=project(o.x,a.state==='sit'?0.78:0.88,o.z);a.tag.style.left=x+'px';a.tag.style.top=y+'px';
+    if(!a.bub.hidden){a.bub.style.left=x+'px';a.bub.style.top=(y-22)+'px'}});
+  rooms.forEach(r=>{if(!r.el)return;const[x,y]=project(r.x+2,0.02,r.z+2.7);r.el.style.left=x+'px';r.el.style.top=y+'px'});}
+placeCam();resize();
+build().then(()=>{window.READY=1}).catch(e=>{$('#loading').textContent='No se pudo cargar la oficina: '+e.message;console.error(e)});
+frame();
+window.__dbg={agents,status,seats};
+</script>
+</body>
+</html>
