@@ -5,9 +5,9 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    # Misma espera que minimumReleaseAge de pnpm (ADR 0008).
+    # Misma espera que minimumReleaseAge de pnpm (ADR 0008); zizmor exige ≥ 7 días.
     cooldown:
-      default-days: 3
+      default-days: 7
     open-pull-requests-limit: 10
     groups:
       dev-tooling:
@@ -21,6 +21,6 @@ updates:
       interval: weekly
       day: monday
     cooldown:
-      default-days: 3
+      default-days: 7
     commit-message:
       prefix: ci(deps)

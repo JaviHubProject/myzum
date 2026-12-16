@@ -73,7 +73,7 @@ pnpm 12 (versión exacta en `packageManager`). Node ≥ 24.
 9. **Privacidad de visitantes**: nunca mostrar ni guardar IP, ubicación ni user-agent.
    Nombres libres = entrada no confiable (NFKC, sin control ni bidi, longitud máxima,
    filtro de palabras, anti-suplantación). Solo emotes predefinidos, sin chat.
-10. **Cadena de suministro** (ADR 0008): versiones exactas, `minimumReleaseAge` de 3
+10. **Cadena de suministro** (ADR 0008): versiones exactas, `minimumReleaseAge` de 7
     días (si falla, fija la última versión madura en vez de añadir excepciones),
     `trustPolicy: no-downgrade`, builds solo con `allowBuilds`, Actions fijadas por SHA.
 11. **Assets**: solo Kenney CC0 (o licencias equivalentes sin restricciones); cada

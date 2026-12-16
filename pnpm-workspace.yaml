@@ -5,9 +5,9 @@ packages:
 
 # --- Cadena de suministro (ver docs/adr/0008-cadena-de-suministro-pnpm.md) ---
 
-# No instalar versiones publicadas hace menos de 3 días (en minutos): los paquetes
+# No instalar versiones publicadas hace menos de 7 días (en minutos): los paquetes
 # comprometidos suelen detectarse y retirarse en ese margen.
-minimumReleaseAge: 4320
+minimumReleaseAge: 10080
 
 # Falla si una versión nueva tiene menos pruebas de confianza (procedencia, firma)
 # que las anteriores del mismo paquete: típico de una cuenta de publicador robada.

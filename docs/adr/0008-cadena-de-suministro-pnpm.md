@@ -14,7 +14,7 @@ con los permisos del desarrollador o del runner de CI.
 
 En `pnpm-workspace.yaml`:
 
-- `minimumReleaseAge: 4320`: no se instalan versiones con menos de 3 días.
+- `minimumReleaseAge: 10080`: no se instalan versiones con menos de 7 días (subido desde 3 para alinearlo con el cooldown de Dependabot que exige zizmor).
 - `trustPolicy: no-downgrade`: falla si una versión nueva tiene menos pruebas de
   confianza (procedencia, firma) que las anteriores.
 - `blockExoticSubdeps: true`: ninguna subdependencia desde git o tarballs arbitrarios.
@@ -33,7 +33,7 @@ en cada release.
 
 ## Consecuencias
 
-- Las correcciones urgentes de seguridad de una dependencia tardan hasta 3 días en poder
+- Las correcciones urgentes de seguridad de una dependencia tardan hasta 7 días en poder
   instalarse. Para emergencias existe `minimumReleaseAgeExclude`, que se usa con un PR
   justificado.
 - La primera vez que se añade una dependencia puede fallar por ser demasiado nueva. Se

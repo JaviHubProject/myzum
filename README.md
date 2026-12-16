@@ -112,7 +112,7 @@ Son parte del producto, no un añadido:
   user-agent de los visitantes.
 - **Web endurecida**: CSP estricta con Trusted Types, sin `innerHTML`; cookies
   `__Host-` httpOnly, Secure y SameSite; protección CSRF.
-- **Cadena de suministro**: pnpm con espera mínima de 3 días y builds en lista blanca,
+- **Cadena de suministro**: pnpm con espera mínima de 7 días y builds en lista blanca,
   Actions fijadas por SHA, gitleaks, CodeQL, zizmor, Dependabot, Scorecard, y releases con
   SBOM y procedencia SLSA.
 

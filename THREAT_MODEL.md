@@ -160,7 +160,7 @@ convertiría en una filtración de código de todos los usuarios. La actividad s
 
 | ID  | STRIDE | Amenaza                                      | Mitigación                                                                                               | Verificación                         |
 | --- | ------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| T36 | T, E   | Versión maliciosa de una dependencia npm     | `minimumReleaseAge` de 3 días, `trustPolicy: no-downgrade`, `allowBuilds`, lockfile congelado (ADR 0008) | CI: `pnpm install --frozen-lockfile` |
+| T36 | T, E   | Versión maliciosa de una dependencia npm     | `minimumReleaseAge` de 7 días, `trustPolicy: no-downgrade`, `allowBuilds`, lockfile congelado (ADR 0008) | CI: `pnpm install --frozen-lockfile` |
 | T37 | T, E   | GitHub Action comprometida o con tag movido  | Actions fijadas por SHA, `permissions` mínimos por job, Dependabot para Actions                          | Scorecard (Pinned-Dependencies)      |
 | T38 | I      | Secreto subido al repo                       | gitleaks en cada push y PR; `.dev.vars` y `.env*` ignorados                                              | CI                                   |
 | T39 | T      | Asset manipulado o con licencia incompatible | SHA-256 de los zips en `assets.lock.json`; solo los modelos usados; `ASSETS_LICENSES.md` obligatorio     | `assets:fetch`, `assets:check` en CI |

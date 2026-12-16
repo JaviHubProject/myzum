@@ -40,7 +40,7 @@ pnpm check          # lint + formato + tipos + tests + licencias de assets
 - **Assets**: solo licencias CC0 u otras compatibles y sin restricciones; cada archivo
   necesita su entrada en [ASSETS_LICENSES.md](ASSETS_LICENSES.md) o el CI falla.
 - **Dependencias nuevas**: justifícalas en el PR. pnpm rechaza versiones con menos de
-  3 días y bloquea los scripts de instalación salvo los aprobados en `allowBuilds`.
+  7 días y bloquea los scripts de instalación salvo los aprobados en `allowBuilds`.
 
 ## Decisiones de arquitectura
 
