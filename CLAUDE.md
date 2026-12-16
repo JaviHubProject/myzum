@@ -1,0 +1,98 @@
+# CLAUDE.md: contexto para sesiones de trabajo en Myzum
+
+Myzum ("my zoom") es una plataforma open source (MIT) de portfolios en tiempo real: cada
+usuario tiene un hub de tarjetas en 3D con una oficina isométrica por proyecto, donde unos
+agentes reaccionan a eventos reales de GitHub. El autor busca un puesto DevSecOps:
+**seguridad, privacidad, aislamiento entre usuarios y cadena de suministro son parte del
+producto.** El despliegue debe ser **100% gratuito** (Cloudflare Workers Free).
+
+## Cómo trabajar aquí
+
+- Idioma: interfaz, docs y comentarios en **español**. El código (identificadores) y los
+  mensajes de commit van en inglés.
+- **Conventional Commits**, commits pequeños, cada uno en verde (`pnpm check`).
+- Cuando tomes una decisión relevante de arquitectura o seguridad, explícala en dos
+  líneas y **regístrala como ADR** en `docs/adr/` (plantilla `0000-plantilla.md`).
+- **Nunca** crees repos remotos, GitHub Apps ni recursos de Cloudflare, ni hagas `push`,
+  sin preguntar antes.
+- Los proyectos del autor (Roost, LaPiña, Kalorika, Riposte, Homelab) son **datos de su
+  cuenta**: van en `local/*.myzum.yaml` (ignorado por git), **nunca en el código**. Los
+  ejemplos del repo usan datos ficticios (`examples/`).
+- `prototipos/` es una referencia de diseño y comportamiento, no código para copiar.
+
+## Estructura
+
+```
+apps/web            Vite + TS sin framework. DOM/CSS para hub, paneles y modo texto; Three.js solo en oficinas (import dinámico)
+apps/worker         Worker (Hono) + PageDO (Durable Object SQLite, uno por página) + D1 (índice global)
+packages/shared     esquemas zod: PageConfig versionado + migraciones, MyzumEvent, VisitorEvent por modo, mensajes WS
+packages/engine     core/ (puro, sin Three: rejilla, A*, FSM de agentes, reacciones, presets) · three/ · hub/
+packages/simulator  escenarios sintéticos con PRNG; SOLO se usa en el navegador
+tools/assets        assets:fetch (zips de Kenney + SHA-256), assets:build (gltf-transform), check-licenses
+docs/adr            decisiones de arquitectura y seguridad
+```
+
+## Comandos
+
+```bash
+pnpm install --frozen-lockfile
+pnpm check            # lint + formato + tipos + tests + licencias de assets (lo mismo que CI)
+pnpm lint | pnpm typecheck | pnpm test | pnpm format
+pnpm assets:fetch     # usa vendor/kenney/*.zip si existen; descarga solo si faltan; verifica SHA-256
+pnpm assets:build     # extrae los modelos de los presets y optimiza (meshopt + WebP)
+pnpm assets:check     # falla si hay un asset sin entrada en ASSETS_LICENSES.md
+```
+
+pnpm 12 (versión exacta en `packageManager`). Node ≥ 24.
+
+## Reglas de seguridad (no negociables)
+
+1. **Aislamiento** (ADR 0001): un `PageDO` por página, direccionado por `pageId`
+   (ULID). La API del dueño **nunca** acepta un `pageId` del cliente: lo saca de la sesión.
+2. **Redacción en servidor con lista blanca** (ADR 0002): toda salida a visitantes pasa
+   por `project(evento, modo)`, que construye objetos nuevos, y se valida con el esquema
+   `.strict()` del modo. Un campo nuevo no llega a nadie hasta que se añade a la
+   proyección **y** a los tests de canarios.
+3. **Minimizar al recibir** (ADR 0003, 0011): los extractores de webhook copian solo las
+   rutas de la lista blanca; zod valida ese objeto pequeño, nunca el payload entero.
+   Nunca se guardan emails, listas de archivos, diffs ni contenido de código.
+4. **Simulación sin datos reales** (ADR 0005): el simulador corre en el cliente.
+   `apps/worker` no puede importar `@myzum/simulator` (ESLint). Los sockets en modo
+   simulación no reciben frames derivados de `ingest()`.
+5. **Enlaces compartidos** (ADR 0004): token de 256 bits en el **fragmento** (`#k=`),
+   guardado como SHA-256, con caducidad y revocación.
+6. **GitHub App sin `Contents`** (ADR 0007): permisos de solo lectura Metadata, Actions,
+   Checks, Code scanning alerts y Dependabot alerts. No se guardan tokens OAuth de
+   usuario; al repo solo se accede con tokens de instalación de corta vida.
+7. **Sin sumideros de HTML** (ADR 0010): prohibidos `innerHTML`, `outerHTML`,
+   `insertAdjacentHTML`, `document.write` y `eval` (ESLint). DOM con `h()` y
+   `textContent`. CSP estricta con `require-trusted-types-for 'script'`. Si una
+   dependencia lo rompe, documenta el motivo en el ADR **antes** de relajar nada.
+8. **Secretos** solo en `.dev.vars` (local, ignorado) o `wrangler secret put`. Nunca en
+   el repo, en logs ni en mensajes de error.
+9. **Privacidad de visitantes**: nunca mostrar ni guardar IP, ubicación ni user-agent.
+   Nombres libres = entrada no confiable (NFKC, sin control ni bidi, longitud máxima,
+   filtro de palabras, anti-suplantación). Solo emotes predefinidos, sin chat.
+10. **Cadena de suministro** (ADR 0008): versiones exactas, `minimumReleaseAge` de 3
+    días (si falla, fija la última versión madura en vez de añadir excepciones),
+    `trustPolicy: no-downgrade`, builds solo con `allowBuilds`, Actions fijadas por SHA.
+11. **Assets**: solo Kenney CC0 (o licencias equivalentes sin restricciones); cada
+    archivo necesita su entrada en `ASSETS_LICENSES.md`. Nada de assets de Habbo ni de
+    terceros con licencias restrictivas.
+
+## Límites del plan gratuito a respetar
+
+Workers: 100.000 peticiones/día, 10 ms de CPU por petición, 50 subpeticiones.
+Durable Objects (solo SQLite): 100.000 peticiones/día, 13.000 GB-s/día, 5 GB en total,
+5 M filas leídas y 100.000 escritas al día. Los mensajes WS entrantes cuentan 20:1 y los
+salientes son gratis. D1: 10 bases de 500 MB. Los static assets son gratis e ilimitados.
+Las peticiones de visitantes no deben escribir en D1. Detalle y degradación en
+`docs/limites-plan-gratuito.md`.
+
+## Estado actual
+
+- Fase 0 (cimientos) en curso o terminada. Siguiente: MVP en hitos M1–M8 (ver README).
+- Alcance del MVP: login con GitHub, página pública con los tres modos, hub, preset
+  web-app en 3D, webhooks de la GitHub App y agentes en directo, recepción básica
+  anónima. El editor visual, YAML import/export, export/borrado de cuenta y los nombres
+  de visitante pasan a la **Fase 1.5**.
