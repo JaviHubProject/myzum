@@ -15,6 +15,8 @@ producto.** El despliegue debe ser **100% gratuito** (Cloudflare Workers Free).
   líneas y **regístrala como ADR** en `docs/adr/` (plantilla `0000-plantilla.md`).
 - **Nunca** crees repos remotos, GitHub Apps ni recursos de Cloudflare, ni hagas `push`,
   sin preguntar antes.
+- No fusiones PRs ni hagas push a main salvo que Chito lo pida explícitamente en ese
+  momento. No cambies ajustes del repo (settings, rulesets, secrets).
 - Los proyectos del autor (Roost, LaPiña, Kalorika, Riposte, Homelab) son **datos de su
   cuenta**: van en `local/*.myzum.yaml` (ignorado por git), **nunca en el código**. Los
   ejemplos del repo usan datos ficticios (`examples/`).
