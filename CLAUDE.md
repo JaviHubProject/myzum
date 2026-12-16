@@ -43,6 +43,7 @@ pnpm lint | pnpm typecheck | pnpm test | pnpm format
 pnpm assets:fetch     # usa vendor/kenney/*.zip si existen; descarga solo si faltan; verifica SHA-256
 pnpm assets:build     # extrae los modelos de los presets y optimiza (meshopt + WebP)
 pnpm assets:check     # falla si hay un asset sin entrada en ASSETS_LICENSES.md
+pnpm repo:check       # Trojan Source (bidi/invisibles literales) y pareja wrangler/workers-types
 ```
 
 pnpm 12 (versión exacta en `packageManager`). Node ≥ 24.
@@ -115,6 +116,9 @@ Las peticiones de visitantes no deben escribir en D1. Detalle y degradación en
   Cuando se cumpla la condición, se quita el `ignore` correspondiente y se actualiza en
   un PR propio.
 
+- **`@cloudflare/workers-types` va emparejado con `wrangler`**: Dependabot lo ignora y
+  `pnpm repo:check` falla si no coincide con la versión que fija `wrangler`. Al subir
+  `wrangler`, sube `workers-types` a esa misma versión en el mismo PR.
 - **`@cloudflare/vitest-pool-workers` está obsoleto** y se sustituyó por
   `@cloudflare/vitest-plugin` (informe en `docs/security/`). No queda la doble copia de
   `wrangler`/`workerd` ni `miniflare` alpha: el plugin usa la misma `miniflare` que
