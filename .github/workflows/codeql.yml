@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read # necesario en repos privados para leer el run
       security-events: write
     strategy:
       fail-fast: false
