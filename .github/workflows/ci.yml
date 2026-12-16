@@ -73,9 +73,7 @@ jobs:
 
   dependency-review:
     name: Revisión de dependencias
-    # La API de dependency review solo está disponible en repos públicos (o con
-    # GitHub Code Security): mientras el repo sea privado, el job se omite.
-    if: ${{ github.event_name == 'pull_request' && !github.event.repository.private }}
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
