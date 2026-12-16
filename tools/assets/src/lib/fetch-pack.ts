@@ -11,6 +11,25 @@ export const MAX_PACK_BYTES = 64 * 1024 * 1024;
 
 export class PackError extends Error {}
 
+/**
+ * Hosts desde los que se permite descargar packs (también tras redirecciones): la web de
+ * Kenney y las releases de GitHub (mirror previsto en M8). El SHA-256 garantiza la
+ * integridad; esta lista evita además que un lockfile o un mirror manipulados hagan que
+ * la CI contacte con hosts arbitrarios.
+ */
+export const ALLOWED_DOWNLOAD_HOSTS = ['kenney.nl', 'github.com', 'githubusercontent.com'];
+
+export function isAllowedDownloadUrl(raw: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+  return ALLOWED_DOWNLOAD_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith(`.${h}`));
+}
+
 export interface EnsureOptions {
   vendorDir: string;
   cacheDir: string;
@@ -48,13 +67,20 @@ export async function ensurePack(pack: Pack, opts: EnsureOptions): Promise<Ensur
         `o define MYZUM_ASSETS_MIRROR con una URL https que lo sirva.`,
     );
   }
-  if (!url.startsWith('https://')) throw new PackError(`${pack.file}: solo se descarga por https`);
+  if (!isAllowedDownloadUrl(url)) {
+    throw new PackError(
+      `${pack.file}: solo se descarga por https desde ${ALLOWED_DOWNLOAD_HOSTS.join(', ')}`,
+    );
+  }
 
   await mkdir(opts.cacheDir, { recursive: true });
   const tmp = join(opts.cacheDir, `${pack.file}.part`);
   const res = await (opts.fetchImpl ?? fetch)(url, { redirect: 'follow' });
   if (!res.ok || !res.body)
     throw new PackError(`${pack.file}: descarga fallida (HTTP ${res.status})`);
+  if (res.url && !isAllowedDownloadUrl(res.url)) {
+    throw new PackError(`${pack.file}: redirección a un host no permitido`);
+  }
   const declared = Number(res.headers.get('content-length') ?? '0');
   if (declared > MAX_PACK_BYTES)
     throw new PackError(`${pack.file}: demasiado grande (${declared} B)`);

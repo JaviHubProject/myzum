@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ensurePack, PackError } from '../src/lib/fetch-pack.ts';
+import { ensurePack, isAllowedDownloadUrl, PackError } from '../src/lib/fetch-pack.ts';
 import type { Pack } from '../src/lib/lock.ts';
 
 const CONTENT = Buffer.from('zip de prueba');
@@ -67,7 +67,7 @@ describe('ensurePack', () => {
   });
 
   it('descarga, verifica y mueve a vendor/ cuando falta', async () => {
-    const res = await ensurePack(pack({ url: 'https://example.org/test.zip' }), {
+    const res = await ensurePack(pack({ url: 'https://github.com/x/test.zip' }), {
       vendorDir,
       cacheDir,
       fetchImpl: fakeFetch(CONTENT),
@@ -78,7 +78,7 @@ describe('ensurePack', () => {
 
   it('descarta una descarga con hash distinto y no deja nada en vendor/', async () => {
     await expect(
-      ensurePack(pack({ url: 'https://example.org/test.zip' }), {
+      ensurePack(pack({ url: 'https://github.com/x/test.zip' }), {
         vendorDir,
         cacheDir,
         fetchImpl: fakeFetch(Buffer.from('otro contenido')),
@@ -96,22 +96,57 @@ describe('ensurePack', () => {
     await ensurePack(pack(), {
       vendorDir,
       cacheDir,
-      mirror: 'https://mirror.example/packs/',
+      mirror: 'https://github.com/JaviHubProject/myzum-assets/releases/download/v1/',
       fetchImpl: async (url) => {
         asked = String(url);
         return new Response(new Uint8Array(CONTENT));
       },
     });
-    expect(asked).toBe('https://mirror.example/packs/test.zip');
+    expect(asked).toBe(
+      'https://github.com/JaviHubProject/myzum-assets/releases/download/v1/test.zip',
+    );
   });
 
   it('propaga errores HTTP', async () => {
     await expect(
-      ensurePack(pack({ url: 'https://example.org/test.zip' }), {
+      ensurePack(pack({ url: 'https://github.com/x/test.zip' }), {
         vendorDir,
         cacheDir,
         fetchImpl: fakeFetch(Buffer.alloc(0), 404),
       }),
     ).rejects.toThrow(/HTTP 404/);
+  });
+
+  it('rechaza hosts fuera de la lista permitida, también tras una redirección', async () => {
+    await expect(
+      ensurePack(pack({ url: 'https://evil.example/test.zip' }), { vendorDir, cacheDir }),
+    ).rejects.toThrow(/solo se descarga/);
+    const redirected: typeof fetch = async () => {
+      const res = new Response(new Uint8Array(CONTENT));
+      Object.defineProperty(res, 'url', { value: 'https://evil.example/test.zip' });
+      return res;
+    };
+    await expect(
+      ensurePack(pack({ url: 'https://github.com/x/test.zip' }), {
+        vendorDir,
+        cacheDir,
+        fetchImpl: redirected,
+      }),
+    ).rejects.toThrow(/redirección/);
+  });
+});
+
+describe('isAllowedDownloadUrl', () => {
+  it.each([
+    ['https://kenney.nl/media/a.zip', true],
+    ['https://objects.githubusercontent.com/a.zip', true],
+    ['https://github.com.evil.example/a.zip', false],
+    ['https://evilgithub.com/a.zip', false],
+    ['http://github.com/a.zip', false],
+    ['https://user:pw@github.com/a.zip', false],
+    ['https://github.com:8443/a.zip', false],
+    ['no es una url', false],
+  ])('%s → %s', (url, ok) => {
+    expect(isAllowedDownloadUrl(url)).toBe(ok);
   });
 });
