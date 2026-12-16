@@ -1,11 +1,18 @@
 import { Hono } from 'hono';
+import { securityHeaders } from './security/headers.ts';
+import { allowedHostOf, isSafeHost, parseAllowedHosts } from './security/host.ts';
 
 /** Bindings del Worker. Se irán añadiendo en cada PR de M2 (D1, PageDO). */
-export type Env = Record<string, never>;
+export interface Env {
+  /** Hosts permitidos, separados por comas (ADR 0014). Vacío = todo rechazado. */
+  ALLOWED_HOSTS?: string;
+  /** Dominio propio: solo con él se envía HSTS (ADR 0010). */
+  HSTS_HOST?: string;
+}
 
 /** Cuerpo de error genérico: nunca lleva mensaje, stack ni datos de la petición. */
 export interface ErrorBody {
-  error: 'not_found' | 'internal';
+  error: 'not_found' | 'internal' | 'misdirected';
   /** Identificador aleatorio para cruzar la respuesta con el log del servidor. */
   errorId?: string;
 }
@@ -19,7 +26,29 @@ function newErrorId(): string {
 }
 
 export function createApp() {
-  const app = new Hono<{ Bindings: Env }>();
+  const app = new Hono<{ Bindings: Env; Variables: { host: string } }>();
+
+  // 1. Cabeceras de seguridad en TODAS las respuestas, también 404, 421 y 500.
+  // 2. Lista blanca de Host: lo que no está, 421 antes de tocar ninguna ruta.
+  app.use(async (c, next) => {
+    const url = new URL(c.req.url);
+    const host = allowedHostOf(url, parseAllowedHosts(c.env.ALLOWED_HOSTS));
+    const hsts = c.env.HSTS_HOST?.trim().toLowerCase() ?? '';
+    const ctx = {
+      host,
+      secure: url.protocol === 'https:',
+      hstsHost: isSafeHost(hsts) ? hsts : null,
+    };
+    if (host === null) {
+      c.res = c.json<ErrorBody>({ error: 'misdirected' }, 421, NO_STORE);
+    } else {
+      c.set('host', host);
+      await next();
+    }
+    for (const [name, value] of Object.entries(securityHeaders(ctx))) {
+      c.res.headers.set(name, value);
+    }
+  });
 
   app.get('/health', (c) => c.json({ status: 'ok' }, 200, NO_STORE));
 

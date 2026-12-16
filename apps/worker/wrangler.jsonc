@@ -12,4 +12,11 @@
   "observability": { "enabled": false },
   // Sin telemetría de Wrangler hacia Cloudflare desde las máquinas de desarrollo y CI.
   "send_metrics": false,
+  // Hosts permitidos (ADR 0014). En local, el servidor de `wrangler dev`. El dominio de
+  // producción se añadirá aquí cuando se decida desplegar; sin él, todo da 421.
+  // HSTS_HOST vacío: sin dominio propio no se envía HSTS.
+  "vars": {
+    "ALLOWED_HOSTS": "localhost:8787,127.0.0.1:8787",
+    "HSTS_HOST": "",
+  },
 }
