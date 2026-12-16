@@ -13,4 +13,5 @@
 | Despliegue y autoalojamiento                          | ⏳ M8                                    |
 | Contribución                                          | ✅ [CONTRIBUTING.md](../CONTRIBUTING.md) |
 
-Seguridad: [SECURITY.md](../SECURITY.md) y [THREAT_MODEL.md](../THREAT_MODEL.md).
+Seguridad: [SECURITY.md](../SECURITY.md), [THREAT_MODEL.md](../THREAT_MODEL.md) e
+[informes de incidentes](security/).

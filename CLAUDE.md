@@ -104,7 +104,18 @@ Las peticiones de visitantes no deben escribir en D1. Detalle y degradación en
 
 ## Deuda técnica
 
-- **Versiones mayores ignoradas en Dependabot** (`.github/dependabot.yml`): `vitest` 5,
-  `typescript` 7 y `@types/node` > 24. Revisar cuando `@cloudflare/vitest-pool-workers`
-  soporte vitest 5, `typescript-eslint` soporte TypeScript 7 y la CI pase a Node 26.
-  Entonces se quita el `ignore` correspondiente y se actualiza en un PR propio.
+- **Versiones mayores ignoradas en Dependabot** (`.github/dependabot.yml`):
+  - `vitest` 5: ya no lo bloquea el pool de tests (`@cloudflare/vitest-plugin` admite
+    `^4.1 || ^5`); revisar en un PR propio que el resto de la cadena lo soporte.
+  - `typescript` 7: hasta que `typescript-eslint` lo soporte.
+  - `@types/node` > 24: hasta que la CI pase a Node 26.
+  - `hono` 5: mayor publicada el 2026-12-08 con varios parches seguidos; se adopta en
+    un PR propio cuando se decida.
+
+  Cuando se cumpla la condición, se quita el `ignore` correspondiente y se actualiza en
+  un PR propio.
+
+- **`@cloudflare/vitest-pool-workers` está obsoleto** y se sustituyó por
+  `@cloudflare/vitest-plugin` (informe en `docs/security/`). No queda la doble copia de
+  `wrangler`/`workerd` ni `miniflare` alpha: el plugin usa la misma `miniflare` que
+  `wrangler`. Al actualizar uno, actualiza el otro a la pareja compatible.

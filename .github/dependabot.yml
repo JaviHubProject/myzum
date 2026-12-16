@@ -13,15 +13,18 @@ updates:
       dev-tooling:
         dependency-type: development
         update-types: [minor, patch]
-    # Deuda técnica (CLAUDE.md): las versiones mayores de estos tres paquetes rompen la
-    # cadena de herramientas. vitest 5 no lo soporta @cloudflare/vitest-pool-workers,
-    # TypeScript 7 no lo soporta typescript-eslint, y @types/node debe seguir a Node 24.
+    # Deuda técnica (CLAUDE.md): las versiones mayores de estos paquetes se adoptan en un
+    # PR propio. vitest 5 está pendiente de revisar, TypeScript 7 no lo soporta
+    # typescript-eslint, @types/node debe seguir a Node 24 y hono 5 está por decidir.
     ignore:
       - dependency-name: vitest
         update-types: [version-update:semver-major]
       - dependency-name: typescript
         update-types: [version-update:semver-major]
       - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+      # hono 5 es una versión mayor reciente: se adopta en un PR propio cuando se decida.
+      - dependency-name: hono
         update-types: [version-update:semver-major]
     commit-message:
       prefix: build(deps)

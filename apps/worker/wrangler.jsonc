@@ -1,0 +1,15 @@
+// Configuración de Wrangler. Solo local por ahora: sin account_id ni rutas, nada se
+// despliega desde aquí sin una decisión explícita (CLAUDE.md).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "myzum",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Sin logs persistentes en el panel: lo que se registra no debe incluir datos de
+  // visitantes ni secretos (reglas 8 y 9).
+  "observability": { "enabled": false },
+  // Sin telemetría de Wrangler hacia Cloudflare desde las máquinas de desarrollo y CI.
+  "send_metrics": false,
+}

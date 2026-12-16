@@ -17,4 +17,9 @@ trustPolicy: no-downgrade
 blockExoticSubdeps: true
 
 # Los scripts de instalación están bloqueados salvo los aprobados aquí, uno a uno.
-allowBuilds: {}
+# `false` = denegado explícitamente (pnpm exige decidir): esbuild y workerd solo
+# comprueban o descargan su binario, que ya llega como dependencia opcional de la
+# plataforma (@esbuild/<plataforma>, @cloudflare/workerd-<plataforma>).
+allowBuilds:
+  esbuild: false
+  workerd: false
