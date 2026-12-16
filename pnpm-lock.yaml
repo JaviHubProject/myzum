@@ -218,6 +218,10 @@ importers:
   apps/worker: {}
 
   packages/engine:
+    dependencies:
+      '@myzum/shared':
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
       fast-check:
         specifier: 4.11.0
