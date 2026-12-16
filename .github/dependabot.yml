@@ -10,6 +10,15 @@ updates:
       default-days: 7
     open-pull-requests-limit: 10
     groups:
+      # Van emparejados: wrangler fija workers-types y miniflare, y el plugin de tests usa
+      # la misma miniflare. Se suben juntos en un único PR (mismo cooldown). Va antes de
+      # dev-tooling porque Dependabot asigna cada paquete al primer grupo que encaja.
+      cloudflare:
+        patterns:
+          - wrangler
+          - '@cloudflare/workers-types'
+          - '@cloudflare/vitest-plugin'
+          - miniflare
       dev-tooling:
         dependency-type: development
         update-types: [minor, patch]
