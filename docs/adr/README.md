@@ -20,3 +20,4 @@ sustituidas por la nueva.
 | [0011](0011-webhooks-extraccion-y-cpu.md)              | Webhooks: extraer la lista blanca antes de validar, en 10 ms de CPU     |
 | [0012](0012-marca-reservada-fuera-de-mit.md)           | Código MIT y marca reservada                                            |
 | [0013](0013-codeql-excepcion-por-archivo.md)           | Excepción de CodeQL como alerta descartada, sin excluir reglas ni rutas |
+| [0014](0014-lista-blanca-de-host.md)                   | Lista blanca de Host con 421 antes de cualquier ruta                    |

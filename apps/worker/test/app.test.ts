@@ -1,7 +1,9 @@
 import { exports } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.ts';
-import type { ErrorBody } from '../src/app.ts';
+import type { ErrorBody, Env } from '../src/app.ts';
+
+const ENV: Env = { ALLOWED_HOSTS: 'myzum.test' };
 
 const BASE = 'https://myzum.test';
 
@@ -42,7 +44,7 @@ describe('errores no controlados', () => {
 
   it('responden 500 sin mensaje, stack ni secretos', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const res = await appThatThrows().request('/boom');
+    const res = await appThatThrows().request(`${BASE}/boom`, {}, ENV);
     const text = await res.text();
     expect(res.status).toBe(500);
     expect(text).not.toContain(CANARY);
@@ -61,7 +63,7 @@ describe('errores no controlados', () => {
     const app = appThatThrows();
     const ids = new Set<string | undefined>();
     for (let k = 0; k < 20; k++)
-      ids.add(((await (await app.request('/boom')).json()) as ErrorBody).errorId);
+      ids.add(((await (await app.request(`${BASE}/boom`, {}, ENV)).json()) as ErrorBody).errorId);
     expect(ids.size).toBe(20);
   });
 });

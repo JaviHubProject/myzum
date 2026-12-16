@@ -46,6 +46,18 @@ trusted-types 'none';
   `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy` restrictiva y HSTS
   cuando haya dominio propio.
 
+## Implementación (M2)
+
+- El host de `connect-src` sale de una lista blanca (ADR 0014); por http (solo en
+  desarrollo local) se usa `ws://` y se omite `upgrade-insecure-requests`, que
+  rompería el servidor local.
+- HSTS (`max-age=31536000`, sin `includeSubDomains` ni `preload` hasta tener dominio
+  propio estable) solo se envía por https y en el host de `HSTS_HOST`.
+- Se añaden `Cross-Origin-Resource-Policy: same-origin` y `X-Frame-Options: DENY` como
+  defensa en profundidad para navegadores antiguos (equivale a `frame-ancestors 'none'`).
+- Todas las respuestas llevan las cabeceras, también 404, 421 y 500; los tests comparan
+  la CSP literal de este ADR.
+
 ## Verificación pendiente (MVP, M4)
 
 - Cargar las oficinas con la CSP de producción y `require-trusted-types-for 'script'`, y
