@@ -1,0 +1,16 @@
+# Revisor por defecto de todo el repositorio.
+* @JaviHubProject
+
+# Fronteras de seguridad: cambios aquí exigen revisión explícita del mantenedor
+# (efectivo cuando la protección de rama pida revisión de code owners).
+/.github/                @JaviHubProject
+/apps/worker/            @JaviHubProject
+/packages/shared/        @JaviHubProject
+/tools/assets/           @JaviHubProject
+/pnpm-workspace.yaml     @JaviHubProject
+/pnpm-lock.yaml          @JaviHubProject
+/SECURITY.md             @JaviHubProject
+/THREAT_MODEL.md         @JaviHubProject
+/TRADEMARK.md            @JaviHubProject
+/LICENSE                 @JaviHubProject
+/assets/brand/           @JaviHubProject
