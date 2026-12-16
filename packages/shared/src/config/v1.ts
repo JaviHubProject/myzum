@@ -19,7 +19,8 @@ export const DEFAULT_THEME = {
   font: 'outfit',
 } as const;
 
-const theme = z.strictObject({
+/** Tema visual: solo colores #rrggbb y una fuente de una lista cerrada (nunca una URL). */
+export const pageTheme = z.strictObject({
   bgFrom: hexColor.default(DEFAULT_THEME.bgFrom),
   bgTo: hexColor.default(DEFAULT_THEME.bgTo),
   accent: hexColor.default(DEFAULT_THEME.accent),
@@ -61,13 +62,13 @@ const manualSource = z.strictObject({
 export const source = z.discriminatedUnion('connector', [githubSource, manualSource]);
 export type Source = z.infer<typeof source>;
 
-const roomOverride = z.strictObject({
+export const roomOverride = z.strictObject({
   id: localId,
   kind: roomKind,
   name: localizedText(40),
 });
 
-const agentOverride = z.strictObject({
+export const agentOverride = z.strictObject({
   id: localId,
   role: agentRole,
   name: safeText(30),
@@ -75,8 +76,14 @@ const agentOverride = z.strictObject({
   room: localId,
 });
 
+/**
+ * Id público del proyecto: lo elige el dueño (o se genera al azar), nunca se deriva del
+ * repo. Solo dígitos no se admite, para que no pueda coincidir con un `repoId`.
+ */
+export const projectId = localId.refine((v) => !/^\d+$/.test(v), 'id: no puede ser solo dígitos');
+
 const project = z.strictObject({
-  id: localId,
+  id: projectId,
   name: safeText(60),
   summary: localizedText(400),
   order: z.number().int().min(0).max(10_000),
@@ -112,7 +119,7 @@ export const pageConfigV1 = z
       ownerLogin: githubLogin,
       title: localizedText(80),
       tagline: localizedText(160).optional(),
-      theme: theme.default(DEFAULT_THEME),
+      theme: pageTheme.default(DEFAULT_THEME),
     }),
     visitors: z.strictObject({
       defaultMode: visitorMode.default('safe'),
