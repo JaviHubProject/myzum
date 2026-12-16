@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.ts';
 import type { ErrorBody, Env } from '../src/app.ts';
 
-const ENV: Env = { ALLOWED_HOSTS: 'myzum.test' };
+const ENV: Partial<Env> = { ALLOWED_HOSTS: 'myzum.test' };
 
 const BASE = 'https://myzum.test';
 

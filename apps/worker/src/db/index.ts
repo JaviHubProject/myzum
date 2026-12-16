@@ -1,0 +1,79 @@
+import { githubLogin, pageId as pageIdSchema, pageSlug } from '@myzum/shared';
+import type { AccountId, PageId } from '@myzum/shared';
+import { newAccountId, newPageId } from '../ids.ts';
+
+/**
+ * Acceso al índice global (D1). Reglas (ADR 0001, ESLint):
+ * - todo SQL es un literal constante con parámetros `?` y `.bind()`;
+ * - las entradas se validan con los esquemas de `@myzum/shared` antes de consultar;
+ * - el `pageId` solo sale de aquí, nunca del cliente.
+ */
+
+export class SlugUnavailableError extends Error {
+  override readonly name = 'SlugUnavailableError';
+}
+
+export class InvalidInputError extends Error {
+  override readonly name = 'InvalidInputError';
+}
+
+const isUniqueViolation = (err: unknown) =>
+  err instanceof Error && /UNIQUE constraint failed/.test(err.message);
+
+export async function createAccount(
+  db: D1Database,
+  input: { githubUserId: number; githubLogin: string },
+  now: number,
+): Promise<AccountId> {
+  const login = githubLogin.safeParse(input.githubLogin);
+  if (!Number.isSafeInteger(input.githubUserId) || input.githubUserId <= 0 || !login.success) {
+    throw new InvalidInputError('cuenta inválida');
+  }
+  const id = newAccountId();
+  await db
+    .prepare(
+      'INSERT INTO accounts (id, github_user_id, github_login, created_at) VALUES (?, ?, ?, ?)',
+    )
+    .bind(id, input.githubUserId, login.data, now)
+    .run();
+  return id;
+}
+
+/**
+ * Crea la página de una cuenta. El slug pasa por `pageSlug` (formato y lista de
+ * reservados) y la base de datos repite la comprobación de formato y unicidad.
+ * Reservado y ocupado dan el mismo error: no revela cuál de los dos es.
+ */
+export async function createPage(
+  db: D1Database,
+  accountId: AccountId,
+  rawSlug: string,
+  now: number,
+): Promise<PageId> {
+  const slug = pageSlug.safeParse(rawSlug);
+  if (!slug.success) throw new SlugUnavailableError('slug no disponible');
+  const id = newPageId();
+  try {
+    await db
+      .prepare('INSERT INTO pages (id, account_id, slug, created_at) VALUES (?, ?, ?, ?)')
+      .bind(id, accountId, slug.data, now)
+      .run();
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new SlugUnavailableError('slug no disponible');
+    throw err;
+  }
+  return id;
+}
+
+/** Resuelve un slug público a su `pageId`. Un slug inválido no llega a consultar. */
+export async function pageIdBySlug(db: D1Database, rawSlug: string): Promise<PageId | null> {
+  const slug = pageSlug.safeParse(rawSlug);
+  if (!slug.success) return null;
+  const row = await db
+    .prepare('SELECT id FROM pages WHERE slug = ?')
+    .bind(slug.data)
+    .first<{ id: string }>();
+  if (!row) return null;
+  const id = pageIdSchema.safeParse(row.id);
+  return id.success ? id.data : null;
+}

@@ -15,6 +15,16 @@
   // Hosts permitidos (ADR 0014). En local, el servidor de `wrangler dev`. El dominio de
   // producción se añadirá aquí cuando se decida desplegar; sin él, todo da 421.
   // HSTS_HOST vacío: sin dominio propio no se envía HSTS.
+  // D1: índice global (ADR 0001). Las migraciones están en migrations/. El database_id es
+  // un marcador solo local: el real se pondrá al crear la base, con tu aprobación.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "myzum-index",
+      "database_id": "00000000-0000-4000-8000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
   "vars": {
     "ALLOWED_HOSTS": "localhost:8787,127.0.0.1:8787",
     "HSTS_HOST": "",

@@ -1,9 +1,12 @@
 import { Hono } from 'hono';
+import { newRandomId } from './ids.ts';
 import { securityHeaders } from './security/headers.ts';
 import { allowedHostOf, isSafeHost, parseAllowedHosts } from './security/host.ts';
 
 /** Bindings del Worker. Se irán añadiendo en cada PR de M2 (D1, PageDO). */
 export interface Env {
+  /** Índice global (ADR 0001). */
+  DB: D1Database;
   /** Hosts permitidos, separados por comas (ADR 0014). Vacío = todo rechazado. */
   ALLOWED_HOSTS?: string;
   /** Dominio propio: solo con él se envía HSTS (ADR 0010). */
@@ -18,12 +21,6 @@ export interface ErrorBody {
 }
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
-
-/** Identificador opaco de 128 bits para correlacionar un error con su log. */
-function newErrorId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 export function createApp() {
   const app = new Hono<{ Bindings: Env; Variables: { host: string } }>();
@@ -55,7 +52,7 @@ export function createApp() {
   app.notFound((c) => c.json<ErrorBody>({ error: 'not_found' }, 404, NO_STORE));
 
   app.onError((err, c) => {
-    const errorId = newErrorId();
+    const errorId = newRandomId();
     // Solo el tipo de error: el mensaje puede contener datos o secretos (regla 8).
     console.error('unhandled_error', { errorId, name: err.name });
     return c.json<ErrorBody>({ error: 'internal', errorId }, 500, NO_STORE);
