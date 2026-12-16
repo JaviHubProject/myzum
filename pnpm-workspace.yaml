@@ -1,0 +1,20 @@
+packages:
+  - apps/*
+  - packages/*
+  - tools/*
+
+# --- Cadena de suministro (ver docs/adr/0008-cadena-de-suministro-pnpm.md) ---
+
+# No instalar versiones publicadas hace menos de 3 días (en minutos): los paquetes
+# comprometidos suelen detectarse y retirarse en ese margen.
+minimumReleaseAge: 4320
+
+# Falla si una versión nueva tiene menos pruebas de confianza (procedencia, firma)
+# que las anteriores del mismo paquete: típico de una cuenta de publicador robada.
+trustPolicy: no-downgrade
+
+# Ninguna subdependencia puede venir de git o de un tarball arbitrario.
+blockExoticSubdeps: true
+
+# Los scripts de instalación están bloqueados salvo los aprobados aquí, uno a uno.
+allowBuilds: {}

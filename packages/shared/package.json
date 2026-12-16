@@ -1,0 +1,14 @@
+{
+  "name": "@myzum/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tipos y esquemas zod compartidos (configuración, eventos, mensajes en tiempo real).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

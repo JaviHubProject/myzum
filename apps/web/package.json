@@ -1,0 +1,11 @@
+{
+  "name": "@myzum/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Frontend de Myzum (Vite + TS).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

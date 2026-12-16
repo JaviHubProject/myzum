@@ -1,0 +1,11 @@
+{
+  "name": "@myzum/worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Backend de Myzum en Cloudflare Workers + Durable Objects.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

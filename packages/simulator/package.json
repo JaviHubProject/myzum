@@ -1,0 +1,14 @@
+{
+  "name": "@myzum/simulator",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Motor de escenarios sintéticos para el modo simulación (solo cliente).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

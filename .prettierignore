@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+prototipos/
+vendor/
+dist/
+coverage/
+.assets-cache/
+apps/web/public/assets/kenney/

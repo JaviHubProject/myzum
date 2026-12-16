@@ -1,0 +1,36 @@
+{
+  "name": "myzum",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Myzum (my zoom): haz zoom en tu trabajo y enseña cómo funcionan tus proyectos por dentro.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24",
+    "pnpm": ">=12.29.0"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "assets:fetch": "pnpm --filter @myzum/assets run fetch",
+    "assets:build": "pnpm --filter @myzum/assets run build",
+    "assets:check": "pnpm --filter @myzum/assets run check-licenses",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm assets:check"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "eslint-plugin-no-unsanitized": "4.1.5",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "4.1.12"
+  }
+}
