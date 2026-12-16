@@ -39,6 +39,24 @@ en cada release.
 - La primera vez que se añade una dependencia puede fallar por ser demasiado nueva. Se
   fija la última versión madura.
 
+## Excepciones de licencia en la revisión de dependencias
+
+La revisión de dependencias de la CI solo admite licencias de la lista `allow-licenses`
+(`.github/workflows/ci.yml`). Cada excepción va por paquete, nunca por licencia.
+
+- **`@img/sharp-*`** (binarios nativos de sharp; libvips es LGPL-3.0-or-later), aprobada el
+  2026-12-16:
+  - **Motivo:** es una dependencia solo de desarrollo y CI. Llega a través de `miniflare`
+    (`wrangler` y los tests) y de `tools/assets` (conversión de texturas a WebP). sharp
+    carga libvips por enlace dinámico. No se distribuye ni entra en el bundle del Worker
+    ni en los assets publicados.
+  - **Alcance:** se enumeran los paquetes por nombre y sin versión, para que las subidas
+    de Dependabot no vuelvan a fallar por algo ya decidido. LGPL no se añade a la lista
+    global, así que cualquier otro paquete con esa licencia sigue fallando.
+  - **Revisión obligatoria:** si algún día se distribuyen binarios, imágenes de contenedor
+    o paquetes que incluyan sharp o libvips, hay que reevaluar la excepción y las
+    obligaciones de la LGPL antes de publicarlos.
+
 ## Incidentes
 
 - 2026-12-16: [`trustPolicy` bloquea `@cloudflare/vitest-pool-workers@0.23.0`](../security/2026-12-16-trust-downgrade-vitest-pool-workers.md).
