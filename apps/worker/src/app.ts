@@ -5,6 +5,8 @@ import { allowedHostOf, isSafeHost, parseAllowedHosts } from './security/host.ts
 
 /** Bindings del Worker. Se irán añadiendo en cada PR de M2 (D1, PageDO). */
 export interface Env {
+  /** Índice global (ADR 0001). */
+  DB: D1Database;
   /** Hosts permitidos, separados por comas (ADR 0014). Vacío = todo rechazado. */
   ALLOWED_HOSTS?: string;
   /** Dominio propio: solo con él se envía HSTS (ADR 0010). */

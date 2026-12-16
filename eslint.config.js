@@ -10,6 +10,14 @@ const htmlSinks = ['innerHTML', 'outerHTML'].map((property) => ({
   message: 'Prohibido: usa h()/textContent. Ver docs/adr/0010-csp-y-trusted-types.md',
 }));
 
+/** Propiedades prohibidas en todo el repo (se repiten en bloques que amplían la lista). */
+const restrictedProperties = [
+  ...htmlSinks,
+  { object: 'document', property: 'write', message: 'Prohibido: document.write' },
+  { property: 'insertAdjacentHTML', message: 'Prohibido: usa h()/insertAdjacentElement' },
+  { property: 'createContextualFragment', message: 'Prohibido: parsea HTML sin sanear' },
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -36,13 +44,7 @@ export default tseslint.config(
       'no-implied-eval': 'error',
       'no-new-func': 'error',
       'no-script-url': 'error',
-      'no-restricted-properties': [
-        'error',
-        ...htmlSinks,
-        { object: 'document', property: 'write', message: 'Prohibido: document.write' },
-        { property: 'insertAdjacentHTML', message: 'Prohibido: usa h()/insertAdjacentElement' },
-        { property: 'createContextualFragment', message: 'Prohibido: parsea HTML sin sanear' },
-      ],
+      'no-restricted-properties': ['error', ...restrictedProperties],
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
@@ -66,6 +68,28 @@ export default tseslint.config(
               message: 'El worker no puede importar el simulador (ADR 0005).',
             },
           ],
+        },
+      ],
+      // Ids y tokens solo con crypto.getRandomValues (ADR 0001).
+      'no-restricted-properties': [
+        'error',
+        ...restrictedProperties,
+        { object: 'Math', property: 'random', message: 'Usa crypto.getRandomValues.' },
+      ],
+      // SQL siempre como literal constante con parámetros `?` y .bind(): nunca construido
+      // con plantillas, concatenaciones ni variables (inyección SQL).
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.property.name='prepare']:not([arguments.0.type='Literal']):not([arguments.0.type='TemplateLiteral'][arguments.0.expressions.length=0])",
+          message:
+            'SQL: usa un literal constante con ? y .bind(). Nada de plantillas ni variables.',
+        },
+        {
+          selector: "CallExpression[callee.property.name='exec'][callee.object.name=/^(db|DB)$/]",
+          message:
+            'D1 exec() ejecuta SQL sin parámetros: usa prepare().bind(). Las migraciones van por Wrangler.',
         },
       ],
     },

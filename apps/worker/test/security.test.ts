@@ -55,7 +55,7 @@ describe('cabeceras en todas las respuestas (integración en workerd)', () => {
 
   it('500: mismas cabeceras', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const env: Env = { ALLOWED_HOSTS: 'myzum.test', HSTS_HOST: 'myzum.test' };
+    const env: Partial<Env> = { ALLOWED_HOSTS: 'myzum.test', HSTS_HOST: 'myzum.test' };
     const res = await appWithBoom().request('https://myzum.test/boom', {}, env);
     expect(res.status).toBe(500);
     expect(expectCommonHeaders(res)).toBe(CSP_HTTPS);
@@ -90,7 +90,7 @@ describe('lista blanca de Host', () => {
 
   it('una cabecera Host falsa no sirve para colarse', async () => {
     const app = createApp();
-    const env: Env = { ALLOWED_HOSTS: 'myzum.test' };
+    const env: Partial<Env> = { ALLOWED_HOSTS: 'myzum.test' };
     const res = await app.request(
       'https://evil.test/health',
       { headers: { Host: 'myzum.test' } },
@@ -101,7 +101,7 @@ describe('lista blanca de Host', () => {
 
   it('sin lista configurada, todo se rechaza (fail closed)', async () => {
     const app = createApp();
-    for (const env of [{}, { ALLOWED_HOSTS: '' }, { ALLOWED_HOSTS: ' , ' }] as Env[]) {
+    for (const env of [{}, { ALLOWED_HOSTS: '' }, { ALLOWED_HOSTS: ' , ' }] as Partial<Env>[]) {
       expect((await app.request('https://myzum.test/health', {}, env)).status).toBe(421);
     }
   });
@@ -131,7 +131,7 @@ describe('HSTS y modo local', () => {
   });
 
   it('con dominio configurado, HSTS solo en ese host', async () => {
-    const env: Env = { ALLOWED_HOSTS: 'myzum.test,otro.test', HSTS_HOST: 'myzum.test' };
+    const env: Partial<Env> = { ALLOWED_HOSTS: 'myzum.test,otro.test', HSTS_HOST: 'myzum.test' };
     const own = await app.request('https://myzum.test/health', {}, env);
     const other = await app.request('https://otro.test/health', {}, env);
     expect(own.headers.get('strict-transport-security')).toBe('max-age=31536000');
@@ -139,7 +139,7 @@ describe('HSTS y modo local', () => {
   });
 
   it('por http (desarrollo local): ws://, sin upgrade-insecure-requests ni HSTS', async () => {
-    const env: Env = { ALLOWED_HOSTS: 'localhost:8787', HSTS_HOST: 'localhost:8787' };
+    const env: Partial<Env> = { ALLOWED_HOSTS: 'localhost:8787', HSTS_HOST: 'localhost:8787' };
     const res = await app.request('http://localhost:8787/health', {}, env);
     expect(res.status).toBe(200);
     const csp = res.headers.get('content-security-policy') ?? '';
