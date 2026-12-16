@@ -5,8 +5,10 @@ import { z } from 'zod';
  * anchura cero y marcas de dirección (bidi), que permiten ataques tipo Trojan Source o
  * suplantar visualmente un nombre.
  */
-// eslint-disable-next-line no-control-regex
-export const FORBIDDEN_CHARS = /[\u0000-\u001F\u007F-\u009F​-‏‪-‮⁠-⁩﻿]/u;
+export const FORBIDDEN_CHARS =
+  // Buscar controles es justo el objetivo de esta expresión.
+  // eslint-disable-next-line no-control-regex
+  /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/u;
 
 /** Normaliza a NFKC, recorta y valida longitud y caracteres. Se usa para TODO texto de usuario. */
 export const safeText = (max: number, min = 1) =>
