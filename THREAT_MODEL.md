@@ -67,11 +67,11 @@ Supuestos:
 
 ### 5.1 Multi-tenant (fronteras 2, 4, 5)
 
-| ID  | STRIDE | Amenaza                                                             | Mitigación                                                                        | Verificación                                  |
-| --- | ------ | ------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------- |
-| T1  | I, T   | Un dueño lee o modifica la página de otro cambiando un id en la URL | El `pageId` sale siempre de la sesión; los DOs son independientes (ADR 0001)      | Tests de aislamiento A↔B por endpoint (M2/M6) |
-| T2  | E      | IDOR en enlaces compartidos (revocar o listar los de otro)          | Las operaciones con enlaces filtran por el `page_id` de la sesión                 | Tests de aislamiento (M5)                     |
-| T3  | I      | Adivinar el `pageId` para direccionar un DO                         | ULID aleatorio; los DOs no se exponen directamente: solo el Worker los direcciona | Revisión de rutas (M2)                        |
+| ID  | STRIDE | Amenaza                                                             | Mitigación                                                                                                  | Verificación                                  |
+| --- | ------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| T1  | I, T   | Un dueño lee o modifica la página de otro cambiando un id en la URL | El `pageId` sale siempre de la sesión; los DOs son independientes (ADR 0001)                                | Tests de aislamiento A↔B por endpoint (M2/M6) |
+| T2  | E      | IDOR en enlaces compartidos (revocar o listar los de otro)          | Las operaciones con enlaces filtran por el `page_id` de la sesión                                           | Tests de aislamiento (M5)                     |
+| T3  | I      | Adivinar el `pageId` para direccionar un DO                         | 128 bits aleatorios (sin fecha ni orden); los DOs no se exponen directamente: solo el Worker los direcciona | Revisión de rutas (M2)                        |
 
 ### 5.2 Modos de privacidad y redacción (frontera 3)
 

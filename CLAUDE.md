@@ -50,7 +50,7 @@ pnpm 12 (versión exacta en `packageManager`). Node ≥ 24.
 ## Reglas de seguridad (no negociables)
 
 1. **Aislamiento** (ADR 0001): un `PageDO` por página, direccionado por `pageId`
-   (ULID). La API del dueño **nunca** acepta un `pageId` del cliente: lo saca de la sesión.
+   (128 bits aleatorios, nunca ULID). La API del dueño **nunca** acepta un `pageId` del cliente: lo saca de la sesión.
 2. **Redacción en servidor con lista blanca** (ADR 0002): toda salida a visitantes pasa
    por `project(evento, modo)`, que construye objetos nuevos, y se valida con el esquema
    `.strict()` del modo. Un campo nuevo no llega a nadie hasta que se añade a la
