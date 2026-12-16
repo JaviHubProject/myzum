@@ -31,6 +31,7 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: none
           queries: security-extended
+          config-file: ./.github/codeql/codeql-config.yml
       # Code scanning no es gratuito en repos privados: mientras el repo sea privado, el
       # análisis se ejecuta igual, pero no se sube; si hay hallazgos, el job falla y deja
       # el SARIF como artefacto. Al hacerlo público, se sube a code scanning.
