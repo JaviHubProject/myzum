@@ -13,9 +13,7 @@ jobs:
   analysis:
     name: Scorecard
     runs-on: ubuntu-latest
-    # Scorecard publica y sube resultados solo para repos públicos: mientras el repo sea
-    # privado, el job se omite (se activará solo al hacerlo público).
-    if: ${{ github.event.repository.default_branch == github.ref_name && !github.event.repository.private }}
+    if: ${{ github.event.repository.default_branch == github.ref_name }}
     permissions:
       contents: read
       actions: read
