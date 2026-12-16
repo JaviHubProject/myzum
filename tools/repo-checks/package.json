@@ -1,0 +1,12 @@
+{
+  "name": "@myzum/repo-checks",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Comprobaciones del repositorio: Trojan Source y pareja wrangler/workers-types.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "node src/main.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

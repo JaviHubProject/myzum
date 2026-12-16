@@ -33,6 +33,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm assets:check
+      # Trojan Source (CVE-2021-42574) y pareja wrangler/workers-types.
+      - run: pnpm repo:check
 
   secrets:
     name: gitleaks
