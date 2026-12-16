@@ -14,8 +14,13 @@ Hasta la versión 1.0 solo se corrigen fallos en la última versión publicada (
 
 ## Cómo reportar una vulnerabilidad
 
-**No abras un issue público.** Usa el reporte privado de vulnerabilidades de GitHub
-(pestaña _Security_ → _Report a vulnerability_) del repositorio. Incluye:
+**No abras un issue público.** El canal principal es el formulario de reporte privado de
+vulnerabilidades de GitHub:
+
+**<https://github.com/JaviHubProject/myzum/security/advisories/new>**
+
+(También se llega desde la pestaña _Security_ → _Report a vulnerability_ del repositorio.)
+El reporte solo lo ven los mantenedores hasta que se publique el aviso. Incluye:
 
 - Qué componente se ve afectado (worker, Durable Object, frontend, GitHub App, CI…).
 - Pasos para reproducirlo, o una prueba de concepto mínima.
