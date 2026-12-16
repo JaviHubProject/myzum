@@ -38,3 +38,12 @@ en cada release.
   justificado.
 - La primera vez que se añade una dependencia puede fallar por ser demasiado nueva. Se
   fija la última versión madura.
+
+## Incidentes
+
+- 2026-12-16: [`trustPolicy` bloquea `@cloudflare/vitest-pool-workers@0.23.0`](../security/2026-12-16-trust-downgrade-vitest-pool-workers.md).
+  Falso positivo correcto: versión publicada sin procedencia que solo anunciaba que el
+  paquete estaba obsoleto. Se cambió al sucesor con procedencia, sin excepciones.
+- `allowBuilds` deniega explícitamente (`false`) `esbuild` y `workerd`: sus scripts solo
+  comprueban o descargan un binario que ya llega como dependencia opcional de la
+  plataforma. El build del Worker y los tests funcionan sin ellos.
