@@ -1,3 +1,9 @@
-/** Modos de visitante. El filtrado por modo se hace SIEMPRE en el servidor (ADR 0002). */
-export const VISITOR_MODES = ['full', 'safe', 'sim'] as const;
-export type VisitorMode = (typeof VISITOR_MODES)[number];
+export * from './config/migrate.ts';
+export * from './config/v1.ts';
+export * from './events.ts';
+export * from './ids.ts';
+export * from './modes.ts';
+export * from './presets.ts';
+export * from './text.ts';
+export * from './visitor.ts';
+export * from './ws.ts';
