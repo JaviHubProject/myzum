@@ -23,12 +23,12 @@ Hasta la versión 1.0 solo se corrigen fallos en la última versión publicada (
 
 ### Plazos orientativos
 
-| Paso                           | Plazo                         |
-| ------------------------------ | ----------------------------- |
-| Acuse de recibo                | 3 días hábiles                |
-| Evaluación inicial y severidad | 7 días hábiles                |
-| Corrección de severidad alta   | 30 días                       |
-| Divulgación coordinada         | tras publicar la corrección   |
+| Paso                           | Plazo                       |
+| ------------------------------ | --------------------------- |
+| Acuse de recibo                | 3 días hábiles              |
+| Evaluación inicial y severidad | 7 días hábiles              |
+| Corrección de severidad alta   | 30 días                     |
+| Divulgación coordinada         | tras publicar la corrección |
 
 Se reconocerá tu aportación en el aviso de seguridad, salvo que prefieras el anonimato.
 
