@@ -128,6 +128,13 @@ este repositorio.
 - [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - [CREDITS.md](CREDITS.md) · [ASSETS_LICENSES.md](ASSETS_LICENSES.md)
 
-## Licencia
+## Licencia y marca
 
-[MIT](LICENSE) © 2026 Javier Conde. Modelos 3D de [Kenney](https://www.kenney.nl) (CC0).
+El código y la documentación están bajo licencia [MIT](LICENSE) © 2026 Javier Conde.
+
+**El nombre "Myzum", el logo y el icono (`assets/brand/`) no están cubiertos por la licencia
+MIT**: son una marca reservada. Puedes usarlos sin modificar para referirte al proyecto,
+pero no para productos derivados ni para presentar una instancia como la oficial. Ver
+[TRADEMARK.md](TRADEMARK.md).
+
+Modelos 3D de [Kenney](https://www.kenney.nl) (CC0).

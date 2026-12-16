@@ -79,6 +79,9 @@ pnpm 12 (versión exacta en `packageManager`). Node ≥ 24.
 11. **Assets**: solo Kenney CC0 (o licencias equivalentes sin restricciones); cada
     archivo necesita su entrada en `ASSETS_LICENSES.md`. Nada de assets de Habbo ni de
     terceros con licencias restrictivas.
+12. **Marca** (ADR 0012): el código es MIT, pero el nombre "Myzum", el logo y el icono
+    (`assets/brand/`) están reservados según `TRADEMARK.md`. Nunca los presentes como MIT
+    ni los modifiques; las instancias autoalojadas deben poder sustituirlos por config.
 
 ## Límites del plan gratuito a respetar
 

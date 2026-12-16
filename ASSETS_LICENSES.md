@@ -4,21 +4,23 @@ Cada archivo gráfico, 3D, tipográfico o de audio del repositorio, incluidos lo
 `pnpm assets:build`, debe estar cubierto por una fila de esta tabla. El CI ejecuta
 `pnpm assets:check` y **falla** si encuentra un asset sin entrada, una entrada incompleta
 o una licencia fuera de la lista permitida: `CC0-1.0`, `MIT`, `OFL-1.1` y `CC-BY-4.0`
-(esta última exige crédito en [CREDITS.md](CREDITS.md)).
+(esta última exige crédito en [CREDITS.md](CREDITS.md)). La marca del proyecto
+(`assets/brand/`) usa `LicenseRef-Myzum-Trademark`: **no es MIT**, está reservada según
+[TRADEMARK.md](TRADEMARK.md), y esa etiqueta solo se acepta en esa carpeta.
 
 Formato: la primera columna es un glob entre comillas invertidas, relativo a la raíz del
 repo. Ver [docs/assets.md](docs/assets.md).
 
 <!-- assets:begin -->
 
-| Ruta (glob)                                      | Nombre                                       | Autor                  | Licencia | Origen                                   |
-| ------------------------------------------------ | -------------------------------------------- | ---------------------- | -------- | ---------------------------------------- |
-| `assets/brand/**`                                | Logo e icono de Myzum                        | Javier Conde           | MIT      | Este repositorio                         |
-| `prototipos/oficina-3d/m/**`                     | Furniture Kit 2.0 (convertido a glTF JSON)   | Kenney (www.kenney.nl) | CC0-1.0  | https://kenney.nl/assets/furniture-kit   |
-| `prototipos/oficina-3d/c/**`                     | Mini Characters 2.0 (convertido a glTF JSON) | Kenney (www.kenney.nl) | CC0-1.0  | https://kenney.nl/assets/mini-characters |
-| `apps/web/public/assets/kenney/*/furniture.glb`  | Furniture Kit 2.0 (optimizado)               | Kenney (www.kenney.nl) | CC0-1.0  | https://kenney.nl/assets/furniture-kit   |
-| `apps/web/public/assets/kenney/*/characters/**`  | Mini Characters 2.0 (optimizado)             | Kenney (www.kenney.nl) | CC0-1.0  | https://kenney.nl/assets/mini-characters |
-| `apps/web/public/assets/kenney/*/accessories/**` | Mini Characters 2.0, accesorios (optimizado) | Kenney (www.kenney.nl) | CC0-1.0  | https://kenney.nl/assets/mini-characters |
+| Ruta (glob)                                      | Nombre                                          | Autor                  | Licencia                   | Origen                                   |
+| ------------------------------------------------ | ----------------------------------------------- | ---------------------- | -------------------------- | ---------------------------------------- |
+| `assets/brand/**`                                | Nombre, logo e icono de Myzum (marca reservada) | Javier Conde           | LicenseRef-Myzum-Trademark | [TRADEMARK.md](TRADEMARK.md)             |
+| `prototipos/oficina-3d/m/**`                     | Furniture Kit 2.0 (convertido a glTF JSON)      | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/furniture-kit   |
+| `prototipos/oficina-3d/c/**`                     | Mini Characters 2.0 (convertido a glTF JSON)    | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/mini-characters |
+| `apps/web/public/assets/kenney/*/furniture.glb`  | Furniture Kit 2.0 (optimizado)                  | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/furniture-kit   |
+| `apps/web/public/assets/kenney/*/characters/**`  | Mini Characters 2.0 (optimizado)                | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/mini-characters |
+| `apps/web/public/assets/kenney/*/accessories/**` | Mini Characters 2.0, accesorios (optimizado)    | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/mini-characters |
 
 <!-- assets:end -->
 

@@ -18,3 +18,4 @@ sustituidas por la nueva.
 | [0009](0009-meshopt-en-vez-de-draco.md)                | meshopt y WebP en vez de Draco                                      |
 | [0010](0010-csp-y-trusted-types.md)                    | CSP estricta con Trusted Types y sin sumideros de HTML              |
 | [0011](0011-webhooks-extraccion-y-cpu.md)              | Webhooks: extraer la lista blanca antes de validar, en 10 ms de CPU |
+| [0012](0012-marca-reservada-fuera-de-mit.md)           | Código MIT y marca reservada                                        |

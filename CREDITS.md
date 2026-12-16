@@ -17,6 +17,7 @@ por código en `packages/engine` y forman parte del proyecto (MIT).
 
 ## Marca
 
-- Logo e icono de Myzum: Javier Conde.
+- Nombre, logo e icono de Myzum: Javier Conde. Marca reservada, fuera de la licencia MIT
+  (ver [TRADEMARK.md](TRADEMARK.md)).
 
 El detalle por archivo está en [ASSETS_LICENSES.md](ASSETS_LICENSES.md).
