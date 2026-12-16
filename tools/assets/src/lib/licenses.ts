@@ -115,11 +115,23 @@ export interface LicenseReport {
   incomplete: LicenseEntry[];
 }
 
+/**
+ * Marca reservada (TRADEMARK.md, ADR 0012): solo se admite para los archivos de la marca
+ * del propio proyecto. Así nadie puede colar un asset con licencia restrictiva
+ * etiquetándolo como "marca".
+ */
+export const TRADEMARK_LICENSE = 'LicenseRef-Myzum-Trademark';
+export const TRADEMARK_DIR = 'assets/brand/';
+
+function isAllowedEntry(e: LicenseEntry): boolean {
+  if (e.license === TRADEMARK_LICENSE) return e.glob.startsWith(TRADEMARK_DIR);
+  return (ALLOWED_LICENSES as readonly string[]).includes(e.license);
+}
+
 export function checkLicenses(assets: string[], entries: LicenseEntry[]): LicenseReport {
-  const allowed = new Set<string>(ALLOWED_LICENSES);
   return {
     unlicensed: assets.filter((a) => !entries.some((e) => matchesGlob(a, e.glob))),
-    disallowed: entries.filter((e) => !allowed.has(e.license)),
+    disallowed: entries.filter((e) => !isAllowedEntry(e)),
     incomplete: entries.filter((e) => !e.author || !e.source || !e.name),
   };
 }

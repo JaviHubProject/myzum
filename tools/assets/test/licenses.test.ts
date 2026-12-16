@@ -2,7 +2,12 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkLicenses, findAssets, parseLicenseTable } from '../src/lib/licenses.ts';
+import {
+  checkLicenses,
+  findAssets,
+  parseLicenseTable,
+  TRADEMARK_LICENSE,
+} from '../src/lib/licenses.ts';
 import { LICENSES_MD, REPO_ROOT } from '../src/lib/paths.ts';
 
 const table = (rows: string) => `# Licencias\n\n<!-- assets:begin -->
@@ -62,6 +67,29 @@ describe('findAssets + checkLicenses', () => {
     expect(report.unlicensed).toEqual(['img/logo.png']);
     expect(report.disallowed.map((e) => e.glob)).toEqual(['models/**']);
     expect(report.incomplete.map((e) => e.glob)).toEqual(['otros/**']);
+  });
+
+  it('la licencia de marca reservada solo vale para assets/brand/', () => {
+    const report = checkLicenses(
+      ['assets/brand/logo.png', 'apps/web/public/otro.png'],
+      [
+        {
+          glob: 'assets/brand/**',
+          name: 'Marca',
+          author: 'J',
+          license: TRADEMARK_LICENSE,
+          source: 'x',
+        },
+        {
+          glob: 'apps/web/public/**',
+          name: 'Otro',
+          author: 'J',
+          license: TRADEMARK_LICENSE,
+          source: 'x',
+        },
+      ],
+    );
+    expect(report.disallowed.map((e) => e.glob)).toEqual(['apps/web/public/**']);
   });
 
   it('todos los assets del repo tienen entrada válida en ASSETS_LICENSES.md', () => {
