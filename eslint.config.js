@@ -18,6 +18,51 @@ const restrictedProperties = [
   { property: 'createContextualFragment', message: 'Prohibido: parsea HTML sin sanear' },
 ];
 
+/** El worker no puede importar el simulador (ADR 0005). */
+const noSimulator = {
+  group: ['@myzum/simulator', '@myzum/simulator/*', '**/packages/simulator/**'],
+  message: 'El worker no puede importar el simulador (ADR 0005).',
+};
+
+/** Un PageId solo nace en D1 o en el generador: nadie más puede validarlo desde texto. */
+const noIdSchemas = {
+  name: '@myzum/shared',
+  importNames: ['pageId', 'accountId'],
+  message: 'Un PageId/AccountId solo sale de src/db o src/ids.ts (ADR 0001).',
+};
+
+/** SQL siempre como literal constante con parámetros: nunca plantillas ni variables. */
+const sqlRules = [
+  {
+    selector:
+      "CallExpression[callee.property.name='prepare']:not([arguments.0.type='Literal']):not([arguments.0.type='TemplateLiteral'][arguments.0.expressions.length=0])",
+    message: 'SQL: usa un literal constante con ? y .bind(). Nada de plantillas ni variables.',
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name='exec']:matches([callee.object.name=/^(db|DB)$/], [callee.object.property.name=/^(db|DB)$/])",
+    message:
+      'D1 exec() ejecuta SQL sin parámetros: usa prepare().bind(). Las migraciones van por Wrangler.',
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name='exec']:matches([callee.object.name='sql'], [callee.object.property.name='sql']):not([arguments.0.type='Literal']):not([arguments.0.type='TemplateLiteral'][arguments.0.expressions.length=0])",
+    message: 'SQL del DO: literal constante con parámetros `?`.',
+  },
+];
+
+/** Solo page-stub.ts puede tocar el binding de los DOs de página. */
+const noPageBinding = {
+  selector: "MemberExpression[property.name='PAGE']",
+  message: 'Usa pageStub() de src/page/page-stub.ts: es la única entrada a un PageDO.',
+};
+
+/** Nada de fabricar ids con un cast. */
+const noIdCasts = {
+  selector: 'TSAsExpression[typeAnnotation.typeName.name=/^(PageId|AccountId)$/]',
+  message: 'No fabriques un PageId/AccountId con un cast: sale de src/db o src/ids.ts.',
+};
+
 export default tseslint.config(
   {
     ignores: [
@@ -59,39 +104,32 @@ export default tseslint.config(
     // así el modo simulación no tiene side channels por construcción (ADR 0005).
     files: ['apps/worker/**'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@myzum/simulator', '@myzum/simulator/*', '**/packages/simulator/**'],
-              message: 'El worker no puede importar el simulador (ADR 0005).',
-            },
-          ],
-        },
-      ],
+      'no-restricted-imports': ['error', { patterns: [noSimulator], paths: [noIdSchemas] }],
       // Ids y tokens solo con crypto.getRandomValues (ADR 0001).
       'no-restricted-properties': [
         'error',
         ...restrictedProperties,
         { object: 'Math', property: 'random', message: 'Usa crypto.getRandomValues.' },
       ],
-      // SQL siempre como literal constante con parámetros `?` y .bind(): nunca construido
-      // con plantillas, concatenaciones ni variables (inyección SQL).
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector:
-            "CallExpression[callee.property.name='prepare']:not([arguments.0.type='Literal']):not([arguments.0.type='TemplateLiteral'][arguments.0.expressions.length=0])",
-          message:
-            'SQL: usa un literal constante con ? y .bind(). Nada de plantillas ni variables.',
-        },
-        {
-          selector: "CallExpression[callee.property.name='exec'][callee.object.name=/^(db|DB)$/]",
-          message:
-            'D1 exec() ejecuta SQL sin parámetros: usa prepare().bind(). Las migraciones van por Wrangler.',
-        },
-      ],
+      'no-restricted-syntax': ['error', ...sqlRules, noPageBinding, noIdCasts],
     },
+  },
+  {
+    // Únicos sitios donde nace un PageId/AccountId: el generador y el índice de D1.
+    files: ['apps/worker/src/ids.ts', 'apps/worker/src/db/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [noSimulator] }],
+      'no-restricted-syntax': ['error', ...sqlRules, noPageBinding],
+    },
+  },
+  {
+    // Los tests pueden importar los esquemas para comprobar el formato (no fabrican ids).
+    files: ['apps/worker/test/**'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [noSimulator] }] },
+  },
+  {
+    // Única puerta de entrada a los Durable Objects de página.
+    files: ['apps/worker/src/page/page-stub.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...sqlRules, noIdCasts] },
   },
 );

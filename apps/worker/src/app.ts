@@ -1,5 +1,8 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { newRandomId } from './ids.ts';
+import { MAX_CONFIG_BYTES } from './page/config-input.ts';
+import type { PageDO } from './page/page-do.ts';
 import { securityHeaders } from './security/headers.ts';
 import { allowedHostOf, isSafeHost, parseAllowedHosts } from './security/host.ts';
 
@@ -7,6 +10,8 @@ import { allowedHostOf, isSafeHost, parseAllowedHosts } from './security/host.ts
 export interface Env {
   /** Índice global (ADR 0001). */
   DB: D1Database;
+  /** Un Durable Object por página. Solo se usa a través de page-stub.ts (ESLint). */
+  PAGE: DurableObjectNamespace<PageDO>;
   /** Hosts permitidos, separados por comas (ADR 0014). Vacío = todo rechazado. */
   ALLOWED_HOSTS?: string;
   /** Dominio propio: solo con él se envía HSTS (ADR 0010). */
@@ -15,7 +20,7 @@ export interface Env {
 
 /** Cuerpo de error genérico: nunca lleva mensaje, stack ni datos de la petición. */
 export interface ErrorBody {
-  error: 'not_found' | 'internal' | 'misdirected';
+  error: 'not_found' | 'internal' | 'misdirected' | 'too_large';
   /** Identificador aleatorio para cruzar la respuesta con el log del servidor. */
   errorId?: string;
 }
@@ -46,6 +51,15 @@ export function createApp() {
       c.res.headers.set(name, value);
     }
   });
+
+  // 3. Ningún cuerpo de petición supera el tope de una config: se corta en el Worker,
+  //    antes de leerlo entero o de despertar a un Durable Object.
+  app.use(
+    bodyLimit({
+      maxSize: MAX_CONFIG_BYTES,
+      onError: (c) => c.json<ErrorBody>({ error: 'too_large' }, 413, NO_STORE),
+    }),
+  );
 
   app.get('/health', (c) => c.json({ status: 'ok' }, 200, NO_STORE));
 

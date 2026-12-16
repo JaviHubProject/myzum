@@ -25,6 +25,11 @@
       "migrations_dir": "migrations",
     },
   ],
+  // Un Durable Object con SQLite por página (ADR 0001).
+  "durable_objects": {
+    "bindings": [{ "name": "PAGE", "class_name": "PageDO" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PageDO"] }],
   "vars": {
     "ALLOWED_HOSTS": "localhost:8787,127.0.0.1:8787",
     "HSTS_HOST": "",
