@@ -99,3 +99,10 @@ Las peticiones de visitantes no deben escribir en D1. Detalle y degradación en
   web-app en 3D, webhooks de la GitHub App y agentes en directo, recepción básica
   anónima. El editor visual, YAML import/export, export/borrado de cuenta y los nombres
   de visitante pasan a la **Fase 1.5**.
+
+## Deuda técnica
+
+- **Versiones mayores ignoradas en Dependabot** (`.github/dependabot.yml`): `vitest` 5,
+  `typescript` 7 y `@types/node` > 24. Revisar cuando `@cloudflare/vitest-pool-workers`
+  soporte vitest 5, `typescript-eslint` soporte TypeScript 7 y la CI pase a Node 26.
+  Entonces se quita el `ignore` correspondiente y se actualiza en un PR propio.

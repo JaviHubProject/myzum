@@ -13,6 +13,16 @@ updates:
       dev-tooling:
         dependency-type: development
         update-types: [minor, patch]
+    # Deuda técnica (CLAUDE.md): las versiones mayores de estos tres paquetes rompen la
+    # cadena de herramientas. vitest 5 no lo soporta @cloudflare/vitest-pool-workers,
+    # TypeScript 7 no lo soporta typescript-eslint, y @types/node debe seguir a Node 24.
+    ignore:
+      - dependency-name: vitest
+        update-types: [version-update:semver-major]
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: build(deps)
   - package-ecosystem: github-actions
