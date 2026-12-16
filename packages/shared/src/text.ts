@@ -1,0 +1,35 @@
+import { z } from 'zod';
+
+/**
+ * Caracteres prohibidos en cualquier texto de usuario: controles C0/C1, invisibles de
+ * anchura cero y marcas de dirección (bidi), que permiten ataques tipo Trojan Source o
+ * suplantar visualmente un nombre.
+ */
+// eslint-disable-next-line no-control-regex
+export const FORBIDDEN_CHARS = /[\u0000-\u001F\u007F-\u009F​-‏‪-‮⁠-⁩﻿]/u;
+
+/** Normaliza a NFKC, recorta y valida longitud y caracteres. Se usa para TODO texto de usuario. */
+export const safeText = (max: number, min = 1) =>
+  z
+    .string()
+    .max(max * 4) // tope previo barato antes de normalizar entradas enormes
+    .transform((s) => s.normalize('NFKC').trim())
+    .pipe(
+      z
+        .string()
+        .min(min)
+        .max(max)
+        .refine((s) => !FORBIDDEN_CHARS.test(s), {
+          message: 'contiene caracteres de control, invisibles o de dirección',
+        }),
+    );
+
+export const LOCALES = ['es', 'en'] as const;
+export type Locale = (typeof LOCALES)[number];
+
+/** Texto traducible: español obligatorio, inglés opcional (se usa el español si falta). */
+export const localizedText = (max: number) =>
+  z.strictObject({ es: safeText(max), en: safeText(max).optional() });
+export type LocalizedText = z.infer<ReturnType<typeof localizedText>>;
+
+export const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color #rrggbb');
