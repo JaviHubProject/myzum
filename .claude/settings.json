@@ -1,5 +1,6 @@
 {
   "permissions": {
+    "disableBypassPermissionsMode": "disable",
     "deny": [
       "Bash(git push origin main *)",
       "Bash(git push origin master *)",
@@ -35,7 +36,14 @@
       "Bash(yarn add *)",
       "Bash(pip install *)",
       "Bash(curl *)",
-      "Bash(wget *)"
+      "Bash(wget *)",
+      "Edit(/.claude/settings*.json)",
+      "Edit(/.claude/agents/**)",
+      "Edit(/.claude/skills/**)",
+      "Edit(/CLAUDE.md)",
+      "Edit(/eslint.config.js)",
+      "Edit(/package.json)",
+      "Edit(/.git/**)"
     ]
   }
 }

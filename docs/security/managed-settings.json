@@ -1,0 +1,48 @@
+{
+  "permissions": {
+    "disableBypassPermissionsMode": "disable",
+    "deny": [
+      "Bash(git push origin main *)",
+      "Bash(git push origin master *)",
+      "Bash(git push *--force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(git push +*)",
+      "Bash(git push * +*)",
+      "Bash(git push *--delete*)",
+      "Bash(git push -d *)",
+      "Bash(git push * -d *)",
+      "Bash(git push *--mirror*)",
+      "Bash(git push * :*)",
+      "Bash(gh repo edit *)",
+      "Bash(gh repo delete *)",
+      "Bash(gh secret *)",
+      "Bash(gh ruleset *)",
+      "Bash(gh auth)",
+      "Bash(gh auth *)",
+      "Bash(gh alias)",
+      "Bash(gh alias *)",
+      "Bash(gh extension)",
+      "Bash(gh extension *)",
+      "Bash(gh ext)",
+      "Bash(gh ext *)",
+      "Read(**/.dev.vars)",
+      "Read(**/.dev.vars.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/secrets/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.git-credentials)",
+      "Read(~/.config/.wrangler/config/**)",
+      "Read(~/.wrangler/config/**)"
+    ],
+    "ask": [
+      "Bash(gh pr merge)",
+      "Bash(gh pr merge *)",
+      "Bash(gh api *)",
+      "Bash(git push)",
+      "Bash(git push *)",
+      "Edit(/.claude/settings*.json)"
+    ]
+  }
+}

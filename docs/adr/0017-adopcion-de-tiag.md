@@ -50,9 +50,26 @@ reglas no encajaban con este repo:
   `deny` gana siempre), así que los `*.example` también quedan fuera de la herramienta de
   lectura; no son secretos y se leen con `cat` o en el editor. `.gitignore` ignora
   `.dev.vars*` y `.env*` salvo `!*.example`.
-- **`gh auth`, `gh alias` y `gh extension` (y su alias `gh ext`) en `deny`.** `gh auth
-token` volcaría el token de Chito al contexto del agente; un alias de `gh` o una
+- **`gh auth`, `gh alias` y `gh extension` (y su alias `gh ext`) en `deny`.** Con
+  `gh auth token`, el token de Chito acabaría en el contexto del agente; un alias de `gh` o una
   extensión ejecutan cualquier subcomando con un texto que no coincide con las reglas.
+- **Modo bypass desactivado:** `"disableBypassPermissionsMode": "disable"`. Sin él,
+  arrancar con `--dangerously-skip-permissions` o en modo bypass quitaría todos los
+  `ask`, incluido el de la fusión.
+- **Los archivos de control piden confirmación al editarlos** (`ask` con reglas `Edit`,
+  que valen para todas las herramientas que escriben archivos, también Write):
+  `/.claude/settings*.json` (incluye `settings.local.json`, que no pasa por PR y tiene
+  prioridad sobre `settings.json`), `/.claude/agents/**`, `/.claude/skills/**`,
+  `/CLAUDE.md`, `/eslint.config.js`, el `/package.json` raíz (la CI ejecuta sus scripts)
+  y `/.git/**` (los hooks se comparten entre worktrees). Las rutas que empiezan por `/`
+  son relativas a la raíz del proyecto, así que no cubren `.claude/worktrees/`.
+- **Managed settings del CT:** `disableBypassPermissionsMode`, los `deny` críticos y los
+  `ask` de la fusión, del push y de los settings, en
+  [`docs/security/managed-settings.json`](../security/managed-settings.json). Chito lo
+  instala como root en `/etc/claude-code/managed-settings.json`
+  (`install -o root -g root -m 644`); tiene prioridad sobre los settings del usuario y
+  del proyecto, y ningún agente puede cambiarlo. Si cambia la copia del repo, Chito
+  vuelve a instalarla.
 
 ## Alternativas consideradas
 
