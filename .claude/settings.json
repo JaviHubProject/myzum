@@ -16,6 +16,7 @@
     ],
     "ask": [
       "Bash(gh pr merge *)",
+      "Bash(gh api *)",
       "Bash(npm install *)",
       "Bash(pnpm add *)",
       "Bash(yarn add *)",

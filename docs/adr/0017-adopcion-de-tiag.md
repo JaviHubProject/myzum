@@ -33,9 +33,14 @@ reglas no encajaban con este repo:
   lo pida en un mensaje suyo (regla de CLAUDE.md) y que lo confirme en el diálogo de
   permisos (regla del harness). Es más seguro que el estado anterior a TIAG, en el que
   solo lo frenaba el texto de CLAUDE.md: una instrucción inyectada en un archivo, un
-  issue o la salida de una herramienta ya no basta para fusionar con `gh pr merge`, porque
-  hace falta un clic humano (las otras vías se tratan en Consecuencias). Y es más honesto que `deny`, que se saltaría con la primera orden legítima
-  de fusionar.
+  issue o la salida de una herramienta ya no basta para fusionar con `gh pr merge`,
+  porque hace falta un clic humano. Y es más honesto que `deny`, que se saltaría con la
+  primera orden legítima de fusionar.
+- **`gh api` también pasa a `ask`.** Cualquier llamada a la API de GitHub con `gh`,
+  incluida `gh api .../pulls/N/merge`, pide confirmación. Así la vía alternativa para
+  fusionar queda cubierta igual que `gh pr merge`, sin esperar a M0. Las lecturas con
+  `gh api` también preguntarán; es un coste aceptado, porque `gh pr view` y
+  `gh pr checks` cubren lo habitual sin aviso.
 - **Lectura de secretos locales denegada a cualquier profundidad:**
   `Read(**/.dev.vars)`, `Read(**/.env)` y `Read(**/.env.local)`, además de
   `Read(./secrets/**)`. Los `.dev.vars.example` y `.env.example` siguen siendo legibles.
@@ -55,9 +60,14 @@ reglas no encajaban con este repo:
   PR y checks en verde, pero no impide fusionar a quien tiene permiso de escritura. El
   agente usa el token de Chito, así que GitHub lo ve como Chito y le deja fusionar
   cualquier PR que cumpla el ruleset.
-- **El `ask` solo cubre `gh pr merge`.** Un `git push` a la rama principal lo frena el
-  `deny` de push a `main`, pero `gh api .../pulls/N/merge` no tiene ninguna regla y no
-  pide confirmación. Es un riesgo aceptado hasta M0.
+- **Vías para fusionar cubiertas por reglas:** `gh pr merge` y `gh api` piden
+  confirmación (`ask`); `git push origin main` está denegado (`deny`), y `curl` y `wget`
+  también piden confirmación.
+- **Riesgo residual:** las reglas de Bash comparan el texto del comando, así que no son
+  una frontera dura. Una forma que no coincida con el patrón (por ejemplo
+  `git push origin HEAD:main`, un `gh` lanzado desde un script o un cliente HTTP en
+  `node -e`) no queda cubierta. Por eso M0 añade un control en GitHub, que no depende de
+  cómo se escriba el comando.
 - **Límite de las reglas `Read`:** solo afectan a la herramienta de lectura de archivos.
   No impiden un `cat`, `grep` o `node -e` por Bash, ni que un script cargue el archivo.
   Son una red contra lecturas accidentales, no un control de acceso.
