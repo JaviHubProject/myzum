@@ -106,15 +106,25 @@ reglas no encajaban con este repo:
   `git push` con `--force`, `--force-with-lease`, `-f`, `+rama`, `--delete`, `-d` o
   `--mirror`. Hay formas que no coinciden (ver el riesgo residual); el ruleset solo
   protege `main`.
-- **Managed settings del CT:** `allowManagedHooksOnly`, `disableBypassPermissionsMode`,
-  los `deny` críticos y los `ask` que valen en las dos fases de permisos, en
-  [`docs/security/managed-settings.json`](../security/managed-settings.json). Chito lo
-  instala como root en `/etc/claude-code/managed-settings.json`
-  (`install -o root -g root -m 644`); tiene prioridad sobre los settings del usuario y
-  del proyecto, y ningún agente puede cambiarlo. Usa rutas absolutas
+- **Managed settings del CT, en dos versiones:**
+  - **Antes de M0:** [`docs/security/managed-settings.json`](../security/managed-settings.json),
+    que Chito instala ya. Lleva `allowManagedHooksOnly`, `disableBypassPermissionsMode`,
+    los `deny` de siempre, los `ask` de la fusión, de `gh api`, del push y de
+    `gh pr create`, y los `ask` sobre los settings y `.git/`. Así la fusión tiene
+    respaldo aunque alguien cambie el `settings.json` del proyecto (en cualquier ámbito,
+    un `ask` gana a un `allow`).
+  - **Tras M0:**
+    [`docs/security/managed-settings-tras-M0.json`](../security/managed-settings-tras-M0.json),
+    igual pero sin los `ask` de fusión, API, push y PR, que en la fase 2 controla el
+    servidor. Se instala en la tarea final de M0, junto con la fase 2 del proyecto.
+
+  Se instalan como root en `/etc/claude-code/managed-settings.json`
+  (`install -o root -g root -m 644`); tienen prioridad sobre los settings del usuario y
+  del proyecto, y ningún agente puede cambiarlos. Usan rutas absolutas
   (`//home/chito/myzum/…`) porque la documentación no dice a qué se ancla una ruta `/…`
-  en los managed settings. Antes de reinstalarlo, Chito compara la copia del repo con la
-  instalada (`diff`), porque la copia del repo la puede editar un agente.
+  en los managed settings. Antes de instalar, Chito compara la copia del repo con la de
+  `main` aprobada y con la instalada (`diff`), porque la copia de trabajo la puede editar
+  un agente.
 
 - **Excepciones a un `ask` autorizadas por el Director** (decisión del 2026-12-17, tras un
   encargo largo en el que el Director no podía atender cada aviso). Un `ask` solo se

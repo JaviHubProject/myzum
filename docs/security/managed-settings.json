@@ -58,6 +58,10 @@
       "Read(~/.netrc)"
     ],
     "ask": [
+      "Bash(gh pr merge *)",
+      "Bash(gh api *)",
+      "Bash(git push *)",
+      "Bash(gh pr create *)",
       "Edit(//home/chito/myzum/.claude/settings*.json)",
       "Edit(//home/chito/myzum/.git/**)",
       "Edit(~/.claude/settings.json)"
