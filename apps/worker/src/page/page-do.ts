@@ -1,8 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { PageConfig } from '@myzum/shared';
+import type { PageConfig, PublicPage } from '@myzum/shared';
 import type { Env } from '../app.ts';
 import { parseConfigInput, validateConfig } from './config-input.ts';
 import type { ConfigInputError, ConfigIssue } from './config-input.ts';
+import { projectPublicPage } from './public-page.ts';
 
 export type PutConfigResult =
   | { ok: true; schemaVersion: number; revision: number }
@@ -13,15 +14,12 @@ export type PutConfigResult =
  * un pageId. Desde fuera solo se llega a ella con `pageStub()` (page-stub.ts).
  */
 export class PageDO extends DurableObject<Env> {
-  constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, env);
-    void ctx.blockConcurrencyWhile(async () => {
-      this.migrateStorage();
-    });
-  }
-
-  /** Esquema interno del SQLite del DO. Solo crece con nuevas sentencias idempotentes. */
-  private migrateStorage(): void {
+  /**
+   * El esquema se crea en la primera escritura, no al arrancar: una visita a una página
+   * sin config no escribe nada (cero escrituras por visita, ADR 0015). Las migraciones
+   * futuras de una tabla ya existente irán aquí, dentro de `blockConcurrencyWhile`.
+   */
+  private ensureSchema(): void {
     this.ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS config (
         id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -37,6 +35,7 @@ export class PageDO extends DurableObject<Env> {
   putConfig(raw: string): Promise<PutConfigResult> {
     const input = parseConfigInput(raw);
     if (!input.ok) return Promise.resolve(input);
+    this.ensureSchema();
     const row = this.ctx.storage.sql
       .exec<{ revision: number }>(
         `INSERT INTO config (id, schema_version, revision, json, updated_at)
@@ -61,24 +60,42 @@ export class PageDO extends DurableObject<Env> {
 
   /** Lee la config, la migra y la revalida. null si no hay o si lo guardado ya no vale. */
   getConfig(): Promise<PageConfig | null> {
+    return Promise.resolve(this.readConfig());
+  }
+
+  /** Vista pública de la página (solo lectura). null si no hay nada publicable. */
+  getPublicPage(): Promise<PublicPage | null> {
+    const config = this.readConfig();
+    if (!config) return Promise.resolve(null);
+    const page = projectPublicPage(config);
+    if (!page) console.error('public_projection_invalid', {});
+    return Promise.resolve(page);
+  }
+
+  /** Solo SELECT: si la tabla aún no existe, no la crea. */
+  private readConfig(): PageConfig | null {
+    const hasTable = this.ctx.storage.sql
+      .exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'config'")
+      .toArray();
+    if (hasTable.length === 0) return null;
     const rows = this.ctx.storage.sql
       .exec<{ json: string }>('SELECT json FROM config WHERE id = 1')
       .toArray();
     const stored = rows[0];
-    if (!stored) return Promise.resolve(null);
+    if (!stored) return null;
     let value: unknown;
     try {
       value = JSON.parse(stored.json);
     } catch {
       console.error('stored_config_invalid', { error: 'invalid_json' });
-      return Promise.resolve(null);
+      return null;
     }
     const result = validateConfig(value);
     if (!result.ok) {
       // Solo el tipo de error: nunca la config ni las rutas (pueden llevar datos).
       console.error('stored_config_invalid', { error: result.error });
-      return Promise.resolve(null);
+      return null;
     }
-    return Promise.resolve(result.config);
+    return result.config;
   }
 }

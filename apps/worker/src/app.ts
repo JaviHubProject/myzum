@@ -1,7 +1,10 @@
 import { Hono } from 'hono';
+import type { Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { pageIdBySlug } from './db/index.ts';
 import { newRandomId } from './ids.ts';
 import { MAX_CONFIG_BYTES } from './page/config-input.ts';
+import { pageStub } from './page/page-stub.ts';
 import type { PageDO } from './page/page-do.ts';
 import { securityHeaders } from './security/headers.ts';
 import { allowedHostOf, isSafeHost, parseAllowedHosts } from './security/host.ts';
@@ -26,6 +29,14 @@ export interface ErrorBody {
 }
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
+
+/**
+ * Solo en el navegador del visitante, nunca en una caché compartida (ADR 0015): desde M3
+ * la respuesta depende del modo. Un proyecto recién ocultado puede verse hasta 60 s.
+ */
+export const PUBLIC_PAGE_CACHE = { 'Cache-Control': 'private, max-age=60' } as const;
+
+const notFound = (c: Context) => c.json<ErrorBody>({ error: 'not_found' }, 404, NO_STORE);
 
 export function createApp() {
   const app = new Hono<{ Bindings: Env; Variables: { host: string } }>();
@@ -63,7 +74,17 @@ export function createApp() {
 
   app.get('/health', (c) => c.json({ status: 'ok' }, 200, NO_STORE));
 
-  app.notFound((c) => c.json<ErrorBody>({ error: 'not_found' }, 404, NO_STORE));
+  // Página pública. Slug inexistente, reservado o inválido, página sin config o con una
+  // config que ya no vale: la MISMA respuesta que cualquier ruta desconocida. Solo lee.
+  // El modo de visita lo decide el servidor; ningún parámetro del cliente lo cambia.
+  app.get('/api/p/:slug', async (c) => {
+    const id = await pageIdBySlug(c.env.DB, c.req.param('slug'));
+    const page = id && (await pageStub(c.env, id).getPublicPage());
+    if (!page) return notFound(c);
+    return c.json(page, 200, PUBLIC_PAGE_CACHE);
+  });
+
+  app.notFound(notFound);
 
   app.onError((err, c) => {
     const errorId = newRandomId();

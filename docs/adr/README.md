@@ -5,19 +5,20 @@ alternativas y consecuencias. Para añadir una, copia [0000-plantilla.md](0000-p
 con el siguiente número libre. Las decisiones no se borran: si cambian, se marcan como
 sustituidas por la nueva.
 
-| ADR                                                    | Decisión                                                                |
-| ------------------------------------------------------ | ----------------------------------------------------------------------- |
-| [0001](0001-durable-object-por-pagina.md)              | Un Durable Object por página, con el pageId sacado de la sesión         |
-| [0002](0002-redaccion-en-servidor-con-lista-blanca.md) | Redacción por modo en el servidor, con proyecciones de lista blanca     |
-| [0003](0003-minimizar-al-recibir.md)                   | Minimizar los datos al recibirlos                                       |
-| [0004](0004-token-de-enlace-en-el-fragmento.md)        | Tokens de enlace en el fragmento de la URL, guardados como hash         |
-| [0005](0005-simulador-en-cliente.md)                   | El simulador se ejecuta solo en el navegador                            |
-| [0006](0006-websockets-con-hibernation.md)             | Tiempo real con WebSockets y la Hibernation API                         |
-| [0007](0007-github-app-sin-contents-read.md)           | La GitHub App no pide `Contents: read`                                  |
-| [0008](0008-cadena-de-suministro-pnpm.md)              | Endurecimiento de la cadena de suministro con pnpm 12                   |
-| [0009](0009-meshopt-en-vez-de-draco.md)                | meshopt y WebP en vez de Draco                                          |
-| [0010](0010-csp-y-trusted-types.md)                    | CSP estricta con Trusted Types y sin sumideros de HTML                  |
-| [0011](0011-webhooks-extraccion-y-cpu.md)              | Webhooks: extraer la lista blanca antes de validar, en 10 ms de CPU     |
-| [0012](0012-marca-reservada-fuera-de-mit.md)           | Código MIT y marca reservada                                            |
-| [0013](0013-codeql-excepcion-por-archivo.md)           | Excepción de CodeQL como alerta descartada, sin excluir reglas ni rutas |
-| [0014](0014-lista-blanca-de-host.md)                   | Lista blanca de Host con 421 antes de cualquier ruta                    |
+| ADR                                                    | Decisión                                                                             |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| [0001](0001-durable-object-por-pagina.md)              | Un Durable Object por página, con el pageId sacado de la sesión                      |
+| [0002](0002-redaccion-en-servidor-con-lista-blanca.md) | Redacción por modo en el servidor, con proyecciones de lista blanca                  |
+| [0003](0003-minimizar-al-recibir.md)                   | Minimizar los datos al recibirlos                                                    |
+| [0004](0004-token-de-enlace-en-el-fragmento.md)        | Tokens de enlace en el fragmento de la URL, guardados como hash                      |
+| [0005](0005-simulador-en-cliente.md)                   | El simulador se ejecuta solo en el navegador                                         |
+| [0006](0006-websockets-con-hibernation.md)             | Tiempo real con WebSockets y la Hibernation API                                      |
+| [0007](0007-github-app-sin-contents-read.md)           | La GitHub App no pide `Contents: read`                                               |
+| [0008](0008-cadena-de-suministro-pnpm.md)              | Endurecimiento de la cadena de suministro con pnpm 12                                |
+| [0009](0009-meshopt-en-vez-de-draco.md)                | meshopt y WebP en vez de Draco                                                       |
+| [0010](0010-csp-y-trusted-types.md)                    | CSP estricta con Trusted Types y sin sumideros de HTML                               |
+| [0011](0011-webhooks-extraccion-y-cpu.md)              | Webhooks: extraer la lista blanca antes de validar, en 10 ms de CPU                  |
+| [0012](0012-marca-reservada-fuera-de-mit.md)           | Código MIT y marca reservada                                                         |
+| [0013](0013-codeql-excepcion-por-archivo.md)           | Excepción de CodeQL como alerta descartada, sin excluir reglas ni rutas              |
+| [0014](0014-lista-blanca-de-host.md)                   | Lista blanca de Host con 421 antes de cualquier ruta                                 |
+| [0015](0015-pagina-publica-lista-blanca-y-cache.md)    | Página pública: lista blanca en el DO, caché privada y modo decidido por el servidor |
