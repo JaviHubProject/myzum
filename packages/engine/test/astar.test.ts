@@ -131,7 +131,7 @@ describe('findPath (A*)', () => {
   });
 
   it('en rejillas aleatorias es válido y óptimo (igual coste que Dijkstra)', () => {
-    fc.assert(optimal(), { numRuns: 300 });
+    fc.assert(optimal(), { numRuns: 5000 });
   });
 
   it('regresión: la ejecución de fast-check que lo encontró (semilla 570554992)', () => {
