@@ -41,6 +41,17 @@ abriría una escritura sin autenticar.
 - **Cuenta local:** se crea con un id de GitHub ficticio derivado del slug, y el login es
   el `ownerLogin` de la config.
 
+### Alerta de CodeQL (procedimiento del ADR 0013)
+
+`js/file-access-to-http` avisa de que `tools/dev-seed/src/main.ts` envía datos leídos de
+un archivo por la red. Es justo su función, así que la alerta se **descarta a mano como
+"won't fix"**, sin excluir rutas ni reglas. Los motivos:
+
+- Es un script de desarrollo que no se despliega.
+- Solo envía a `http://localhost` o `http://127.0.0.1`; `assertLocalUrl` lo comprueba y
+  está cubierto por tests.
+- Lo enviado es la config del propio dueño, validada antes con `parsePageConfig`.
+
 ## Alternativas consideradas
 
 - **Flag de entorno en el Worker de producción** (`ENABLE_SEED=1`): el código seguiría
