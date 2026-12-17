@@ -4,6 +4,13 @@ Carpeta ignorada por git (salvo este archivo). Aquí va la configuración real d
 de la instancia, por ejemplo `local/javier.myzum.yaml`. Los proyectos personales son
 **datos de una cuenta**, nunca código del repositorio.
 
+Para empezar, copia el ejemplo con datos ficticios, que documenta cada campo y sus
+valores permitidos:
+
+```bash
+cp examples/demo.myzum.yaml local/<tu-nombre>.myzum.yaml
+```
+
 ## Ver tu página en local
 
 Solo la primera vez:
