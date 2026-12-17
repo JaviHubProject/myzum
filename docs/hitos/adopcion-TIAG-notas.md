@@ -65,8 +65,80 @@ Revisión de las correcciones (de `570cb17` a `ddb6037`) y del PR entero. Veredi
 | N15 | Info      | El ` *` final también coincide con la orden sin argumentos                                                                                     | Confirmado en la documentación; reglas dobles quitadas y ADR corregido               |
 | N16 | Info      | Esta tabla marcaba los 11 hallazgos como corregidos                                                                                            | Actualizada con el estado de la segunda revisión                                     |
 
+## Tercera revisión del `revisor-seguridad` (2026-12-17)
+
+Revisión de los cinco bloques del nuevo modo de trabajo (de `ddb6037` a `7cc9e23`).
+Veredicto: **todavía no fusionar**. El diff no incluía `5be7ae4` (la regla de
+excepciones), así que la cuarta revisión se hizo sobre el HEAD real.
+
+- **Total:** 2 altos, 6 medios, 6 bajos y 2 informativos.
+- **Criterio del Director:** se corrigen los altos y los medios que no son otra vía de
+  esquivar por Bash; esas vías van al ADR 0017 como residuales; el resto, aquí.
+
+| #   | Severidad | Hallazgo                                                                                                         | Qué se hizo                                                                                                                |
+| --- | --------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| A1  | Alta      | La regla de excepciones a un `ask` relajaba un control sin ADR y admitía frases genéricas                        | Acotada y registrada en el ADR 0017 (`64cc2a5`); el Director la mantiene                                                   |
+| A2  | Alta      | Con el `allow` y `acceptEdits`, editar un test y lanzar `pnpm test` ejecuta código; un worktree evitaba el `ask` | `ask` en las copias de zonas de control dentro de `.claude/worktrees/`; ejecución de tests, residual en el ADR (`421069b`) |
+| M1  | Media     | El managed nuevo quitaba los `ask` de fusión, API y push                                                         | Dos versiones del managed: antes y después de M0 (`44a4feb`)                                                               |
+| M2  | Media     | La fase 2 quitaba los `ask` de lo que actúa en el CT antes de la gate 2                                          | Se mantienen en la fase 2; `pnpm add` sigue en `allow` por decisión del Director (`830253f`)                               |
+| M3  | Media     | La fase 2 daba por cerrado en M0 más de lo que M0 cierra                                                         | Riesgos permanentes en el ADR; ruleset de force push en todas las ramas y comprobación de credenciales en M0 (`830253f`)   |
+| M4  | Media     | Cualquiera podía añadir una zona de control al plan sin que se notara                                            | Plan en su propio PR y encargos que citan el commit de `main` (`733fbd5`)                                                  |
+| M5  | Media     | Relajar un control en el mismo PR anula sus checks                                                               | Cada relajación en un PR propio (`733fbd5`)                                                                                |
+| M6  | Media     | Un indicio de compromiso se trataba como un hallazgo más                                                         | Para el hito y avisa al Director (`733fbd5`)                                                                               |
+
+Pendientes (bajos e informativos, sin corregir):
+
+- **B1:** `Bash(*wrangler * delete*)` no coincide con `wrangler delete`, que borra el
+  Worker en producción. Añadir `Bash(*wrangler delete*)` a los tres archivos de
+  permisos. Es lo primero que conviene corregir.
+- **B2 [Bash]:** `git diff --output=<ruta>` y `git log --output=<ruta>` escriben en
+  cualquier archivo y están en `allow`.
+- **B3:** fuera de las zonas de control o sin `ask`: `CLAUDE.local.md`,
+  `.claude/rules/**`, `.claude/hooks/**`, `vitest.config.ts`,
+  `apps/worker/wrangler.jsonc` y la CSP de `apps/worker/src/security/headers.ts`.
+- **B4:** en la fase 2, el `allow` de `git branch`, `git worktree` y `git stash` permite
+  `git branch -f`, `git worktree remove --force` y `git stash clear`.
+- **B5:** denegar `desarrollador` y `qa` no impide usar `general-purpose`, que tiene Bash.
+- **B6:** contradicciones: `/cerrar-hito` edita `CLAUDE.md` sin plan; CLAUDE.md manda
+  escribir en `docs/security/`, que es zona de control; el ADR dice que el `deny` de push
+  a `main` no se amplía a otras formas, y ahora sí se amplía; "solo dos gates" frente a
+  "fusiona el #N" y la confirmación de cada push hasta M0.
+- **Info:** el token del bot no tendrá permiso Workflows (buen control, conviene
+  escribirlo); `EQUIPO.md` dice que los puestos heredan `deny` y `ask`, y también heredan
+  `allow`.
+
+## Cuarta revisión del `revisor-seguridad` (2026-12-17)
+
+Revisión de `7cc9e23` a `733fbd5` sobre el HEAD real. Sin altos nuevos. Es la segunda y
+última ronda que autorizó el Director; las correcciones de H1 y H2 (`204ac98`) no se han
+vuelto a revisar.
+
+| #   | Severidad    | Hallazgo                                                                                            | Qué se hizo                                                  |
+| --- | ------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| H1  | Media        | La excepción a un `ask` permitía editar por Bash archivos que ejecutan código o cambian permisos    | Excluidos de la excepción (`204ac98`)                        |
+| H2  | Media        | Citar `<sha>:ruta` no prueba que el commit esté en `main`                                           | `git merge-base --is-ancestor` con `origin/main` (`204ac98`) |
+| H3  | Baja [Bash]  | Un worktree fuera de `.claude/worktrees/` evita el `ask`; zonas de control sin `ask`                | Residual en el ADR 0017                                      |
+| H4  | Media [Bash] | Opciones de pnpm en la orden (`--allow-build`, `--config.*`…) cambian su configuración en la fase 2 | Residual en el ADR 0017                                      |
+
+Pendientes (bajos, sin corregir):
+
+- **H5:** la tarea final de M0 no dice que haya que instalar como root el managed de
+  después de M0, y la ROADMAP no dice que haya que instalar ya el de antes; el ADR pide
+  comparar con "la de `main` aprobada", que aún no existe (comparar con el commit
+  revisado de #23).
+- **H6:** el paso 3c de M0 choca con `gh auth setup-git` (hace falta un helper) y no
+  comprueba `GH_TOKEN`/`GITHUB_TOKEN`, `git remote -v` ni `ssh-add -l`.
+- **H7:** el propio PR #23 mezcla relajaciones (`gh pr merge` de `deny` a `ask`, `allow`,
+  `acceptEdits`) con el resto, en contra de la regla que introduce. Declararlo como la
+  excepción de la adopción.
+- **H8:** el ADR dice "las dos revisiones" y tiene listas de rutas desactualizadas (en
+  "Los archivos de control piden confirmación" y "Push destructivo") y una definición de
+  indicio de compromiso más estrecha que la de CLAUDE.md.
+
 ## Para la fila de métricas
 
-- Hallazgos de seguridad: 25 (revisor-seguridad: 11 en la primera revisión y 14 en la
-  segunda), 0 (Auditor), 0 (CI), 0 (Director).
-- Paradas automáticas: 2 (hallazgos de seguridad tras cada revisión).
+- Hallazgos de seguridad: 49 (revisor-seguridad: 11, 14, 16 y 8 en las cuatro
+  revisiones), 0 (Auditor), 0 (CI), 0 (Director).
+- Paradas automáticas: 2 (tras la primera y la segunda revisión; desde el modo de dos
+  gates, los hallazgos se corrigen sin parar).
+- Correcciones al agente: el Director acotó las ediciones por Bash que esquivan un `ask`.

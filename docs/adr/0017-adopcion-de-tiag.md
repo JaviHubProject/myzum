@@ -163,7 +163,8 @@ publicar, fusionar, añadir dependencias y editar zonas de control pide confirma
   editarse (`.claude/`, `.github/`, `docs/security/` y, con `**/`, `CLAUDE.md`,
   `package.json`, `.mcp.json`, `eslint.config.js`, `pnpm-workspace.yaml`,
   `pnpm-lock.yaml` y `.npmrc`). Así, crear un worktree, editar allí un archivo de control,
-  hacer commit y traerlo con `git checkout` ya no evita el aviso.
+  hacer commit y traerlo con `git checkout` ya no evita el aviso si el worktree está
+  dentro de `.claude/worktrees/` (fuera de ahí sí lo evita: ver el riesgo residual).
 
 **Fase 2, tras M0** (preparada en
 [`docs/security/settings-tras-M0.json`](../security/settings-tras-M0.json); copiarla a
@@ -182,8 +183,8 @@ los permisos del cliente se abren:
   `trustPolicy`), `.npmrc`, `.pnpmfile.cjs`, `.git/**` y `~/.claude/settings.json`. Una
   skill con `allowed-tools`, un puesto con hooks o un servidor MCP actuarían en el CT
   nada más escribirse. `pnpm add` queda en `allow` por decisión del Director: sin
-  cambiar `allowBuilds` (que pregunta), una dependencia nueva no ejecuta scripts de
-  instalación, y sigue llegando a `main` como propuesta en el PR.
+  cambiar `allowBuilds` (que pregunta al editarlo), una dependencia nueva no ejecuta
+  scripts de instalación, salvo con las opciones de pnpm del riesgo residual, y sigue llegando a `main` como propuesta en el PR.
 - **Lo que M0 no cierra y queda como riesgo permanente** (M0 solo lleva al servidor el
   control de la fusión a `main`):
   - código del repo ejecutado en el CT (tests, scripts, `bash -c`) que llega a las
@@ -255,6 +256,17 @@ que ejecuta el script.
     código en la siguiente sesión. `allowManagedHooksOnly` cierra los hooks cuando el
     managed está instalado; `env`, `statusLine` y `apiKeyHelper` no tienen un cierre
     documentado, así que Chito revisa esos dos archivos antes de abrir una sesión nueva;
+  - un worktree fuera de `.claude/worktrees/` (`git worktree` está en `allow`): se edita
+    allí un archivo de control, se hace commit y se trae con `git checkout <rama> --
+<ruta>`; y zonas de control sin `ask` (`tools/repo-checks/`, `docs/adr/`,
+    `docs/hitos/*-plan.md`, `LICENSE`, `SECURITY.md`, `THREAT_MODEL.md`,
+    `assets/brand/`), que solo protege la revisión y, tras M0, CODEOWNERS;
+  - opciones de pnpm que cambian su configuración desde la orden, en una orden que está
+    en `allow` en la fase 2 (`pnpm add --allow-build=<pkg>`,
+    `--dangerously-allow-all-builds`, `--config.<clave>=…`, `--minimum-release-age=0`):
+    pnpm escribe el archivo por su cuenta y la regla `Edit` no lo ve. No comprobado en
+    pnpm 12; la regla `Edit` de `pnpm-workspace.yaml` no basta para garantizar que una
+    dependencia nueva no ejecute scripts;
   - `claude -p --dangerously-skip-permissions` lanzado desde fuera del repo, donde no se
     cargan los settings del proyecto: lo cierra `disableBypassPermissionsMode` del
     managed, una vez instalado.
