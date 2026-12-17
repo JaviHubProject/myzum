@@ -32,6 +32,7 @@ describe('id de proyecto', () => {
 
 describe('esquema público', () => {
   const base = {
+    mode: 'safe',
     page: {
       slug: 'ada-demo',
       displayName: 'Ada',
@@ -44,6 +45,15 @@ describe('esquema público', () => {
 
   it('acepta la forma mínima', () => {
     expect(publicPage.safeParse(base).success).toBe(true);
+  });
+
+  it('el modo de la visita es obligatorio y solo admite los tres modos', () => {
+    const sinModo: Partial<typeof base> = { ...base };
+    delete sinModo.mode;
+    expect(publicPage.safeParse(sinModo).success).toBe(false);
+    for (const mode of ['admin', 'FULL', '', null]) {
+      expect(publicPage.safeParse({ ...base, mode }).success).toBe(false);
+    }
   });
 
   it.each([

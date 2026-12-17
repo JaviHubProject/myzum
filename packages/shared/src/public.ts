@@ -21,13 +21,18 @@ export const publicProject = z.strictObject({
 export type PublicProject = z.infer<typeof publicProject>;
 
 export const publicPage = z.strictObject({
+  /**
+   * Modo de ESTA visita, asignado por el servidor (ADR 0015): hoy sale de la config del
+   * dueño y en M5 también de un enlace compartido válido. Nunca de lo que pida el cliente.
+   */
+  mode: visitorMode,
   page: z.strictObject({
     slug: pageSlug,
     displayName: safeText(60),
     title: localizedText(80),
     tagline: localizedText(160).optional(),
     theme: pageTheme,
-    /** Solo informativo: el modo de cada visita lo decide siempre el servidor (ADR 0015). */
+    /** Modo por defecto de la página. El de cada visita es `mode` (ADR 0015). */
     defaultMode: visitorMode,
   }),
   /** Solo proyectos públicos, ya ordenados. */
