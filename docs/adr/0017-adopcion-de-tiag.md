@@ -36,6 +36,9 @@ reglas no encajaban con este repo:
   va como propuesta en el PR o en el siguiente plan; con un presupuesto superado o un
   bloqueo, el Jefe para ese trabajo y deja una nota en el PR o en `docs/hitos/`. Las
   zonas de control solo se tocan si el plan aprobado las incluye para ese PR.
+- **Auditoría de cierre de hito:** la hace el `revisor-seguridad`, con contexto limpio,
+  sobre el diff de todo el hito. El Auditor externo pasa a ser opcional: `/cerrar-hito`
+  le deja un resumen de una página en `docs/hitos/<hito>-auditoria.md`.
 - **Merge Gate.** El agente nunca aprueba PRs: `gh pr review --approve` (y `-a`) y
   `gh api` con `APPROVE` están en `deny`. Solo se fusiona con squash. Hasta cerrar M0,
   `gh pr merge` sigue en `ask` y el Jefe solo fusiona cuando Chito lo pide en el chat.

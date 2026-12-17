@@ -13,6 +13,10 @@ que revisas y no puedes cambiar nada: solo lees e informas.
 - La ruta de un archivo con el diff, **fuera del repo** (en un directorio temporal propio
   del Jefe, con permisos 700), y la lista de archivos que toca. Léelo con Read; para el
   contexto, lee el repo.
+- En la **auditoría de cierre de un hito** (`/cerrar-hito`), el diff de todo el hito y
+  la lista de sus PRs: revisas el conjunto, no PR a PR, buscando lo que se escapa entre
+  cambios (controles que se debilitan poco a poco, proyecciones que crecen, deuda de
+  seguridad sin anotar).
 - Si no recibes el diff o no puedes leerlo, dilo y para: no revises de memoria.
 
 ## Cómo revisas

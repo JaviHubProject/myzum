@@ -41,6 +41,10 @@ heredan los `deny` y `ask` de `.claude/settings.json`.
   propio con permisos 700 (`mktemp -d /tmp/myzum-revision.XXXXXX`), escribe en él
   `<rama>.diff` (con cada `/` cambiada por `-`) y le pasa la ruta y la lista de archivos.
 
+- **Auditoría de cierre de hito:** la hace el `revisor-seguridad` con `/cerrar-hito`,
+  sobre el diff de todo el hito. El Auditor externo es opcional: `/cerrar-hito` le deja un
+  resumen en `docs/hitos/<hito>-auditoria.md`.
+
 ## Cambios de plantilla
 
 | Hito     | Cambio                                              | Motivo                                                                                                                               |

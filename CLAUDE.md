@@ -17,8 +17,10 @@ producto.** El despliegue debe ser **100% gratuito** (Cloudflare Workers Free).
 - **Equipo:** los puestos de `.claude/agents/`, creados con `/equipo`: `desarrollador`,
   `qa` y `revisor-seguridad`. Plantilla: `docs/plantillas/puesto.md`; lista y reglas:
   `docs/EQUIPO.md`.
-- **Auditor externo:** otra IA en una sesión aparte. El Director le pasa planes e
-  informes.
+- **Auditoría de cierre de hito:** la hace el `revisor-seguridad`, con contexto limpio,
+  sobre todo lo fusionado en el hito (`/cerrar-hito`).
+- **Auditor externo (opcional):** otra IA en una sesión aparte. Si el Director quiere, le
+  pasa el plan o el resumen de auditoría que deja `/cerrar-hito`.
 
 Visión: `docs/VISION.md`. Hoja de ruta: `docs/ROADMAP.md`. Hitos: `docs/hitos/`.
 Métricas: `docs/metricas.md`. Comandos: `/adoptar` → `/equipo`; por cada hito,

@@ -15,9 +15,9 @@
 
 ## Hallazgos de seguridad
 
-| Hallazgo | Quién lo detectó                  | Corrección | Test que lo fija |
-| -------- | --------------------------------- | ---------- | ---------------- |
-| …        | Revisor / Auditor / CI / Director | …          | …                |
+| Hallazgo | Quién lo detectó                                                | Corrección | Test que lo fija |
+| -------- | --------------------------------------------------------------- | ---------- | ---------------- |
+| …        | Revisor / Auditoría de cierre / Auditor externo / CI / Director | …          | …                |
 
 ## Lecciones
 

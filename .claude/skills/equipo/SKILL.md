@@ -13,7 +13,7 @@ Eres el Jefe. Vas a proponer el equipo de este proyecto. Al empezar, el equipo e
    - Cuantos menos puestos, mejor: empieza con 2 o 3.
    - Mínimo privilegio: quien revisa solo lee; quien edita no publica; nadie fusiona.
    - Modelo potente solo para puestos que deciden o revisan; uno más barato para el trabajo mecánico.
-   - Siempre debe haber una revisión independiente con contexto limpio (un puesto revisor o el Auditor externo).
+   - Siempre debe haber una revisión independiente con contexto limpio (un puesto revisor; el Auditor externo es opcional).
    - Puedes partir de los ejemplos de `docs/plantillas/catalogo/`, pero adáptalos al proyecto.
 4. Si el equipo ya existe, di qué puestos contratarías, cuáles retirarías y por qué.
 5. Un puesto nuevo es una propuesta: no esperes respuesta en el chat. Si el plan aprobado del hito ya incluye el cambio de equipo, crea cada puesto en `.claude/agents/<nombre>.md` a partir de `docs/plantillas/puesto.md`, actualiza `docs/EQUIPO.md`, haz push de la rama y abre un PR con la tabla y el motivo en la sección "Propuestas": el Director lo acepta o lo rechaza en la gate 2. Si el plan no lo incluye, deja la propuesta para el siguiente plan.
