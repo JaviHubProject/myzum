@@ -63,6 +63,16 @@ reglas no encajaban con este repo:
   `/CLAUDE.md`, `/eslint.config.js`, el `/package.json` raíz (la CI ejecuta sus scripts)
   y `/.git/**` (los hooks se comparten entre worktrees). Las rutas que empiezan por `/`
   son relativas a la raíz del proyecto, así que no cubren `.claude/worktrees/`.
+- **Publicar y añadir dependencias pide confirmación** (`ask`), para que las paradas
+  obligatorias de CLAUDE.md tengan un control detrás: `git push`, `gh pr create`,
+  `gh repo`, `gh workflow`, `gh variable`, `wrangler` (también con `npx`, `pnpm exec`,
+  `pnpm dlx` o tras un `--filter`), `npx`, `pnpm dlx`, `pnpm add`/`i`/`install` con
+  argumentos (también tras `--filter` o `-F`) y cualquier `npm`. `pnpm install` a secas
+  queda libre: instala lo que ya fija el lockfile.
+- **Push destructivo denegado:** además del push a `main`, cualquier `git push` con
+  `--force`, `--force-with-lease`, `-f`, `+rama`, `--delete`, `-d`, `--mirror` o el
+  refspec `:rama`, esté donde esté la opción. El ruleset solo protege `main`; las ramas de
+  PR dependen de esta regla.
 - **Managed settings del CT:** `disableBypassPermissionsMode`, los `deny` críticos y los
   `ask` de la fusión, del push y de los settings, en
   [`docs/security/managed-settings.json`](../security/managed-settings.json). Chito lo
