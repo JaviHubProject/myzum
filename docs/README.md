@@ -4,6 +4,7 @@
 | ----------------------------------------------------- | ---------------------------------------- |
 | [Decisiones de arquitectura (ADR)](adr/)              | ✅ vivo                                  |
 | [Assets: obtención, pipeline y licencias](assets.md)  | ✅ Fase 0                                |
+| [Resumen de M2: Worker, D1 y PageDO](m2-resumen.md)   | ✅ M2                                    |
 | [Límites del plan gratuito](limites-plan-gratuito.md) | ✅ Fase 0 (degradación detallada en M8)  |
 | Configuración de una página (esquema y migraciones)   | ⏳ M1                                    |
 | Presets de oficina                                    | ⏳ M1/M4                                 |
