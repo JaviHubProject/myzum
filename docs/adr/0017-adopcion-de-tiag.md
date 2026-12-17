@@ -55,19 +55,22 @@ reglas no encajaban con este repo:
 
 ## Consecuencias
 
-- **Hoy, los únicos controles sobre la fusión son dos:** el aviso de permisos (`ask`) y
-  la regla escrita en CLAUDE.md. El ruleset de la rama principal **no** lo impide: exige
-  PR y checks en verde, pero no impide fusionar a quien tiene permiso de escritura. El
-  agente usa el token de Chito, así que GitHub lo ve como Chito y le deja fusionar
-  cualquier PR que cumpla el ruleset.
-- **Vías para fusionar cubiertas por reglas:** `gh pr merge` y `gh api` piden
-  confirmación (`ask`); `git push origin main` está denegado (`deny`), y `curl` y `wget`
-  también piden confirmación.
-- **Riesgo residual:** las reglas de Bash comparan el texto del comando, así que no son
-  una frontera dura. Una forma que no coincida con el patrón (por ejemplo
-  `git push origin HEAD:main`, un `gh` lanzado desde un script o un cliente HTTP en
-  `node -e`) no queda cubierta. Por eso M0 añade un control en GitHub, que no depende de
-  cómo se escriba el comando.
+- **Push directo a la rama principal: control duro en el servidor.** El ruleset `main`
+  (activo, sobre la rama por defecto, bypass list vacía, `current_user_can_bypass: never`)
+  exige PR, prohíbe force push y borrado, y pide los checks de CI y CodeQL. GitHub rechaza
+  cualquier push directo a `main`, se escriba como se escriba el comando y lo lance quien
+  lo lance, incluido el token de Chito. Por eso el `deny` de push a `main` en
+  `settings.json` es solo una primera barrera y no se amplía a otras formas
+  (`HEAD:main`, `refs/heads/main`…).
+- **Fusionar un PR: hoy solo hay controles del cliente.** El ruleset no lo impide: con 0
+  aprobaciones obligatorias, quien tiene permiso de escritura fusiona cualquier PR con los
+  checks en verde, y el agente usa el token de Chito, así que GitHub lo ve como Chito.
+  Lo frenan el aviso de permisos (`gh pr merge` y `gh api` en `ask`, y también `curl` y
+  `wget`) y la regla escrita en CLAUDE.md.
+- **Único riesgo residual real:** fusionar un PR por una vía que no coincida con esos
+  patrones, porque las reglas de Bash comparan el texto del comando (por ejemplo un `gh`
+  lanzado desde un script o un cliente HTTP en `node -e`). Se cierra en M0 con la cuenta
+  de máquina y la aprobación obligatoria de CODEOWNERS (abajo).
 - **Límite de las reglas `Read`:** solo afectan a la herramienta de lectura de archivos.
   No impiden un `cat`, `grep` o `node -e` por Bash, ni que un script cargue el archivo.
   Son una red contra lecturas accidentales, no un control de acceso.
@@ -86,7 +89,10 @@ reglas no encajaban con este repo:
   ficticios, la herramienta de lectura debe denegar los dos primeros y leer el tercero; y
   `gh pr merge` debe pedir confirmación. En la sesión que hizo la adopción todavía se
   podían leer, porque esa sesión arrancó antes de que existiera el archivo.
-- El ruleset de la rama principal se verifica en M0.
+- Ruleset de `main` leído con la API el 2026-12-17 (solo lectura): `enforcement: active`,
+  `bypass_actors: []` y reglas `pull_request`, `non_fast_forward`, `deletion`,
+  `required_status_checks` y `code_scanning`. Hoy `required_approving_review_count: 0`;
+  M0 lo sube a 1 con revisión de CODEOWNERS.
 
 ## Pendiente para M0: que GitHub impida fusionar sin el Director
 
