@@ -7,8 +7,9 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "dev": "wrangler dev",
-    "build:check": "wrangler deploy --dry-run --outdir dist"
+    "dev": "wrangler dev src/dev-entry.ts",
+    "build:check": "wrangler deploy --dry-run --outdir dist",
+    "db:migrate:local": "wrangler d1 migrations apply myzum-index --local"
   },
   "dependencies": {
     "@myzum/shared": "workspace:*",

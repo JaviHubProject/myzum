@@ -36,7 +36,8 @@ const NO_STORE = { 'Cache-Control': 'no-store' } as const;
  */
 export const PUBLIC_PAGE_CACHE = { 'Cache-Control': 'private, max-age=60' } as const;
 
-const notFound = (c: Context) => c.json<ErrorBody>({ error: 'not_found' }, 404, NO_STORE);
+/** La respuesta 404 genérica: la misma para cualquier cosa que no exista o no se revele. */
+export const notFound = (c: Context) => c.json<ErrorBody>({ error: 'not_found' }, 404, NO_STORE);
 
 export function createApp() {
   const app = new Hono<{ Bindings: Env; Variables: { host: string } }>();
