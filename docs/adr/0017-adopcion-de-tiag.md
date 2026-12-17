@@ -33,8 +33,8 @@ reglas no encajaban con este repo:
   lo pida en un mensaje suyo (regla de CLAUDE.md) y que lo confirme en el diálogo de
   permisos (regla del harness). Es más seguro que el estado anterior a TIAG, en el que
   solo lo frenaba el texto de CLAUDE.md: una instrucción inyectada en un archivo, un
-  issue o la salida de una herramienta ya no basta para fusionar, porque hace falta un
-  clic humano. Y es más honesto que `deny`, que se saltaría con la primera orden legítima
+  issue o la salida de una herramienta ya no basta para fusionar con `gh pr merge`, porque
+  hace falta un clic humano (las otras vías se tratan en Consecuencias). Y es más honesto que `deny`, que se saltaría con la primera orden legítima
   de fusionar.
 - **Lectura de secretos locales denegada a cualquier profundidad:**
   `Read(**/.dev.vars)`, `Read(**/.env)` y `Read(**/.env.local)`, además de
@@ -43,16 +43,21 @@ reglas no encajaban con este repo:
 ## Alternativas consideradas
 
 - **Mantener `gh pr merge` en `deny` y que Chito fusione siempre desde la web:** es más
-  restrictivo, pero rompe el flujo aprobado de "fusiona el #N" y no protege más, porque
-  `deny` sobre un comando concreto no impide otras vías como `gh api .../merge`.
+  restrictivo, pero rompe el flujo aprobado de "fusiona el #N" y no protege más: `deny`
+  sobre un comando concreto no impide otras vías como `gh api .../merge`.
 - **`Read(./.env.*)` como en el kit:** bloquearía también `.env.example` y seguiría sin
   cubrir `apps/worker/`.
 
 ## Consecuencias
 
-- **Lo que impone de verdad que "solo el Director fusiona" es el ruleset de GitHub**
-  (`docs/github-checklist.md`, milestone M0), no este archivo. `settings.json` es una
-  barrera del cliente.
+- **Hoy, los únicos controles sobre la fusión son dos:** el aviso de permisos (`ask`) y
+  la regla escrita en CLAUDE.md. El ruleset de la rama principal **no** lo impide: exige
+  PR y checks en verde, pero no impide fusionar a quien tiene permiso de escritura. El
+  agente usa el token de Chito, así que GitHub lo ve como Chito y le deja fusionar
+  cualquier PR que cumpla el ruleset.
+- **El `ask` solo cubre `gh pr merge`.** Un `git push` a la rama principal lo frena el
+  `deny` de push a `main`, pero `gh api .../pulls/N/merge` no tiene ninguna regla y no
+  pide confirmación. Es un riesgo aceptado hasta M0.
 - **Límite de las reglas `Read`:** solo afectan a la herramienta de lectura de archivos.
   No impiden un `cat`, `grep` o `node -e` por Bash, ni que un script cargue el archivo.
   Son una red contra lecturas accidentales, no un control de acceso.
@@ -72,3 +77,18 @@ reglas no encajaban con este repo:
   `gh pr merge` debe pedir confirmación. En la sesión que hizo la adopción todavía se
   podían leer, porque esa sesión arrancó antes de que existiera el archivo.
 - El ruleset de la rama principal se verifica en M0.
+
+## Pendiente para M0: que GitHub impida fusionar sin el Director
+
+Para que el control no dependa del cliente ni del texto de CLAUDE.md:
+
+1. **Cuenta de máquina propia para el agente** (por ejemplo `javihub-bot`), con permiso
+   de escritura en el repo y su propio token fine-grained. El agente deja de usar el
+   token de Chito y GitHub distingue al autor del PR de quien lo aprueba.
+2. **Ruleset de la rama principal con 1 aprobación obligatoria de CODEOWNERS** (Chito),
+   con `CODEOWNERS` apuntando a Chito y la bypass list vacía. GitHub no deja que el autor
+   de un PR lo apruebe, así que la cuenta del agente no puede fusionar sin la aprobación
+   de Chito, use la vía que use.
+
+Cuando esté hecho, este ADR se actualiza: el ruleset pasa a ser el control de fondo, y
+`ask` y la regla escrita quedan como defensa en profundidad.
