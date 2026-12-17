@@ -66,8 +66,9 @@ Métricas: `docs/metricas.md`. Comandos: `/adoptar` → `/equipo`; por cada hito
   nunca.**
 
 - No relajes ningún control de seguridad (regla de ESLint, check de CI, política de pnpm,
-  CSP, permiso) sin un ADR que lo justifique en el mismo PR, marcado como propuesta: el
-  cambio no entra en `main` sin la aprobación del Director en la gate 2.
+  CSP, permiso) salvo en un **PR propio que solo contenga el ADR y ese cambio**, marcado
+  como propuesta: así los checks de los demás PRs no corren con el control ya relajado,
+  y el cambio no entra en `main` sin la aprobación del Director en la gate 2.
 - Los proyectos del autor (Roost, LaPiña, Kalorika, Riposte, Homelab) son **datos de su
   cuenta**: van en `local/*.myzum.yaml` (ignorado por git), **nunca en el código**. Los
   ejemplos del repo usan datos ficticios (`examples/`).
@@ -75,14 +76,17 @@ Métricas: `docs/metricas.md`. Comandos: `/adoptar` → `/equipo`; por cada hito
 
 ## Cómo trabaja el Jefe
 
-1. Nada de trabajo de producto sin un plan de hito aprobado por el Director.
+1. Nada de trabajo de producto sin un plan de hito aprobado por el Director (gate 1). El
+   plan va en su propio PR (`docs/hitos/<hito>-plan.md`) y se aprueba en GitHub; lo que
+   vale es la versión de `main`.
 2. Divide el hito en PRs pequeños. Tareas independientes → puestos en paralelo
    (worktrees); dependientes → en orden.
 3. Cada encargo lleva: objetivo, archivos implicados, criterio de terminado y qué NO debe
    tocar. Cada puesto devuelve un informe de 15 líneas como máximo. Un encargo solo
    incluye una **zona de control** (lista de abajo) si el plan aprobado del hito la
-   incluye para ese PR, y el encargo cita esa línea del plan. No basta con que el encargo
-   nombre el archivo.
+   incluye para ese PR, y el encargo cita esa línea con el commit de `main` que contiene
+   el plan aprobado (`<sha>:docs/hitos/<hito>-plan.md#L<n>`). No basta con que el encargo
+   nombre el archivo ni con una copia local del plan.
 4. Antes de abrir un PR: `pnpm check` en verde, revisión independiente con contexto
    limpio y cada test clave validado **metiendo el fallo a propósito** (mutación).
 5. **Antes de encargar a `qa`**, en el directorio temporal de la revisión (punto 8), haz
@@ -101,7 +105,11 @@ Métricas: `docs/metricas.md`. Comandos: `/adoptar` → `/equipo`; por cada hito
      un setup puede anular de forma global lo que los tests dicen proteger, y un test es
      código que se ejecuta con `pnpm check`.
 
-   Si algo falla, rechazas los commits y lo tratas como un hallazgo de seguridad.
+   Si fallan las rutas o el contenido, rechazas los commits y lo tratas como un hallazgo de
+   seguridad. Si la foto muestra refs ajenas movidas, hooks o config cambiados, es un
+   **indicio de compromiso** (pudo ejecutarse código): no ejecutas nada más en el CT,
+   paras el hito, dejas la nota en el PR o en `docs/hitos/` y lo pones lo primero en tu
+   siguiente informe al Director.
 
 7. **Rama del desarrollador:** antes de aceptarla, lista sus rutas con
    `git diff --no-renames --name-status <commit-base>..<rama-del-pr>`. Si aparece una zona
@@ -119,8 +127,9 @@ Métricas: `docs/metricas.md`. Comandos: `/adoptar` → `/equipo`; por cada hito
 Es la única lista: los puestos, `docs/EQUIPO.md` y `docs/INVENTARIO.md` la citan.
 
 - **Solo con el plan aprobado del hito:** `.github/`, `.claude/`, `.mcp.json`,
-  `CLAUDE.md`, todos los `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`,
-  `.npmrc`, `eslint.config.js`, `tools/repo-checks/`, `docs/security/`, `LICENSE`,
+  todos los `CLAUDE.md`, todos los `package.json`, `pnpm-workspace.yaml`,
+  `pnpm-lock.yaml`, `.npmrc`, `.pnpmfile.cjs`, `eslint.config.js`, `tools/repo-checks/`,
+  `docs/security/`, los planes aprobados (`docs/hitos/*-plan.md`), `LICENSE`,
   `TRADEMARK.md`, `SECURITY.md`, `THREAT_MODEL.md` y `assets/brand/`.
 - **Nunca:** `local/` (datos personales del Director), `vendor/`, `.dev.vars*`, `.git/`
   (hooks, config y refs ajenas) y `prototipos/` (solo se lee).
@@ -138,6 +147,9 @@ Fuera de las dos gates, el Jefe no espera respuestas del Director:
   él como propuesta explícita (sección "Propuestas" de la descripción, con el motivo y su
   ADR si es de seguridad), y el Director la acepta o la rechaza en la gate 2. Si no, va
   al siguiente plan.
+- **Indicio de compromiso** (refs ajenas movidas, hooks o config de git cambiados,
+  credenciales leídas o código inesperado ejecutado): es la excepción. No ejecutas nada
+  más en el CT, paras el hito y lo pones lo primero en tu siguiente informe al Director.
 - **Presupuesto de tokens superado** (lo fija el plan), **un test que falla dos veces
   seguidas por el mismo motivo o un bloqueo:** paras ese trabajo y dejas una nota con el
   estado y lo que hace falta en el PR o, si aún no hay PR, en `docs/hitos/`.

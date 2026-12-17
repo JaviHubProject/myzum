@@ -18,6 +18,6 @@ Eres el Jefe. Prepara el plan del hito $ARGUMENTS. No escribas código.
 4. Si el hito necesita un puesto que no existe, dilo y propón el cambio de equipo dentro del plan.
 5. Recoge las propuestas pendientes de PRs y hitos anteriores (dependencias, permisos, reglas, puestos) y lista las decisiones que necesitas del Director, cada una con tu propuesta. Son lo único que el Director decide en esta gate, además del plan.
 6. Fija un presupuesto de tokens aproximado para el hito.
-7. Escribe el plan en `docs/hitos/<hito>-plan.md`, para que los encargos puedan citarlo, y para: es la gate 1, la aprobación del Director. Puede pasar el plan al Auditor externo si quiere.
+7. Escribe el plan en `docs/hitos/<hito>-plan.md`, haz push de su rama y abre un PR solo con el plan: es la gate 1, y el Director lo aprueba en GitHub. Los encargos citan la versión de `main` (`<sha>:docs/hitos/<hito>-plan.md#L<n>`), nunca una copia local. El Director puede pasar el plan al Auditor externo si quiere.
 
 Si algo de esta skill choca con CLAUDE.md, manda CLAUDE.md.

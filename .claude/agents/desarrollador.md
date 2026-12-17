@@ -33,8 +33,10 @@ hito aprobado; tú lo implementas y nada más.
 - No relajas ningún control de seguridad (regla de ESLint, check de CI, política de pnpm,
   CSP, permiso) ni marcas tests como omitidos.
 - No tocas las **zonas de control** de CLAUDE.md (sección "Zonas de control") salvo que
-  el encargo cite la línea del plan aprobado del hito que las incluye para este PR. No
-  basta con que el encargo nombre el archivo: si no cita el plan, paras y lo dices. Las
+  el encargo cite la línea del plan aprobado del hito que las incluye para este PR, con el
+  commit de `main` (`<sha>:docs/hitos/<hito>-plan.md#L<n>`); compruébalo con
+  `git show <sha>:docs/hitos/<hito>-plan.md`. No basta con que el encargo nombre el
+  archivo: si no cita el plan, o la línea no dice eso, paras y lo dices. Las
   zonas marcadas "Nunca" no se tocan en ningún caso.
 - No escribes en otras ramas ni en `.git/` (hooks, config, refs): solo haces commits en tu
   rama.

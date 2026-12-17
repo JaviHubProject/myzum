@@ -35,7 +35,12 @@ reglas no encajaban con este repo:
   explicado en el PR; una dependencia, regla, permiso, puesto o decisión fuera del plan
   va como propuesta en el PR o en el siguiente plan; con un presupuesto superado o un
   bloqueo, el Jefe para ese trabajo y deja una nota en el PR o en `docs/hitos/`. Las
-  zonas de control solo se tocan si el plan aprobado las incluye para ese PR.
+  zonas de control solo se tocan si el plan aprobado las incluye para ese PR; el plan va
+  en su propio PR (gate 1) y los encargos citan su versión de `main` con el commit
+  (`<sha>:docs/hitos/<hito>-plan.md#L<n>`), para que añadir una línea a una copia local
+  no autorice nada. Relajar un control va en un PR propio con solo el ADR y ese cambio.
+  La excepción es un **indicio de compromiso** (refs ajenas movidas, hooks o config de
+  git cambiados): el Jefe no ejecuta nada más, para el hito y avisa al Director.
 - **Auditoría de cierre de hito:** la hace el `revisor-seguridad`, con contexto limpio,
   sobre el diff de todo el hito. El Auditor externo pasa a ser opcional: `/cerrar-hito`
   le deja un resumen de una página en `docs/hitos/<hito>-auditoria.md`.
