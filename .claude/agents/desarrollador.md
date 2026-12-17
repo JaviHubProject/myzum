@@ -1,6 +1,6 @@
 ---
 name: desarrollador
-description: Implementa un PR concreto de un plan de hito aprobado, con sus tests, en su propio worktree. Úsalo para escribir o cambiar código de producto de Myzum. El modelo lo fija el plan de cada PR (ver docs/EQUIPO.md).
+description: Implementa un PR concreto de un plan de hito aprobado, con sus tests, en su propio worktree. Úsalo para escribir o cambiar código de producto de Myzum. Modelo por PR según el plan (docs/EQUIPO.md) - inherit por defecto y para PRs de seguridad o privacidad; en los PRs que el plan marca sonnet, el Jefe lo invoca con model sonnet.
 tools: Read, Glob, Grep, Edit, Write, Bash
 model: inherit
 isolation: worktree

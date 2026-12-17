@@ -86,8 +86,7 @@ reglas no encajaban con este repo:
 - **Mantener `gh pr merge` en `deny` y que Chito fusione siempre desde la web:** es más
   restrictivo, pero rompe el flujo aprobado de "fusiona el #N" y no protege más: `deny`
   sobre un comando concreto no impide otras vías como `gh api .../merge`.
-- **`Read(./.env.*)` como en el kit:** bloquearía también `.env.example` y seguiría sin
-  cubrir `apps/worker/`.
+- **`Read(./.env.*)` como en el kit:** solo cubría la raíz, no `apps/worker/`.
 
 ## Consecuencias
 
@@ -103,10 +102,32 @@ reglas no encajaban con este repo:
   checks en verde, y el agente usa el token de Chito, así que GitHub lo ve como Chito.
   Lo frenan el aviso de permisos (`gh pr merge` y `gh api` en `ask`, y también `curl` y
   `wget`) y la regla escrita en CLAUDE.md.
-- **Único riesgo residual real:** fusionar un PR por una vía que no coincida con esos
-  patrones, porque las reglas de Bash comparan el texto del comando (por ejemplo un `gh`
-  lanzado desde un script o un cliente HTTP en `node -e`). Se cierra en M0 con la cuenta
-  de máquina y la aprobación obligatoria de CODEOWNERS (abajo).
+- **El `ask` es una barrera blanda, no un control de acceso.** Las reglas de Bash
+  comparan el texto del comando, así que cualquier vía que no coincida con los patrones
+  fusiona, publica o instala sin preguntar. La primera revisión del `revisor-seguridad`
+  (notas en `docs/hitos/adopcion-TIAG-notas.md`) encontró estas:
+  - un alias de `gh` (`gh alias set m 'pr merge'` y luego `gh m 23`) o una extensión de
+    `gh`, que ejecuta código arbitrario (ahora en `deny`);
+  - opciones antes del subcomando: `gh -R o/r pr merge` o `gh pr -R o/r merge`;
+  - `bash -c '…'`, `sh -c '…'`, o un script escrito con Write y ejecutado después;
+  - `pnpm run <script>` o cualquier script del repo que llame a `gh`, `git push` o
+    `wrangler`;
+  - un cliente HTTP en `node -e` con el token de `gh auth token` (ahora en `deny`; el
+    token sigue en el disco del CT y se puede leer por Bash);
+  - un hook de `.git/hooks/` que se dispara con un `git commit` inocente (ahora `ask`
+    al editar `.git/`, pero no al escribirlo por Bash);
+  - arrancar en modo bypass o rebajar los permisos con `.claude/settings.local.json`
+    (ahora desactivado y en `ask`; del todo cerrado solo con los managed settings).
+
+  Lo mismo vale para las reglas de `Edit` y `Read`: no frenan un `sed`, un `cat` ni un
+  `node -e` por Bash. **El control duro llega en M0** con la cuenta de máquina y la
+  aprobación obligatoria de CODEOWNERS (abajo), y **M0 va antes de usar los puestos
+  `desarrollador` y `qa`**, que tienen Bash. Hasta entonces, el único puesto que se usa
+  es el `revisor-seguridad`, que solo lee.
+
+- **El `deny` de `gh ruleset` solo bloquea lecturas** (`gh ruleset list|view|check`); los
+  rulesets se cambian con `gh api`, que pide confirmación. Se mantiene para que el agente
+  no los consulte sin preguntar.
 - **Límite de las reglas `Read`:** solo afectan a la herramienta de lectura de archivos.
   No impiden un `cat`, `grep` o `node -e` por Bash, ni que un script cargue el archivo.
   Son una red contra lecturas accidentales, no un control de acceso.
@@ -121,10 +142,15 @@ reglas no encajaban con este repo:
 
 - `.claude/settings.json` está versionado: cualquier cambio de permisos pasa por un PR.
 - **Comprobación manual en una sesión nueva:** Claude Code lee los ajustes del proyecto
-  al arrancar la sesión. Con `x/.dev.vars`, `x/.env.local` y `x/.dev.vars.example`
-  ficticios, la herramienta de lectura debe denegar los dos primeros y leer el tercero; y
-  `gh pr merge` debe pedir confirmación. En la sesión que hizo la adopción todavía se
-  podían leer, porque esa sesión arrancó antes de que existiera el archivo.
+  al arrancar la sesión. En una sesión nueva:
+  - con `x/.dev.vars`, `x/.dev.vars.staging` y `x/.env.local` ficticios, la herramienta
+    de lectura los deniega (también `x/.dev.vars.example`, porque no hay excepciones);
+  - `gh pr merge`, `git push`, `gh pr create` y `pnpm add` piden confirmación, y
+    `gh auth status` se deniega;
+  - `pnpm install` a secas no pide confirmación (comprueba que el comodín final ` *`
+    exige un argumento; si no, la pide y hay que ajustar la regla);
+  - editar `CLAUDE.md` o `.claude/settings.json` pide confirmación;
+  - `claude --dangerously-skip-permissions` no entra en modo bypass.
 - Ruleset de `main` leído con la API el 2026-12-17 (solo lectura): `enforcement: active`,
   `bypass_actors: []` y reglas `pull_request`, `non_fast_forward`, `deletion`,
   `required_status_checks` y `code_scanning`. Hoy `required_approving_review_count: 0`;

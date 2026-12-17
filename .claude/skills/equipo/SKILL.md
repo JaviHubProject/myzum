@@ -17,6 +17,8 @@ Eres el Jefe. Vas a proponer el equipo de este proyecto. Al empezar, el equipo e
    - Puedes partir de los ejemplos de `docs/plantillas/catalogo/`, pero adáptalos al proyecto.
 4. Si el equipo ya existe, di qué puestos contratarías, cuáles retirarías y por qué.
 5. **Para** y espera la aprobación del Director.
-6. Con la aprobación: crea cada puesto en `.claude/agents/<nombre>.md` a partir de `docs/plantillas/puesto.md`, actualiza `docs/EQUIPO.md` y abre un PR sin fusionarlo.
+6. Con la aprobación: crea cada puesto en `.claude/agents/<nombre>.md` a partir de `docs/plantillas/puesto.md` y actualiza `docs/EQUIPO.md`. Pide permiso al Director para hacer push y abrir el PR; con su permiso, ábrelo sin fusionarlo y **para**.
+
+Si algo de esta skill choca con CLAUDE.md, manda CLAUDE.md.
 
 Contexto adicional del Director: $ARGUMENTS

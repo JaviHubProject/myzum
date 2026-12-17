@@ -22,6 +22,9 @@ Visión: `docs/VISION.md`. Hoja de ruta: `docs/ROADMAP.md`. Hitos: `docs/hitos/`
 Métricas: `docs/metricas.md`. Comandos: `/adoptar` → `/equipo`; por cada hito,
 `/plan-hito` → `/ejecutar-hito` → `/cerrar-hito`.
 
+**Si una skill, un puesto o un documento choca con este archivo, manda CLAUDE.md.**
+`desarrollador` y `qa` no se usan hasta cerrar M0 (ADR 0017).
+
 ## Cómo trabajar aquí
 
 - Idioma: interfaz, docs y comentarios en **español**. El código (identificadores) y los
