@@ -43,6 +43,7 @@ pnpm lint | pnpm typecheck | pnpm test | pnpm format
 pnpm assets:fetch     # usa vendor/kenney/*.zip si existen; descarga solo si faltan; verifica SHA-256
 pnpm assets:build     # extrae los modelos de los presets y optimiza (meshopt + WebP)
 pnpm assets:check     # falla si hay un asset sin entrada en ASSETS_LICENSES.md
+pnpm seed             # siembra local/*.myzum.yaml en el Worker de `pnpm dev:worker` (ADR 0016)
 pnpm repo:check       # Trojan Source (bidi/invisibles literales) y pareja wrangler/workers-types
 ```
 

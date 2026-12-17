@@ -1,0 +1,16 @@
+{
+  "name": "@myzum/dev-seed",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Siembra local: envía local/*.myzum.yaml al Worker de desarrollo (ADR 0016).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "seed": "node src/main.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@myzum/shared": "workspace:*",
+    "yaml": "2.9.1"
+  }
+}

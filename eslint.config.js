@@ -24,6 +24,12 @@ const noSimulator = {
   message: 'El worker no puede importar el simulador (ADR 0005).',
 };
 
+/** dev-entry.ts solo lo usa `wrangler dev`: el código de producción nunca lo importa (ADR 0016). */
+const noDevEntry = {
+  group: ['**/dev-entry', '**/dev-entry.ts', '**/dev/*'],
+  message: 'dev-entry.ts es solo de desarrollo: producción nunca lo importa (ADR 0016).',
+};
+
 /** Un PageId solo nace en D1 o en el generador: nadie más puede validarlo desde texto. */
 const noIdSchemas = {
   name: '@myzum/shared',
@@ -104,7 +110,10 @@ export default tseslint.config(
     // así el modo simulación no tiene side channels por construcción (ADR 0005).
     files: ['apps/worker/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [noSimulator], paths: [noIdSchemas] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [noSimulator, noDevEntry], paths: [noIdSchemas] },
+      ],
       // Ids y tokens solo con crypto.getRandomValues (ADR 0001).
       'no-restricted-properties': [
         'error',
@@ -118,8 +127,15 @@ export default tseslint.config(
     // Únicos sitios donde nace un PageId/AccountId: el generador y el índice de D1.
     files: ['apps/worker/src/ids.ts', 'apps/worker/src/db/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [noSimulator] }],
+      'no-restricted-imports': ['error', { patterns: [noSimulator, noDevEntry] }],
       'no-restricted-syntax': ['error', ...sqlRules, noPageBinding],
+    },
+  },
+  {
+    // El punto de entrada de desarrollo y su ruta de siembra (ADR 0016).
+    files: ['apps/worker/src/dev-entry.ts', 'apps/worker/src/dev/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [noSimulator], paths: [noIdSchemas] }],
     },
   },
   {
