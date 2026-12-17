@@ -18,6 +18,6 @@ Para cada PR del plan, en el orden acordado:
 
 Situaciones que no interrumpen al Director (ver CLAUDE.md): con un presupuesto superado, un test que falla dos veces por el mismo motivo o un bloqueo, paras ese trabajo y dejas una nota en el PR o en `docs/hitos/`.
 
-Nunca apruebes un PR. Las fusiones siguen la Merge Gate de CLAUDE.md.
+Merge Gate (CLAUDE.md): nunca apruebes un PR. Tras M0, al abrir cada PR activa `gh pr merge --auto --squash`; GitHub lo fusiona cuando el Director lo aprueba. Hasta M0, fusiona con squash solo cuando el Director lo pida en el chat.
 
 Si algo de esta skill choca con CLAUDE.md, manda CLAUDE.md.

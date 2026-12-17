@@ -36,6 +36,13 @@ reglas no encajaban con este repo:
   va como propuesta en el PR o en el siguiente plan; con un presupuesto superado o un
   bloqueo, el Jefe para ese trabajo y deja una nota en el PR o en `docs/hitos/`. Las
   zonas de control solo se tocan si el plan aprobado las incluye para ese PR.
+- **Merge Gate.** El agente nunca aprueba PRs: `gh pr review --approve` (y `-a`) y
+  `gh api` con `APPROVE` están en `deny`. Solo se fusiona con squash. Hasta cerrar M0,
+  `gh pr merge` sigue en `ask` y el Jefe solo fusiona cuando Chito lo pide en el chat.
+  Tras M0, al abrir cada PR el Jefe activa `gh pr merge --auto --squash`, y GitHub lo
+  fusiona cuando Chito lo aprueba (CODEOWNERS) y los checks pasan; también fusiona con
+  squash si Chito se lo pide en el chat. M0 activa "Allow auto-merge" y deja el squash
+  como única forma de fusionar.
 - **`gh pr merge` pasa de `deny` a `ask`.** Fusionar exige dos cosas a la vez: que Chito
   lo pida en un mensaje suyo (regla de CLAUDE.md) y que lo confirme en el diálogo de
   permisos (regla del harness). Es más seguro que el estado anterior a TIAG, en el que

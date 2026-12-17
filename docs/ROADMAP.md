@@ -63,10 +63,16 @@ Rules → Rulesets → `main` → Require a pull request before merging:
    **Require approval of the most recent reviewable push**, para que un push del bot
    después de tu aprobación no se cuele.
 4. Deja la bypass list vacía y guarda.
+5. En `JaviHubProject/myzum` → Settings → General → Pull Requests: marca **Allow
+   auto-merge**, deja marcado solo **Allow squash merging** y desmarca **Allow merge
+   commits** y **Allow rebase merging**. Así la fusión automática del Jefe (Merge Gate)
+   funciona y ningún PR se fusiona sin squash, lo que evita llevar a `main` el historial
+   del PR #23.
 
 **Paso 4. Prueba.** El agente, ya como `javihub-bot`, abre un PR de prueba. Comprueba
 que GitHub no deja fusionarlo (ni desde la web ni con `gh pr merge` del bot) hasta que
-tú lo apruebas. Luego se cierra sin fusionar.
+tú lo apruebas, y que con `gh pr merge --auto --squash` activado el PR se queda esperando
+tu aprobación. Luego se cierra sin fusionar.
 
 **Paso 5. Checklist.** Confirma en la web lo que el token del agente no puede leer y marca
 las casillas de `docs/github-checklist.md`: 2FA de `JaviHubProject`, Dependabot alerts y
