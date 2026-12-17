@@ -115,6 +115,17 @@ reglas no encajaban con este repo:
   en los managed settings. Antes de reinstalarlo, Chito compara la copia del repo con la
   instalada (`diff`), porque la copia del repo la puede editar un agente.
 
+- **Excepciones a un `ask` autorizadas por el Director** (decisión del 2026-12-17, tras un
+  encargo largo en el que el Director no podía atender cada aviso). Un `ask` solo se
+  esquiva con una autorización explícita del Director, en un mensaje suyo y para ese
+  encargo. Solo vale para editar archivos, nunca para fusionar, aprobar, hacer push o
+  llamar a `gh api`, y no se extiende a encargos futuros. Cada edición hecha así se lista
+  en la descripción del PR para revisarla en la gate 2. Un `deny` no se esquiva nunca. Es
+  una relajación consciente del `ask`: el control que queda es la revisión de esas
+  ediciones en la gate 2 y, tras M0, la aprobación obligatoria de CODEOWNERS. Para
+  fusionar siguen haciendo falta las dos cosas: la petición del Director y la
+  confirmación en el diálogo (hasta M0) o su aprobación en GitHub (tras M0).
+
 ## Permisos en dos fases
 
 **Fase 1, hasta cerrar M0** (`.claude/settings.json` actual). Todo lo descrito arriba:
