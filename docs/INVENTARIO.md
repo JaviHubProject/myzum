@@ -156,10 +156,10 @@ diseño, que un agente podría deshacer "por mejorar". Propuesta, sin escribirlo
 
 - Los agentes trabajan siempre por PR desde una rama propia, respetan CODEOWNERS y las
   convenciones de arriba, y no reescriben código que funciona solo por estilo.
-- **Fuera del alcance de los agentes al principio** (solo con un encargo explícito del
-  Director que nombre el archivo):
+- **Fuera del alcance de los agentes al principio** (solo con una autorización explícita
+  del Director en el chat para ese archivo, que el encargo cita):
   - `.github/` (workflows, CODEOWNERS, Dependabot, CodeQL);
-  - `.claude/settings.json`, `CLAUDE.md` y `eslint.config.js`;
+  - `.claude/`, `CLAUDE.md`, `eslint.config.js` y el `package.json` raíz;
   - las políticas de `pnpm-workspace.yaml`;
   - `LICENSE`, `TRADEMARK.md`, `SECURITY.md`, `THREAT_MODEL.md` y `assets/brand/`.
 - **Nunca:** `local/` (datos personales del Director), `vendor/`, `.dev.vars` y

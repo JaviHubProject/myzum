@@ -19,14 +19,14 @@ texto describe bien la política, pero los controles técnicos solo cubren una p
 | 1   | Alta      | Paradas sin control técnico: `git push`, `gh pr create`, `gh repo`, `wrangler`, `npx`/`pnpm dlx` y variantes de `pnpm add` sin preguntar   | 3. Publicación         | Corregido |
 | 2   | Alta      | El `ask` de la fusión se esquiva con `gh alias`, `gh -R`, `gh extension`, `bash -c`, scripts y `gh auth token`; el ADR 0017 lo infravalora | 1. Secretos · 5. ADR   | Pendiente |
 | 3   | Alta      | Falta `disableBypassPermissionsMode`; `settings.local.json` puede rebajar los permisos de la siguiente sesión                              | 2. Bypass              | Corregido |
-| 4   | Media     | Ningún control impide a un puesto editar settings, puestos, skills, `CLAUDE.md`, `eslint.config.js`, `package.json` o `.git/hooks`         | 2. Bypass · 4. Puestos | Pendiente |
-| 5   | Media     | La comprobación de los commits de `qa` solo mira rutas: `setup.ts`, ejecución de tests, patrón ambiguo y escritura en la rama ajena        | 4. Puestos             | Pendiente |
+| 4   | Media     | Ningún control impide a un puesto editar settings, puestos, skills, `CLAUDE.md`, `eslint.config.js`, `package.json` o `.git/hooks`         | 2. Bypass · 4. Puestos | Corregido |
+| 5   | Media     | La comprobación de los commits de `qa` solo mira rutas: `setup.ts`, ejecución de tests, patrón ambiguo y escritura en la rama ajena        | 4. Puestos             | Corregido |
 | 6   | Media     | Faltan rutas de secretos en el `deny` de Read (`.dev.vars.<entorno>`, `.env.<entorno>`, `gh`, `git-credentials`, wrangler, `secrets/`)     | 1. Secretos            | Corregido |
 | 7   | Media     | Las skills contradicen las paradas de `CLAUDE.md` (corregir hallazgos sin parar; abrir PR sin pedir permiso para el push)                  | 5. Coherencia          | Pendiente |
-| 8   | Media     | `desarrollador` puede tocar `.github/`, `.claude/` o `CLAUDE.md` si el encargo lo nombra, frente al encargo del Director del inventario    | 4. Puestos             | Pendiente |
+| 8   | Media     | `desarrollador` puede tocar `.github/`, `.claude/` o `CLAUDE.md` si el encargo lo nombra, frente al encargo del Director del inventario    | 4. Puestos             | Corregido |
 | 9   | Baja      | Los `deny` de force push se esquivan con `+rama`, `--force-with-lease`, `-f` al final; `--delete` libre                                    | 3. Publicación         | Corregido |
 | 10  | Baja      | `docs/ROADMAP.md` publica el prefijo del PAT del Director                                                                                  | 1. Secretos            | Corregido |
-| 11  | Baja      | El diff para el revisor va a un `/tmp` compartido y el nombre de la rama se sanea sin regla escrita                                        | 4. Puestos             | Pendiente |
+| 11  | Baja      | El diff para el revisor va a un `/tmp` compartido y el nombre de la rama se sanea sin regla escrita                                        | 4. Puestos             | Corregido |
 
 Notas informativas (bloque 5): un Documentador que no existe en `metricas.md` y
 `/cerrar-hito`; el `deny` de `gh ruleset` solo bloquea lecturas; `/vision` manda rellenar

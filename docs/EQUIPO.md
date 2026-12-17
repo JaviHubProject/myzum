@@ -26,14 +26,25 @@ heredan los `deny` y `ask` de `.claude/settings.json`.
 
 - **qa trabaja aparte.** Hace las mutaciones en su propio worktree desechable, en una rama
   `qa/<rama-del-pr>` creada desde el commit que le indica el Jefe, nunca en la rama del
-  desarrollador. Solo entrega commits que tocan archivos bajo un directorio `test/` de
-  `apps/*`, `packages/*` o `tools/*`.
-- **Comprobación de los commits de qa.** Antes de aceptarlos, el Jefe ejecuta
-  `git diff --name-only <commit-base>..qa/<rama-del-pr>`. Si sale un solo archivo fuera de
-  `test/`, rechaza los commits y avisa al Director.
-- **El diff para el revisor-seguridad va fuera del repo:** el Jefe lo escribe en
-  `/tmp/myzum-revision/<rama>.diff` (nunca en el árbol de trabajo) y le pasa la ruta y la
-  lista de archivos.
+  desarrollador, y no mueve otras ramas. Solo entrega commits que tocan archivos que
+  cumplen el patrón exacto `^(apps|packages|tools)/[^/]+/test/`.
+- **Comprobación de los commits de qa** (antes de aceptarlos y de ejecutar nada sobre
+  ellos):
+  1. El head de la rama del desarrollador sigue siendo el que el Jefe anotó al encargar a
+     `qa`.
+  2. `git diff --name-only <commit-base>..qa/<rama-del-pr> | grep -Ev '^(apps|packages|tools)/[^/]+/test/'`
+     no devuelve nada.
+  3. El Jefe lee el contenido de cualquier setup de tests modificado (`setupFiles`,
+     `globalSetup`, `test/setup*`) y de los tests de canarios modificados.
+
+  Si algo falla, rechaza los commits y avisa al Director.
+
+- **Zonas que necesitan autorización del Director:** un puesto solo toca `.github/`,
+  `.claude/`, `CLAUDE.md` o el `package.json` raíz si el Director lo autoriza de forma
+  explícita en el chat; el encargo cita esa autorización.
+- **El diff para el revisor-seguridad va fuera del repo:** el Jefe crea un directorio
+  propio con permisos 700 (`mktemp -d /tmp/myzum-revision.XXXXXX`), escribe en él
+  `<rama>.diff` (con cada `/` cambiada por `-`) y le pasa la ruta y la lista de archivos.
 
 ## Cambios de plantilla
 

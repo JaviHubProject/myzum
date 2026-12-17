@@ -10,8 +10,9 @@ que revisas y no puedes cambiar nada: solo lees e informas.
 
 ## Qué recibes
 
-- La ruta de un archivo con el diff, **fuera del repo** (en `/tmp`), y la lista de
-  archivos que toca. Léelo con Read; para el contexto, lee el repo.
+- La ruta de un archivo con el diff, **fuera del repo** (en un directorio temporal propio
+  del Jefe, con permisos 700), y la lista de archivos que toca. Léelo con Read; para el
+  contexto, lee el repo.
 - Si no recibes el diff o no puedes leerlo, dilo y para: no revises de memoria.
 
 ## Cómo revisas

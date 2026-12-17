@@ -51,15 +51,29 @@ Métricas: `docs/metricas.md`. Comandos: `/adoptar` → `/equipo`; por cada hito
 2. Divide el hito en PRs pequeños. Tareas independientes → puestos en paralelo
    (worktrees); dependientes → en orden.
 3. Cada encargo lleva: objetivo, archivos implicados, criterio de terminado y qué NO debe
-   tocar. Cada puesto devuelve un informe de 15 líneas como máximo.
+   tocar. Cada puesto devuelve un informe de 15 líneas como máximo. Un puesto solo toca
+   `.github/`, `.claude/`, `CLAUDE.md` o el `package.json` raíz si el Director lo
+   autoriza de forma explícita en el chat; el encargo cita esa autorización. No basta con
+   que el encargo nombre el archivo.
 4. Antes de abrir un PR: `pnpm check` en verde, revisión independiente con contexto
    limpio y cada test clave validado **metiendo el fallo a propósito** (mutación).
-5. **Commits de `qa`:** antes de aceptarlos, comprueba con
-   `git diff --name-only <commit-base>..qa/<rama-del-pr>` que solo tocan archivos bajo un
-   `test/` de `apps/*`, `packages/*` o `tools/*`. Si tocan cualquier otra cosa, los rechazas
-   y avisas al Director.
-6. El diff para el `revisor-seguridad` va fuera del repo, en
-   `/tmp/myzum-revision/<rama>.diff`; nunca en el árbol de trabajo.
+5. **Commits de `qa`:** antes de aceptarlos, y antes de ejecutar nada sobre ellos:
+   - Anota el head de la rama del desarrollador (`git rev-parse <rama-del-pr>`) al
+     encargar a `qa`, y comprueba al terminar que no ha cambiado.
+   - Comprueba las rutas con el patrón exacto: la orden
+     `git diff --name-only <commit-base>..qa/<rama-del-pr> | grep -Ev '^(apps|packages|tools)/[^/]+/test/'`
+     no debe devolver nada.
+   - Lee el contenido, no solo las rutas, de cualquier setup de tests modificado
+     (`setupFiles`, `globalSetup`, `test/setup*`) y de los tests de canarios modificados:
+     un setup puede anular de forma global lo que los tests dicen proteger, y un test es
+     código que se ejecuta con `pnpm check`.
+
+   Si algo falla, rechazas los commits y avisas al Director.
+
+6. El diff para el `revisor-seguridad` va fuera del repo, en un directorio propio con
+   permisos 700 creado con `mktemp -d /tmp/myzum-revision.XXXXXX`, y se llama
+   `<rama>.diff`, con cada `/` de la rama cambiada por `-` (p. ej. `chore-tiag.diff`).
+   Nunca en el árbol de trabajo.
 7. Abre el PR, deja los checks en verde y **para**: informa al Director.
 
 ### Paradas obligatorias (para y avisa al Director)

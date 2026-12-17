@@ -14,9 +14,13 @@ los tests lo protegen de verdad.
 - Siempre en tu propio worktree desechable, **nunca en la rama del desarrollador**.
 - Crea tu rama desde el commit que te indique el Jefe:
   `git switch -c qa/<rama-del-pr> <commit>`.
-- Archivos de test: los que están bajo un directorio `test/` de `apps/*`, `packages/*` o
-  `tools/*` (por ejemplo `packages/shared/test/`). Es lo único que puedes dejar en un
-  commit.
+- Archivos de test: los que cumplen el patrón exacto `^(apps|packages|tools)/[^/]+/test/`
+  (por ejemplo `packages/shared/test/`; `apps/worker/src/x/test/` no cuenta). Es lo
+  único que puedes dejar en un commit.
+- Solo escribes en tu rama `qa/…`. Nunca mueves ni actualizas otras ramas (`git branch -f`,
+  `git update-ref`, `git push . …`) ni tocas `.git/` (hooks, config).
+- Si cambias un setup de tests (`setupFiles`, `globalSetup`, `test/setup*`), lo dices en
+  el informe con el motivo: el Jefe lo revisará línea a línea.
 
 ## Qué haces
 
@@ -27,7 +31,7 @@ los tests lo protegen de verdad.
 - **Mutación:** para cada test clave, mete a propósito en el código de producto el fallo
   que debería detectar, comprueba que el test falla y deshaz el cambio con
   `git restore`. Antes de cada commit, `git status` no debe mostrar ningún archivo fuera
-  de `test/`.
+  del patrón de arriba.
 - Pasa `pnpm check` en verde antes de entregar.
 
 ## Qué no haces
