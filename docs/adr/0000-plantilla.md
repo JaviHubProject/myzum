@@ -2,6 +2,7 @@
 
 - **Estado:** Propuesta | Aceptada | Sustituida por ADR NNNN
 - **Fecha:** AAAA-MM-DD
+- **Hito:** MX
 
 ## Contexto
 
@@ -21,3 +22,7 @@ Qué hacemos, en una o dos frases claras.
 
 - Positivas.
 - Negativas y riesgos residuales (y dónde se vigilan: test, CI, THREAT_MODEL).
+
+## Cómo se comprueba
+
+Tests, reglas de ESLint, checks de CI o ajustes que hacen cumplir esta decisión.

@@ -23,3 +23,4 @@ sustituidas por la nueva.
 | [0014](0014-lista-blanca-de-host.md)                             | Lista blanca de Host con 421 antes de cualquier ruta                                 |
 | [0015](0015-pagina-publica-lista-blanca-y-cache.md)              | Página pública: lista blanca en el DO, caché privada y modo decidido por el servidor |
 | [0016](0016-siembra-local-con-punto-de-entrada-de-desarrollo.md) | Siembra local con un punto de entrada solo de desarrollo                             |
+| [0017](0017-adopcion-de-tiag.md)                                 | Adopción del Modelo TIAG y permisos de los agentes                                   |
