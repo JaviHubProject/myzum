@@ -88,7 +88,8 @@ reglas no encajaban con este repo:
   `/docs/security/managed-settings.json`, `/.git/**` (los hooks se comparten entre
   worktrees) y `~/.claude/settings.json`. Una ruta que empieza por `/` es relativa al
   origen de los settings (en el proyecto, el directorio de trabajo principal), así que no
-  cubre las copias de `.claude/worktrees/`. Lo compensa la comprobación de rutas que el
+  cubre las copias de `.claude/worktrees/`; para esas hay reglas propias (ver "Permisos
+  en dos fases"). Lo compensa además la comprobación de rutas que el
   Jefe hace sobre cada rama de `qa` y del desarrollador (CLAUDE.md, "Cómo trabaja el
   Jefe", puntos 5 a 7), con `git diff --no-renames` para que un `git mv` no esconda el
   borrado de un archivo de control.
@@ -134,9 +135,17 @@ publicar, fusionar, añadir dependencias y editar zonas de control pide confirma
 
 - `defaultMode: acceptEdits`: las ediciones normales no preguntan; las reglas `ask` de
   `Edit` sobre zonas de control se mantienen.
-- `allow` para lo que no publica ni cambia permisos: `pnpm check|test|lint|typecheck`,
+- `allow` para el trabajo diario, por decisión del Director: `pnpm check|test|lint|typecheck`,
   `git status|diff|log|show|branch|switch|checkout|add|commit|stash|worktree` y
-  `gh pr view|checks|diff|list`.
+  `gh pr view|checks|diff|list`. **Consecuencia aceptada:** con `acceptEdits`, un test o
+  `vitest.config.ts` se editan sin aviso y `pnpm test` los ejecuta sin aviso. Ese código
+  puede leer el token de `gh` del disco y llamar a la API, o escribir
+  `settings.local.json`. Es la misma clase de riesgo que Bash: residual hasta M0. Las
+  copias de las zonas de control dentro de `.claude/worktrees/` sí piden confirmación al
+  editarse (`.claude/`, `.github/`, `docs/security/` y, con `**/`, `CLAUDE.md`,
+  `package.json`, `.mcp.json`, `eslint.config.js`, `pnpm-workspace.yaml`,
+  `pnpm-lock.yaml` y `.npmrc`). Así, crear un worktree, editar allí un archivo de control,
+  hacer commit y traerlo con `git checkout` ya no evita el aviso.
 
 **Fase 2, tras M0** (preparada en
 [`docs/security/settings-tras-M0.json`](../security/settings-tras-M0.json); copiarla a
@@ -185,7 +194,9 @@ que ejecuta el script.
   aprobaciones obligatorias, quien tiene permiso de escritura fusiona cualquier PR con los
   checks en verde, y el agente usa el token de Chito, así que GitHub lo ve como Chito.
   Lo frenan el aviso de permisos (`gh pr merge` y `gh api` en `ask`, y también `curl` y
-  `wget`) y la regla escrita en CLAUDE.md.
+  `wget`) y la regla escrita en CLAUDE.md. Esos avisos solo
+  frenan órdenes escritas, no un script ni un test que llame a la API (ver el riesgo
+  residual).
 - **El `ask` es una barrera blanda, no un control de acceso: riesgo residual hasta
   M0.** Las reglas de Bash comparan el texto del comando, así que cualquier vía que no
   coincida con los patrones fusiona, publica o instala sin preguntar. No se intenta
