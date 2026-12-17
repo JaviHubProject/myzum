@@ -140,6 +140,17 @@ Pendientes (bajos, sin corregir):
   "Los archivos de control piden confirmación" y "Push destructivo") y una definición de
   indicio de compromiso más estrecha que la de CLAUDE.md.
 
+## Cierre de M0 (2026-12-17)
+
+- PRs: #24 (B1), #25 (token del bot y fase 2, propuesta) y #26 (plan de M0); después, el
+  Director cambió el rumbo y M0 se cierra con la versión simple de este PR (ADR 0017,
+  "Cierre de M0"): sin cuenta de máquina, con la cuenta de Chito y `ask` solo en
+  `git push` y `gh pr merge`.
+- Hallazgos: el `revisor-seguridad` revisó #24, #25 y #26 dos veces (12 hallazgos en la
+  primera, cerrados; 2 bajos y 1 informativo en la segunda).
+- Incidencia del Jefe: escribió por Bash archivos de permisos protegidos con `ask`; lo
+  detectó, lo revirtió y repitió las ediciones con Edit y Write.
+
 ## Para la fila de métricas
 
 - Hallazgos de seguridad: 49 (revisor-seguridad: 11, 14, 16 y 8 en las cuatro

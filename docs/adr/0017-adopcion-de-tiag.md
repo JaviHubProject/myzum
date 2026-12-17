@@ -1,6 +1,8 @@
 # ADR 0017: Adopción del Modelo TIAG y permisos de los agentes
 
-- **Estado:** Aceptada
+- **Estado:** Aceptada. M0 cerrado con la versión simple (ver "Cierre de M0" al final): no
+  hay cuenta de máquina, y lo que este ADR dice de `javihub-bot`, la fase 2 y los
+  `*-tras-M0.json` queda sustituido por esa sección.
 - **Fecha:** 2026-12-17
 - **Hito:** M3 (en pausa durante la adopción)
 
@@ -414,3 +416,52 @@ Para que el control no dependa del cliente ni del texto de CLAUDE.md:
 
 Cuando esté hecho, este ADR se actualiza: el ruleset pasa a ser el control de fondo, y
 `ask` y la regla escrita quedan como defensa en profundidad.
+
+## Cierre de M0: sin cuenta de máquina (decisión del Director, 2026-12-17)
+
+**Decisión.** No se crea la cuenta `javihub-bot`. El Director la descarta por
+coste/beneficio en un proyecto personal. El agente sigue usando la cuenta y el token de
+Chito, que no se revoca. Se cancelan las tandas W1, U1 y R1 del plan de M0, y M0 se cierra
+con esta versión simple. En una empresa, la cuenta de máquina sería **obligatoria**.
+
+**Permisos** (`.claude/settings.json` y
+[`docs/security/managed-settings.json`](../security/managed-settings.json)):
+
+- `allow` de `Bash`, `Edit`, `Write`, `WebFetch` y `WebSearch`, con
+  `defaultMode: acceptEdits`;
+- `ask` solo en `git push`, `gh pr merge` y `gh api *merge*`. Esta última es la vía
+  alternativa a `gh pr merge` y la añade el Jefe;
+- los `deny` de siempre:
+  - Cloudflare;
+  - lectura de secretos;
+  - push a `main`, force push, `--delete`, `--mirror` y `--prune`;
+  - `gh auth|alias|extension|ssh-key|gpg-key|secret|ruleset`;
+  - `gh repo create|edit|delete|fork` y sus equivalentes con `gh api`;
+  - aprobar PRs;
+  - `claude`.
+- Dejan de estar denegados los puestos `desarrollador` y `qa`.
+
+`docs/security/settings-tras-M0.json` y `managed-settings-tras-M0.json` quedan obsoletos y
+no se instalan.
+
+**Riesgo aceptado por el Director:**
+
+- el agente actúa con la cuenta de Chito: GitHub no distingue sus PRs, comentarios ni
+  pushes de los de Chito;
+- **la fusión depende del `ask` del cliente** y de la regla escrita en CLAUDE.md. El
+  `ask` solo frena la orden escrita en su forma literal. Cualquier vía que no coincida
+  (`bash -c`, un script, `node -e` con el token del disco, `gh -R … pr merge`) fusiona
+  sin preguntar, y con `Bash` en `allow` esas vías no piden confirmación;
+- todo lo demás del "Riesgo aceptado por el Director en la fase 2" de arriba, que ahora
+  vale con el token de Chito en lugar del bot. Ese token llega a todo lo que llega su
+  cuenta, no solo a este repo.
+
+**Lo que sigue siendo un control duro:** el ruleset de `main` en el servidor. Exige PR y
+los checks de CI y CodeQL, y prohíbe el push directo, el force push y el borrado, se
+lance como se lance la orden. No exige aprobación, porque Chito no puede aprobar sus
+propios PRs. El managed instalado como root mantiene los `deny`, los `ask`,
+`disableBypassPermissionsMode` y `allowManagedHooksOnly`.
+
+**Decisiones del plan de M0 que quedan sin efecto:** D1, D2, D4 (en su parte del bot; los
+`deny` se mantienen), D5 y D6. CODEOWNERS ampliado, ADR 0019–0023 y los arreglos de
+documentación pasan a un plan posterior.
