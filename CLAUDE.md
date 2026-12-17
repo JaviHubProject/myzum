@@ -54,30 +54,51 @@ Métricas: `docs/metricas.md`. Comandos: `/adoptar` → `/equipo`; por cada hito
 2. Divide el hito en PRs pequeños. Tareas independientes → puestos en paralelo
    (worktrees); dependientes → en orden.
 3. Cada encargo lleva: objetivo, archivos implicados, criterio de terminado y qué NO debe
-   tocar. Cada puesto devuelve un informe de 15 líneas como máximo. Un puesto solo toca
-   `.github/`, `.claude/`, `CLAUDE.md` o el `package.json` raíz si el Director lo
-   autoriza de forma explícita en el chat; el encargo cita esa autorización. No basta con
-   que el encargo nombre el archivo.
+   tocar. Cada puesto devuelve un informe de 15 líneas como máximo. Un encargo solo
+   incluye una **zona de control** (lista de abajo) si el plan aprobado del hito la
+   incluye para ese PR, y el encargo cita esa línea del plan. No basta con que el encargo
+   nombre el archivo.
 4. Antes de abrir un PR: `pnpm check` en verde, revisión independiente con contexto
    limpio y cada test clave validado **metiendo el fallo a propósito** (mutación).
-5. **Commits de `qa`:** antes de aceptarlos, y antes de ejecutar nada sobre ellos:
-   - Anota el head de la rama del desarrollador (`git rev-parse <rama-del-pr>`) al
-     encargar a `qa`, y comprueba al terminar que no ha cambiado.
-   - Comprueba las rutas con el patrón exacto: la orden
-     `git diff --name-only <commit-base>..qa/<rama-del-pr> | grep -Ev '^(apps|packages|tools)/[^/]+/test/'`
+5. **Antes de encargar a `qa`**, en el directorio temporal de la revisión (punto 8), haz
+   una foto del repo compartido: `git for-each-ref`, `git config --list --show-origin` y
+   el `sha256sum` de los archivos de `$(git rev-parse --git-common-dir)/hooks/`, y anota
+   el head de la rama del desarrollador (`git rev-parse <rama-del-pr>`).
+6. **Commits de `qa`:** antes de aceptarlos, y antes de ejecutar nada sobre ellos:
+   - Repite la foto: el head del desarrollador, la config y los hooks no han cambiado, y
+     la única ref nueva o movida es `qa/<rama-del-pr>`.
+   - Comprueba las rutas sin detección de renombrados (un `git mv` debe verse como borrado
+     más alta): la orden
+     `git diff --no-renames --name-only <commit-base>..qa/<rama-del-pr> | grep -Ev '^(apps|packages|tools)/[^/]+/test/'`
      no debe devolver nada.
    - Lee el contenido, no solo las rutas, de cualquier setup de tests modificado
      (`setupFiles`, `globalSetup`, `test/setup*`) y de los tests de canarios modificados:
      un setup puede anular de forma global lo que los tests dicen proteger, y un test es
      código que se ejecuta con `pnpm check`.
 
-   Si algo falla, rechazas los commits y avisas al Director.
+   Si algo falla, rechazas los commits y lo tratas como un hallazgo de seguridad.
 
-6. El diff para el `revisor-seguridad` va fuera del repo, en un directorio propio con
+7. **Rama del desarrollador:** antes de aceptarla, lista sus rutas con
+   `git diff --no-renames --name-status <commit-base>..<rama-del-pr>`. Si aparece una zona
+   de control que el plan no incluye para ese PR, la rechazas y lo tratas como un hallazgo
+   de seguridad.
+8. El diff para el `revisor-seguridad` va fuera del repo, en un directorio propio con
    permisos 700 creado con `mktemp -d /tmp/myzum-revision.XXXXXX`, y se llama
    `<rama>.diff`, con cada `/` de la rama cambiada por `-` (p. ej. `chore-tiag.diff`).
    Nunca en el árbol de trabajo.
-7. Abre el PR, deja los checks en verde y **para**: informa al Director.
+9. Haz push de la rama (nunca a `main`), abre el PR con todo explicado y deja los checks en
+   verde.
+
+### Zonas de control
+
+Es la única lista: los puestos, `docs/EQUIPO.md` y `docs/INVENTARIO.md` la citan.
+
+- **Solo con el plan aprobado del hito:** `.github/`, `.claude/`, `.mcp.json`,
+  `CLAUDE.md`, todos los `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`,
+  `.npmrc`, `eslint.config.js`, `tools/repo-checks/`, `docs/security/`, `LICENSE`,
+  `TRADEMARK.md`, `SECURITY.md`, `THREAT_MODEL.md` y `assets/brand/`.
+- **Nunca:** `local/` (datos personales del Director), `vendor/`, `.dev.vars*`, `.git/`
+  (hooks, config y refs ajenas) y `prototipos/` (solo se lee).
 
 ### Paradas obligatorias (para y avisa al Director)
 

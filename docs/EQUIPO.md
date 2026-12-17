@@ -30,20 +30,12 @@ heredan los `deny` y `ask` de `.claude/settings.json`.
   `qa/<rama-del-pr>` creada desde el commit que le indica el Jefe, nunca en la rama del
   desarrollador, y no mueve otras ramas. Solo entrega commits que tocan archivos que
   cumplen el patrón exacto `^(apps|packages|tools)/[^/]+/test/`.
-- **Comprobación de los commits de qa** (antes de aceptarlos y de ejecutar nada sobre
-  ellos):
-  1. El head de la rama del desarrollador sigue siendo el que el Jefe anotó al encargar a
-     `qa`.
-  2. `git diff --name-only <commit-base>..qa/<rama-del-pr> | grep -Ev '^(apps|packages|tools)/[^/]+/test/'`
-     no devuelve nada.
-  3. El Jefe lee el contenido de cualquier setup de tests modificado (`setupFiles`,
-     `globalSetup`, `test/setup*`) y de los tests de canarios modificados.
-
-  Si algo falla, rechaza los commits y avisa al Director.
-
-- **Zonas que necesitan autorización del Director:** un puesto solo toca `.github/`,
-  `.claude/`, `CLAUDE.md` o el `package.json` raíz si el Director lo autoriza de forma
-  explícita en el chat; el encargo cita esa autorización.
+- **Comprobación de las ramas de qa y del desarrollador:** la hace el Jefe según
+  CLAUDE.md ("Cómo trabaja el Jefe", puntos 5 a 7): foto de refs, config y hooks antes y
+  después de `qa`, rutas comparadas con `git diff --no-renames`, y lectura del contenido de
+  los setups de tests y de los tests de canarios modificados.
+- **Zonas de control:** la única lista está en CLAUDE.md ("Zonas de control"). Un encargo
+  solo las incluye si el plan aprobado del hito lo hace para ese PR.
 - **El diff para el revisor-seguridad va fuera del repo:** el Jefe crea un directorio
   propio con permisos 700 (`mktemp -d /tmp/myzum-revision.XXXXXX`), escribe en él
   `<rama>.diff` (con cada `/` cambiada por `-`) y le pasa la ruta y la lista de archivos.

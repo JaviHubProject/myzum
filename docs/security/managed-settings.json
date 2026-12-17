@@ -1,4 +1,5 @@
 {
+  "allowManagedHooksOnly": true,
   "permissions": {
     "disableBypassPermissionsMode": "disable",
     "deny": [
@@ -13,36 +14,35 @@
       "Bash(git push -d *)",
       "Bash(git push * -d *)",
       "Bash(git push *--mirror*)",
-      "Bash(git push * :*)",
       "Bash(gh repo edit *)",
       "Bash(gh repo delete *)",
       "Bash(gh secret *)",
       "Bash(gh ruleset *)",
-      "Bash(gh auth)",
       "Bash(gh auth *)",
-      "Bash(gh alias)",
       "Bash(gh alias *)",
-      "Bash(gh extension)",
       "Bash(gh extension *)",
-      "Bash(gh ext)",
       "Bash(gh ext *)",
+      "Bash(gh ssh-key *)",
+      "Bash(gh gpg-key *)",
       "Read(**/.dev.vars)",
       "Read(**/.dev.vars.*)",
       "Read(**/.env)",
       "Read(**/.env.*)",
       "Read(**/secrets/**)",
+      "Read(//home/chito/myzum/local/**)",
       "Read(~/.config/gh/**)",
       "Read(~/.git-credentials)",
       "Read(~/.config/.wrangler/config/**)",
-      "Read(~/.wrangler/config/**)"
+      "Read(~/.wrangler/config/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.npmrc)",
+      "Read(~/.netrc)"
     ],
     "ask": [
-      "Bash(gh pr merge)",
-      "Bash(gh pr merge *)",
-      "Bash(gh api *)",
-      "Bash(git push)",
-      "Bash(git push *)",
-      "Edit(/.claude/settings*.json)"
+      "Edit(//home/chito/myzum/.claude/settings*.json)",
+      "Edit(//home/chito/myzum/.git/**)",
+      "Edit(~/.claude/settings.json)"
     ]
   }
 }

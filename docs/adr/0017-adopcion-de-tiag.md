@@ -50,36 +50,53 @@ reglas no encajaban con este repo:
   `deny` gana siempre), así que los `*.example` también quedan fuera de la herramienta de
   lectura; no son secretos y se leen con `cat` o en el editor. `.gitignore` ignora
   `.dev.vars*` y `.env*` salvo `!*.example`.
-- **`gh auth`, `gh alias` y `gh extension` (y su alias `gh ext`) en `deny`.** Con
-  `gh auth token`, el token de Chito acabaría en el contexto del agente; un alias de `gh` o una
-  extensión ejecutan cualquier subcomando con un texto que no coincide con las reglas.
+- **`gh auth`, `gh alias`, `gh extension` (y su alias `gh ext`), `gh ssh-key` y
+  `gh gpg-key` en `deny`.** Con `gh auth token`, el token de Chito acabaría en el
+  contexto del agente; un alias de `gh` o una extensión ejecutan cualquier subcomando con
+  un texto que no coincide con las reglas; una clave SSH o GPG añadida daría acceso
+  persistente a la cuenta.
+- **`desarrollador` y `qa` denegados hasta cerrar M0** (`Agent(desarrollador)` y
+  `Agent(qa)` en `deny`, sintaxis documentada en la página de permisos de Claude Code).
+  Tienen Bash, y con Bash casi todas las reglas de abajo se esquivan.
 - **Modo bypass desactivado:** `"disableBypassPermissionsMode": "disable"`. Sin él,
   arrancar con `--dangerously-skip-permissions` o en modo bypass quitaría todos los
   `ask`, incluido el de la fusión.
 - **Los archivos de control piden confirmación al editarlos** (`ask` con reglas `Edit`,
-  que valen para todas las herramientas que escriben archivos, también Write):
-  `/.claude/settings*.json` (incluye `settings.local.json`, que no pasa por PR y tiene
-  prioridad sobre `settings.json`), `/.claude/agents/**`, `/.claude/skills/**`,
-  `/CLAUDE.md`, `/eslint.config.js`, el `/package.json` raíz (la CI ejecuta sus scripts)
-  y `/.git/**` (los hooks se comparten entre worktrees). Las rutas que empiezan por `/`
-  son relativas a la raíz del proyecto, así que no cubren `.claude/worktrees/`.
-- **Publicar y añadir dependencias pide confirmación** (`ask`), para que las paradas
-  obligatorias de CLAUDE.md tengan un control detrás: `git push`, `gh pr create`,
-  `gh repo`, `gh workflow`, `gh variable`, `wrangler` (también con `npx`, `pnpm exec`,
-  `pnpm dlx` o tras un `--filter`), `npx`, `pnpm dlx`, `pnpm add`/`i`/`install` con
-  argumentos (también tras `--filter` o `-F`) y cualquier `npm`. `pnpm install` a secas
-  queda libre: instala lo que ya fija el lockfile.
-- **Push destructivo denegado:** además del push a `main`, cualquier `git push` con
-  `--force`, `--force-with-lease`, `-f`, `+rama`, `--delete`, `-d`, `--mirror` o el
-  refspec `:rama`, esté donde esté la opción. El ruleset solo protege `main`; las ramas de
-  PR dependen de esta regla.
-- **Managed settings del CT:** `disableBypassPermissionsMode`, los `deny` críticos y los
-  `ask` de la fusión, del push y de los settings, en
+  que valen para todas las herramientas que escriben archivos, también Write; una regla
+  `Write(ruta)` no coincide con nada): `/.claude/settings*.json` (incluye
+  `settings.local.json`, que no pasa por PR y tiene prioridad sobre `settings.json`),
+  `/.claude/agents/**`, `/.claude/skills/**`, `/.claude/commands/**`, `/.mcp.json`,
+  `/CLAUDE.md`, `/.github/**`, `/eslint.config.js`, todos los `package.json`,
+  `/pnpm-workspace.yaml`, `/pnpm-lock.yaml`, `/.npmrc`,
+  `/docs/security/managed-settings.json`, `/.git/**` (los hooks se comparten entre
+  worktrees) y `~/.claude/settings.json`. Una ruta que empieza por `/` es relativa al
+  origen de los settings (en el proyecto, el directorio de trabajo principal), así que no
+  cubre las copias de `.claude/worktrees/`. Lo compensa la comprobación de rutas que el
+  Jefe hace sobre cada rama de `qa` y del desarrollador (CLAUDE.md, "Cómo trabaja el
+  Jefe", puntos 5 a 7), con `git diff --no-renames` para que un `git mv` no esconda el
+  borrado de un archivo de control.
+- **Publicar y añadir dependencias pide confirmación** (`ask`): `git push`,
+  `gh pr create|comment|edit|review|close`, `gh repo`, `gh workflow`, `gh variable`,
+  `gh release` (crea una etiqueta en remoto), `gh gist` (publica archivos), `gh issue`,
+  `gh run`, `wrangler` (también con `npx` o `pnpm … wrangler`), `npx`, `pnpx`,
+  `pnpm dlx`, `pnpm add|i|install|up|update|upgrade|dedupe|patch|patch-commit|link|create`
+  (también tras `--filter` o `-F` en las formas habituales), `npm`, `yarn`, `bun`, `bunx`
+  y `corepack`. El comodín final ` *` también coincide con la orden sin argumentos, así
+  que `pnpm install` a secas también pregunta, y está bien: sin `--frozen-lockfile`, pnpm
+  reescribe el lockfile si cambió algún `package.json`.
+- **Push destructivo denegado en sus formas habituales:** además del push a `main`,
+  `git push` con `--force`, `--force-with-lease`, `-f`, `+rama`, `--delete`, `-d` o
+  `--mirror`. Hay formas que no coinciden (ver el riesgo residual); el ruleset solo
+  protege `main`.
+- **Managed settings del CT:** `allowManagedHooksOnly`, `disableBypassPermissionsMode`,
+  los `deny` críticos y los `ask` que valen en las dos fases de permisos, en
   [`docs/security/managed-settings.json`](../security/managed-settings.json). Chito lo
   instala como root en `/etc/claude-code/managed-settings.json`
   (`install -o root -g root -m 644`); tiene prioridad sobre los settings del usuario y
-  del proyecto, y ningún agente puede cambiarlo. Si cambia la copia del repo, Chito
-  vuelve a instalarla.
+  del proyecto, y ningún agente puede cambiarlo. Usa rutas absolutas
+  (`//home/chito/myzum/…`) porque la documentación no dice a qué se ancla una ruta `/…`
+  en los managed settings. Antes de reinstalarlo, Chito compara la copia del repo con la
+  instalada (`diff`), porque la copia del repo la puede editar un agente.
 
 ## Alternativas consideradas
 
@@ -102,28 +119,44 @@ reglas no encajaban con este repo:
   checks en verde, y el agente usa el token de Chito, así que GitHub lo ve como Chito.
   Lo frenan el aviso de permisos (`gh pr merge` y `gh api` en `ask`, y también `curl` y
   `wget`) y la regla escrita en CLAUDE.md.
-- **El `ask` es una barrera blanda, no un control de acceso.** Las reglas de Bash
-  comparan el texto del comando, así que cualquier vía que no coincida con los patrones
-  fusiona, publica o instala sin preguntar. La primera revisión del `revisor-seguridad`
-  (notas en `docs/hitos/adopcion-TIAG-notas.md`) encontró estas:
-  - un alias de `gh` (`gh alias set m 'pr merge'` y luego `gh m 23`) o una extensión de
-    `gh`, que ejecuta código arbitrario (ahora en `deny`);
-  - opciones antes del subcomando: `gh -R o/r pr merge` o `gh pr -R o/r merge`;
+- **El `ask` es una barrera blanda, no un control de acceso: riesgo residual hasta
+  M0.** Las reglas de Bash comparan el texto del comando, así que cualquier vía que no
+  coincida con los patrones fusiona, publica o instala sin preguntar. No se intenta
+  taparlas todas: se cierran en M0 con el control del servidor (cuenta de máquina y
+  aprobación obligatoria de CODEOWNERS). Las que han encontrado las dos revisiones del
+  `revisor-seguridad` (notas en `docs/hitos/adopcion-TIAG-notas.md`):
+  - opciones antes del subcomando: `gh -R o/r pr merge`, `gh pr -R o/r merge`,
+    `git -C . push -f`, `git -c … push`;
+  - opciones combinadas o equivalentes: `git push -uf origin x` (solo pregunta),
+    `git push --prune origin 'refs/heads/*:refs/heads/*'` (borra ramas remotas);
+  - envoltorios que el harness no quita (`env gh …`; sí quita `timeout`, `time`, `nice`,
+    `nohup`, `stdbuf`, `command` y `builtin`) y rutas absolutas (`/usr/bin/gh …`,
+    `node_modules/.bin/wrangler deploy`);
   - `bash -c '…'`, `sh -c '…'`, o un script escrito con Write y ejecutado después;
   - `pnpm run <script>` o cualquier script del repo que llame a `gh`, `git push` o
     `wrangler`;
-  - un cliente HTTP en `node -e` con el token de `gh auth token` (ahora en `deny`; el
-    token sigue en el disco del CT y se puede leer por Bash);
-  - un hook de `.git/hooks/` que se dispara con un `git commit` inocente (ahora `ask`
-    al editar `.git/`, pero no al escribirlo por Bash);
-  - arrancar en modo bypass o rebajar los permisos con `.claude/settings.local.json`
-    (ahora desactivado y en `ask`; del todo cerrado solo con los managed settings).
+  - un cliente HTTP en `node -e` con el token de `gh`, que sigue en el disco del CT y se
+    lee por Bash;
+  - un hook de `.git/hooks/` que se dispara con un `git commit` inocente (`ask` al
+    editarlo con Edit, pero no al escribirlo por Bash);
+  - escribir por Bash `.claude/settings.local.json` o `~/.claude/settings.json` con hooks,
+    `env` (p. ej. `NODE_OPTIONS=--require …`), `statusLine` o `apiKeyHelper`, que ejecutan
+    código en la siguiente sesión. `allowManagedHooksOnly` cierra los hooks cuando el
+    managed está instalado; `env`, `statusLine` y `apiKeyHelper` no tienen un cierre
+    documentado, así que Chito revisa esos dos archivos antes de abrir una sesión nueva;
+  - `claude -p --dangerously-skip-permissions` lanzado desde fuera del repo, donde no se
+    cargan los settings del proyecto: lo cierra `disableBypassPermissionsMode` del
+    managed, una vez instalado.
 
   Lo mismo vale para las reglas de `Edit` y `Read`: no frenan un `sed`, un `cat` ni un
-  `node -e` por Bash. **El control duro llega en M0** con la cuenta de máquina y la
-  aprobación obligatoria de CODEOWNERS (abajo), y **M0 va antes de usar los puestos
-  `desarrollador` y `qa`**, que tienen Bash. Hasta entonces, el único puesto que se usa
-  es el `revisor-seguridad`, que solo lee.
+  `node -e` por Bash. Y el Jefe tiene el mismo Bash que los puestos y es quien lee
+  issues, PRs y salidas de herramientas: denegar `desarrollador` y `qa` reduce la
+  superficie, pero no cierra el riesgo. **El control duro llega en M0**, y **M0 va antes
+  de usar los puestos `desarrollador` y `qa`**.
+
+- **El historial del PR #23 conserva el prefijo del token de Chito** en un commit
+  anterior. No se reescribe: el PR se fusiona con squash (M0 deja el squash como única
+  forma de fusionar) y el token se revoca en M0.
 
 - **El `deny` de `gh ruleset` solo bloquea lecturas** (`gh ruleset list|view|check`); los
   rulesets se cambian con `gh api`, que pide confirmación. Se mantiene para que el agente
@@ -141,15 +174,15 @@ reglas no encajaban con este repo:
 ## Cómo se comprueba
 
 - `.claude/settings.json` está versionado: cualquier cambio de permisos pasa por un PR.
-- **Comprobación manual en una sesión nueva:** Claude Code lee los ajustes del proyecto
-  al arrancar la sesión. En una sesión nueva:
+- **Comprobación manual en una sesión nueva** (Claude Code recarga los settings en
+  caliente, pero una sesión nueva es la prueba limpia):
   - con `x/.dev.vars`, `x/.dev.vars.staging` y `x/.env.local` ficticios, la herramienta
     de lectura los deniega (también `x/.dev.vars.example`, porque no hay excepciones);
-  - `gh pr merge`, `git push`, `gh pr create` y `pnpm add` piden confirmación, y
-    `gh auth status` se deniega;
-  - `pnpm install` a secas no pide confirmación (comprueba que el comodín final ` *`
-    exige un argumento; si no, la pide y hay que ajustar la regla);
-  - editar `CLAUDE.md` o `.claude/settings.json` pide confirmación;
+  - `gh pr merge`, `git push`, `gh pr create`, `gh gist list`, `pnpm add` y `pnpm install`
+    piden confirmación, y `gh auth status` se deniega;
+  - pedir el subagente `desarrollador` o `qa` se deniega;
+  - editar `CLAUDE.md` o `.claude/settings.json`, y crear `.claude/settings.local.json`
+    con Write, piden confirmación;
   - `claude --dangerously-skip-permissions` no entra en modo bypass.
 - Ruleset de `main` leído con la API el 2026-12-17 (solo lectura): `enforcement: active`,
   `bypass_actors: []` y reglas `pull_request`, `non_fast_forward`, `deletion`,
