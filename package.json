@@ -21,7 +21,9 @@
     "assets:build": "pnpm --filter @myzum/assets run build",
     "assets:check": "pnpm --filter @myzum/assets run check-licenses",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm assets:check && pnpm repo:check",
-    "repo:check": "pnpm --filter @myzum/repo-checks run check"
+    "repo:check": "pnpm --filter @myzum/repo-checks run check",
+    "seed": "pnpm --filter @myzum/dev-seed seed",
+    "dev:worker": "pnpm --filter @myzum/worker dev"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
