@@ -134,8 +134,11 @@ reglas no encajaban con este repo:
 - **Excepciones a un `ask` autorizadas por el Director** (decisión del 2026-12-17, tras un
   encargo largo en el que el Director no podía atender cada aviso). Un `ask` solo se
   esquiva con una autorización explícita del Director, en un mensaje suyo y para ese
-  encargo. Solo vale para editar archivos, nunca para fusionar, aprobar, hacer push o
-  llamar a `gh api`, y no se extiende a encargos futuros. Cada edición hecha así se lista
+  encargo. Solo vale para editar archivos que no ejecutan código ni cambian permisos en
+  el CT antes de la gate 2 (nunca `.git/**`, `.claude/settings*.json`,
+  `~/.claude/settings.json`, `.claude/agents|skills|commands/`, `.mcp.json`,
+  `pnpm-workspace.yaml`, `.npmrc` ni `.pnpmfile.cjs`, que no pasan por un PR o actúan
+  antes de la gate 2), y nunca para fusionar, aprobar, hacer push o llamar a `gh api`, y no se extiende a encargos futuros. Cada edición hecha así se lista
   en la descripción del PR para revisarla en la gate 2. Un `deny` no se esquiva nunca. Es
   una relajación consciente del `ask`: el control que queda es la revisión de esas
   ediciones en la gate 2 y, tras M0, la aprobación obligatoria de CODEOWNERS. Para
