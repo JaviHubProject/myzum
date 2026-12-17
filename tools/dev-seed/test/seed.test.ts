@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { assertLocalUrl, loadConfig, parseDevVars } from '../src/seed.ts';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { IncomingMessage, Server, ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import { assertLocalUrl, loadConfig, parseDevVars, sendSeed } from '../src/seed.ts';
 
 const VALID = `
 version: 1
@@ -57,15 +61,93 @@ describe('parseDevVars', () => {
 });
 
 describe('assertLocalUrl', () => {
-  it.each(['http://localhost:8787', 'http://127.0.0.1:9000'])('admite %s', (u) => {
+  it.each([
+    'http://localhost:8787',
+    'http://127.0.0.1:9000',
+    'http://[::1]:8787',
+    'http://LOCALHOST:8787',
+  ])('admite %s', (u) => {
     expect(() => assertLocalUrl(u)).not.toThrow();
   });
   it.each([
     'https://myzum.example',
     'http://localhost.evil.test',
+    'http://evil.test#@localhost',
+    'http://localhost@evil.test',
+    'http://user:pass@localhost:8787',
+    'http://user@127.0.0.1:8787',
+    'http://127.0.0.1.nip.io',
+    'http://0.0.0.0:8787',
     'http://10.0.0.1',
     'https://localhost',
+    'file:///etc/passwd',
   ])('rechaza %s (el token nunca sale de la máquina)', (u) => {
     expect(() => assertLocalUrl(u)).toThrow();
+  });
+});
+
+type Seen = { method: string; url: string; headers: IncomingMessage['headers']; body: string };
+const servers: Server[] = [];
+afterEach(() => {
+  for (const s of servers.splice(0)) s.close();
+});
+
+/** Servidor HTTP real en 127.0.0.1 que registra lo que recibe. */
+async function serve(handler: (req: IncomingMessage, res: ServerResponse) => void) {
+  const seen: Seen[] = [];
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (c: Buffer) => (body += c.toString()));
+    req.on('end', () => {
+      seen.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers, body });
+      handler(req, res);
+    });
+  });
+  servers.push(server);
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address() as AddressInfo;
+  return { seen, base: new URL(`http://127.0.0.1:${port}`) };
+}
+
+const TOKEN = 'secreto-'.padEnd(64, 'x');
+const CFG = { slug: 'ada-demo', ownerLogin: 'ada-demo', json: '{"version":1}' };
+
+describe('sendSeed', () => {
+  it('el token va solo en Authorization: nunca en la URL', async () => {
+    const target = await serve((_q, res) => res.end('{"ok":true}'));
+    const res = await sendSeed(target.base, TOKEN, CFG);
+    expect(res?.status).toBe(200);
+    const [req] = target.seen;
+    expect(req?.url).toBe('/__dev/seed/ada-demo');
+    expect(req?.url).not.toContain(TOKEN);
+    expect(req?.headers.authorization).toBe(`Bearer ${TOKEN}`);
+    expect(req?.body).toBe(CFG.json);
+  });
+
+  it.each([301, 302, 303, 307, 308])(
+    'una redirección %i no se sigue: el otro host no recibe ni cuerpo ni token',
+    async (status) => {
+      const other = await serve((_q, res) => res.end('robado'));
+      const first = await serve((_q, res) => {
+        res.writeHead(status, { location: new URL('/captura', other.base).href }).end();
+      });
+      expect(await sendSeed(first.base, TOKEN, CFG)).toBeNull();
+      expect(first.seen).toHaveLength(1);
+      expect(other.seen).toHaveLength(0);
+    },
+  );
+
+  it('se niega a enviar a un host no local aunque se le pase un URL ya construido', async () => {
+    await expect(sendSeed(new URL('http://evil.test'), TOKEN, CFG)).rejects.toThrow();
+  });
+
+  it('el código nunca interpola el token salvo en la cabecera, ni lo registra', () => {
+    const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+    const all = src('seed.ts') + src('main.ts');
+    expect(all.match(/\$\{token\}/g)).toHaveLength(1);
+    expect(src('seed.ts')).toContain('authorization: `Bearer ${token}`');
+    for (const line of all.split('\n').filter((l) => /console\./.test(l))) {
+      expect(line).not.toMatch(/token\b(?!\s*coincide)/);
+    }
   });
 });

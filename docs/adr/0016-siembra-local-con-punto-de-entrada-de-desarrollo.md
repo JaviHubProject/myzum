@@ -37,19 +37,24 @@ abriría una escritura sin autenticar.
   - valida **todos** los archivos con `parsePageConfig`, y solo si todos son válidos
     envía alguno;
   - el Worker vuelve a validar, con el mismo `putPageConfig` que usará el editor;
-  - el token solo se envía a `http://localhost` o `http://127.0.0.1`.
+  - el token solo se envía a `http://localhost`, `127.0.0.1` o `[::1]`: se compara de
+    forma exacta con el hostname ya analizado y se rechazan las credenciales en la URL;
+  - el token va solo en la cabecera `Authorization`, nunca en la URL ni en los logs;
+  - `redirect: 'error'`: una redirección (301 a 308) no se sigue, así que el cuerpo y el
+    token no llegan a otro host.
 - **Cuenta local:** se crea con un id de GitHub ficticio derivado del slug, y el login es
   el `ownerLogin` de la config.
 
 ### Alerta de CodeQL (procedimiento del ADR 0013)
 
-`js/file-access-to-http` avisa de que `tools/dev-seed/src/main.ts` envía datos leídos de
+`js/file-access-to-http` avisa de que `tools/dev-seed/src/seed.ts` (`sendSeed`) envía datos leídos de
 un archivo por la red. Es justo su función, así que la alerta se **descarta a mano como
 "won't fix"**, sin excluir rutas ni reglas. Los motivos:
 
 - Es un script de desarrollo que no se despliega.
-- Solo envía a `http://localhost` o `http://127.0.0.1`; `assertLocalUrl` lo comprueba y
-  está cubierto por tests.
+- Solo envía a `http://localhost`, `127.0.0.1` o `[::1]`, sin credenciales y sin seguir
+  redirecciones. Lo comprueban `assertLocalUrl` y `redirect: 'error'`, con tests contra
+  servidores reales.
 - Lo enviado es la config del propio dueño, validada antes con `parsePageConfig`.
 
 ## Alternativas consideradas

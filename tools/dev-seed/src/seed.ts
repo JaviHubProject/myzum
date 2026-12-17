@@ -42,11 +42,48 @@ export function loadConfig(yamlText: string): LoadedConfig {
   };
 }
 
-/** El token solo viaja al Worker local: nunca a otro host. */
+/** Hosts locales admitidos, comparados con el hostname ya analizado por `URL`. */
+export const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'] as const;
+
+/**
+ * El token solo viaja al Worker local: http, host exacto de LOCAL_HOSTS (nada de sufijos
+ * como localhost.evil.test) y sin credenciales en la URL.
+ */
 export function assertLocalUrl(base: string): URL {
   const url = new URL(base);
-  if (url.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(url.hostname)) {
-    throw new Error('La siembra solo se envía a http://localhost o http://127.0.0.1');
+  const local = (LOCAL_HOSTS as readonly string[]).includes(url.hostname);
+  if (url.protocol !== 'http:' || !local || url.username !== '' || url.password !== '') {
+    throw new Error(
+      'La siembra solo se envía a http://localhost, 127.0.0.1 o [::1], sin credenciales',
+    );
   }
   return url;
+}
+
+/**
+ * Envía una config al Worker local. El token va SOLO en la cabecera Authorization (nunca
+ * en la URL ni en logs) y `redirect: 'error'` impide que un 307/308 reenvíe el cuerpo o
+ * la cabecera a otro sitio. Devuelve null si no hay conexión o hubo una redirección.
+ */
+export async function sendSeed(
+  base: URL,
+  token: string,
+  cfg: { slug: string; ownerLogin: string; json: string },
+  fetchFn: typeof fetch = fetch,
+): Promise<Response | null> {
+  const url = new URL(`/__dev/seed/${encodeURIComponent(cfg.slug)}`, assertLocalUrl(base.href));
+  try {
+    return await fetchFn(url, {
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        'x-myzum-owner-login': cfg.ownerLogin,
+      },
+      body: cfg.json,
+    });
+  } catch {
+    return null; // sin el error: su mensaje podría incluir la petición
+  }
 }

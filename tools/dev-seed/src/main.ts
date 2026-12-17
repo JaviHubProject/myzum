@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertLocalUrl, loadConfig, parseDevVars } from './seed.ts';
+import { assertLocalUrl, loadConfig, parseDevVars, sendSeed } from './seed.ts';
 import type { LoadedConfig } from './seed.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -61,17 +61,11 @@ if (invalid) {
 
 // 2. Enviar al Worker local.
 for (const [file, cfg] of loaded) {
-  const res = await fetch(new URL(`/__dev/seed/${cfg.slug}`, base), {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${token}`,
-      'content-type': 'application/json',
-      'x-myzum-owner-login': cfg.ownerLogin,
-    },
-    body: cfg.json,
-  }).catch(() => null);
+  const res = await sendSeed(base, token, cfg);
   if (!res) {
-    console.error(`✖ No hay ningún Worker en ${base.origin}: arranca antes \`pnpm dev:worker\`.`);
+    console.error(
+      `✖ Sin respuesta directa de ${base.origin} (no hay Worker o redirigió): arranca \`pnpm dev:worker\`.`,
+    );
     process.exit(1);
   }
   const body = await res.text();
