@@ -144,6 +144,7 @@ describe('GET /api/p/:slug', () => {
     const body: unknown = await res.json();
     expect(publicPage.strict().safeParse(body).success).toBe(true);
     expect(body).toEqual({
+      mode: 'full',
       page: {
         slug,
         displayName: 'Ada Demo',

@@ -27,6 +27,8 @@ export function projectPublicPage(cfg: PageConfig): PublicPage | null {
       }),
     }));
   const result = publicPage.safeParse({
+    // Hasta M5 (enlaces compartidos) el modo de toda visita es el de la config del dueño.
+    mode: cfg.visitors.defaultMode,
     page: {
       slug: page.slug,
       displayName: page.displayName,

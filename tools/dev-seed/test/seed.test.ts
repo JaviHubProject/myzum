@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -22,6 +22,18 @@ projects:
 `;
 
 describe('loadConfig', () => {
+  const examples = new URL('../../../examples/', import.meta.url);
+  const files = readdirSync(examples).filter((f) => f.endsWith('.myzum.yaml'));
+
+  it('hay al menos un ejemplo en examples/', () => {
+    expect(files.length).toBeGreaterThan(0);
+  });
+
+  it.each(files)('el ejemplo %s es una config válida', (file) => {
+    const r = loadConfig(readFileSync(new URL(file, examples), 'utf8'));
+    expect(r).toMatchObject({ ok: true });
+  });
+
   it('valida y prepara el JSON original', () => {
     const r = loadConfig(VALID);
     expect(r).toMatchObject({ ok: true, slug: 'ada-demo', ownerLogin: 'ada-demo' });

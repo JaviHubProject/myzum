@@ -1,0 +1,94 @@
+# examples/demo.myzum.yaml: datos FICTICIOS. Cópialo a local/<tu-nombre>.myzum.yaml y rellénalo.
+# Esquema: PageConfig v1 (packages/shared/src/config/v1.ts). Los campos con "opcional"
+# se pueden borrar; los que tienen "por defecto" toman ese valor si faltan.
+
+version: 1 # obligatorio; solo existe la versión 1
+
+page:
+  # slug: 3-32 caracteres (a-z, 0-9 y guiones; ni al principio ni al final). Reservados:
+  # about, admin, api, app, assets, auth, dashboard, docs, health, help, login, logout,
+  # myzum, new, oauth, official, p, privacy, s, security, settings, signup, static,
+  # status, support, terms, u, webhooks, ws, www…
+  slug: ada-demo
+  displayName: Ada Demo # texto, 1-60 caracteres (sin controles, invisibles ni bidi)
+  ownerLogin: ada-demo # tu login de GitHub (1-39, letras, dígitos y guiones sueltos). No sale al público.
+  title: # texto traducible: es obligatorio, en opcional
+    es: Los proyectos de Ada # 1-80 caracteres
+    en: Ada's projects
+  tagline: # opcional; 1-160 caracteres
+    es: Software pequeño y bien cuidado
+    en: Small, well-kept software
+  theme: # opcional; todo por defecto
+    bgFrom: '#3b1a66' # solo #rrggbb (por defecto #3b1a66)
+    bgTo: '#0f0819' # por defecto #0f0819
+    accent: '#ffd24a' # por defecto #ffd24a
+    font: outfit # enum cerrado: solo "outfit"
+
+visitors:
+  defaultMode: safe # full | safe | sim (por defecto safe)
+  reception: # opcional
+    enabledIn:
+      full: true # por defecto true
+      safe: true # por defecto true
+      sim: false # por defecto false
+    showNames: false # por defecto false
+
+projects: # 0-50 proyectos; ids únicos
+  - id: tienda # 1-40: a-z, 0-9 y guiones, empieza por letra o dígito; NO solo dígitos
+    name: Tienda Ficticia # 1-60 caracteres
+    summary:
+      es: Una tienda web de ejemplo con pagos simulados. # 1-400 caracteres
+      en: A sample web shop with fake payments.
+    order: 0 # entero 0-10000; orden en el hub (empate: por id)
+    visibility: public # public | hidden (por defecto public). Los ocultos no salen nunca.
+    preset: web-app # web-app | mobile-app | api | homelab | game (el MVP solo dibuja web-app)
+    rooms: # opcional (si falta, las del preset); 0-12, ids únicos
+      - id: front
+        kind: frontend # frontend | backend | database | auth | cicd | security | kitchen | reception
+        name: { es: Frontend, en: Frontend } # 1-40 caracteres
+      - id: api
+        kind: backend
+        name: { es: Backend }
+      - id: ci
+        kind: cicd
+        name: { es: Integración continua, en: CI }
+    agents: # opcional; 0-12, ids únicos; con rooms, "room" debe existir en ellas
+      - id: lin
+        role: frontend # frontend | backend | data | devops | security | observability
+        name: Lin # 1-30 caracteres
+        room: front
+      - id: ramon
+        role: devops
+        name: Ramón
+        room: ci
+    sources: # 0-5 orígenes (por defecto ninguno)
+      - connector: github
+        repoId: 123456 # id numérico del repo (no el nombre). Lo ves en api.github.com/repos/<dueño>/<repo> → "id"
+        repoVisibility: public # public | private
+        privateOptIn: false # por defecto false; solo tiene sentido con private
+        releaseWorkflow: release.yml # opcional; 1-100 caracteres
+        display: # qué enseña el modo COMPLETO; todo false por defecto
+          commitMessages: false
+          branches: false
+          authors: false
+          securityDetails: false
+
+  - id: notas-privadas
+    name: Notas
+    summary: { es: App de notas de ejemplo en un repo privado. }
+    order: 1
+    preset: web-app
+    sources:
+      - connector: github
+        repoId: 654321
+        repoVisibility: private
+        privateOptIn: true # opt-in explícito para mostrar su estado (nunca su nombre ni su código)
+
+  - id: borrador
+    name: Proyecto en pausa
+    summary: { es: 'Oculto: no sale en la página pública.' }
+    order: 2
+    visibility: hidden
+    preset: api
+    sources:
+      - connector: manual # el conector manual no lleva más campos
