@@ -22,6 +22,9 @@ nombres de visitante).
 
 ### Lo que hace el Director en GitHub, en orden
 
+El orden por tandas (web de GitHub, CT como root y CT con tu usuario) está en
+`docs/hitos/M0-plan.md`; aquí queda el detalle de cada paso.
+
 **Paso 1. CODEOWNERS ampliado.** El agente abre un PR que añade `/.claude/`, `/CLAUDE.md`,
 `/eslint.config.js`, `/docs/adr/` y `/tools/repo-checks/` a `.github/CODEOWNERS`. Tú:
 
@@ -32,21 +35,23 @@ nombres de visitante).
 1. Crea la cuenta `javihub-bot` con un correo propio (por ejemplo un alias tuyo); en su
    perfil, indica que es una cuenta de máquina gestionada por `JaviHubProject`.
 2. En `javihub-bot`, activa el 2FA (Settings → Password and authentication).
-3. En `JaviHubProject/myzum` → Settings → Collaborators → Add people → `javihub-bot`, con
-   rol **Write** (nunca Maintain ni Admin).
+3. En `JaviHubProject/myzum` → Settings → Collaborators → Add people → `javihub-bot`. En
+   un repo personal no se elige rol: el colaborador tiene escritura y nada de
+   administración. No lo añadas a ningún otro repo ni organización: su token classic
+   llega a todo lo que llega la cuenta.
 4. Acepta la invitación desde `javihub-bot`.
-5. En `javihub-bot` → Settings → Developer settings → Personal access tokens →
-   Fine-grained tokens → Generate new token:
-   - **Resource owner:** comprueba si aparece `JaviHubProject`. **Si no aparece**, para
-     y avisa al Jefe: los tokens fine-grained pueden no llegar a repos personales de otra
-     cuenta en los que solo eres colaborador, y elegir la alternativa (token clásico,
-     llevar el repo a una organización u otra) es una decisión del Director con su ADR.
-   - **Repository access:** Only select repositories → `myzum`.
+5. En `javihub-bot` → Settings → Developer settings → Personal access tokens → **Tokens
+   (classic)** → Generate new token (classic). Un token fine-grained no llega a un repo
+   personal de otra cuenta en el que el bot solo es colaborador (decisión del Director
+   del 2026-12-17, ADR 0017):
+   - **Note:** `myzum-agente`.
    - **Expiration:** 90 días.
-   - **Permisos del repo:** Contents (lectura y escritura), Pull requests (lectura y
-     escritura), Metadata (lectura, obligatorio), Actions y Checks (solo lectura, para
-     ver la CI). Nada más; en ningún caso Administration, Secrets ni Workflows.
-6. En el CT: inicia sesión con el token del bot (`gh auth login --with-token`) y fija en
+   - **Scopes:** solo `repo` (más `read:org` si se aprueba la decisión D1 del plan de M0,
+     porque `gh auth login --with-token` lo exige). **Nunca `workflow`**: sin él, GitHub
+     rechaza cualquier push del bot que cree o cambie `.github/workflows/`. Tampoco
+     `gist`, `delete_repo`, `admin:*` ni `write:packages`.
+6. En el CT: inicia sesión con el token del bot (`gh auth login --with-token`, o
+   `GH_TOKEN` según la decisión D1) y fija en
    el repo la identidad de los commits del bot (`git config user.name` y
    `git config user.email`, con el correo `noreply` de `javihub-bot`).
 7. En el CT: cierra la sesión de `JaviHubProject` (`gh auth logout --user JaviHubProject`)
@@ -101,6 +106,7 @@ Opcional: Settings → General → "Automatically delete head branches".
    M6 y editor en la Fase 1.5); los badges del README pasan a los reales de CI y
    Scorecard.
 4. Tarea final, tras el paso 4: PR que copia `docs/security/settings-tras-M0.json` a
-   `.claude/settings.json` (permisos de la fase 2 del ADR 0017) y actualiza el ADR 0017 (el ruleset pasa a ser el control de fondo; el
+   `.claude/settings.json` (permisos de la fase 2 del ADR 0017; el Director instala
+   además como root `docs/security/managed-settings-tras-M0.json`) y actualiza el ADR 0017 (el ruleset pasa a ser el control de fondo; el
    `ask` y CLAUDE.md quedan como defensa en profundidad) y el README ("token limitado a
    este repositorio" pasa a ser verdad para la cuenta del bot).
