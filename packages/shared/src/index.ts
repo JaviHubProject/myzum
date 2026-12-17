@@ -5,6 +5,7 @@ export * from './ids.ts';
 export * from './modes.ts';
 export * from './presets.ts';
 export * from './public.ts';
+export * from './snapshot.ts';
 export * from './text.ts';
 export * from './visitor.ts';
 export * from './ws.ts';
