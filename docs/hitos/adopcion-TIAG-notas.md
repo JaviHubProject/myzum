@@ -88,9 +88,14 @@ excepciones), así que la cuarta revisión se hizo sobre el HEAD real.
 
 Pendientes (bajos e informativos, sin corregir):
 
-- **B1:** `Bash(*wrangler * delete*)` no coincide con `wrangler delete`, que borra el
-  Worker en producción. Añadir `Bash(*wrangler delete*)` a los tres archivos de
-  permisos. Es lo primero que conviene corregir.
+- **B1 (corregido antes del plan de M0):** `Bash(*wrangler * delete*)` no coincidía con
+  `wrangler delete`, que borra el Worker en producción. Se añadieron
+  `Bash(*wrangler delete*)`, `Bash(*wrangler deployments*)` y `Bash(*wrangler triggers *)`
+  a `.claude/settings.json`, a los dos managed y a `settings-tras-M0.json`. Comprobado en la
+  sesión: antes del cambio `wrangler delete --help` solo preguntaba; después se deniegan
+  `wrangler delete`, `npx wrangler delete`, `node_modules/.bin/wrangler deployments`,
+  `pnpm exec wrangler triggers deploy`, `wrangler versions deploy`, `wrangler rollback` y
+  `wrangler secret put|delete`.
 - **B2 [Bash]:** `git diff --output=<ruta>` y `git log --output=<ruta>` escriben en
   cualquier archivo y están en `allow`.
 - **B3:** fuera de las zonas de control o sin `ask`: `CLAUDE.local.md`,
