@@ -168,10 +168,25 @@ los permisos del cliente se abren:
   (`Edit(/**)`); desaparecen los `deny` de `desarrollador` y `qa`.
 - Siguen en `ask` las vías de publicación que no forman parte del flujo de un PR
   (`gh api`, `gh release`, `gh gist`, `gh issue`, `gh run`, `gh workflow`, `npx`,
-  `curl`…). Propuesta del Jefe para la gate 2: también siguen en `ask` las ediciones de
-  `.claude/settings*.json`, `.git/**` y `~/.claude/settings.json`, porque
-  `settings.local.json`, los hooks de git y los settings del usuario no pasan por
-  ningún PR ni por CODEOWNERS.
+  `curl`…) y las ediciones que actúan en el CT antes de la gate 2, porque CODEOWNERS
+  solo protege `main`: `.claude/settings*.json`, `.claude/agents|skills|commands/`,
+  `.mcp.json`, `CLAUDE.md`, `pnpm-workspace.yaml` (`allowBuilds`, `minimumReleaseAge`,
+  `trustPolicy`), `.npmrc`, `.pnpmfile.cjs`, `.git/**` y `~/.claude/settings.json`. Una
+  skill con `allowed-tools`, un puesto con hooks o un servidor MCP actuarían en el CT
+  nada más escribirse. `pnpm add` queda en `allow` por decisión del Director: sin
+  cambiar `allowBuilds` (que pregunta), una dependencia nueva no ejecuta scripts de
+  instalación, y sigue llegando a `main` como propuesta en el PR.
+- **Lo que M0 no cierra y queda como riesgo permanente** (M0 solo lleva al servidor el
+  control de la fusión a `main`):
+  - código del repo ejecutado en el CT (tests, scripts, `bash -c`) que llega a las
+    credenciales que haya en el disco: por eso M0 comprueba que no quedan credenciales de
+    Cloudflare, de `gh` de Chito ni de git (`~/.git-credentials`, `credential.helper`)
+    en el CT;
+  - la exfiltración de `local/` y `.dev.vars` por Bash (las reglas `Read` solo frenan la
+    herramienta de lectura);
+  - el push destructivo a ramas que no son `main` con formas que no coinciden con los
+    `deny` (`-uf`, `:rama`): M0 añade un ruleset que bloquea el force push en todas las
+    ramas, y el borrado de una rama de PR se recupera desde el propio PR.
 
 **Siempre `deny`, en las dos fases y en los managed settings:** desplegar y crear,
 borrar o tocar en remoto recursos de Cloudflare (`wrangler deploy|publish|versions|

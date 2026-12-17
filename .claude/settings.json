@@ -120,6 +120,7 @@
       "Edit(**/pnpm-workspace.yaml)",
       "Edit(**/pnpm-lock.yaml)",
       "Edit(**/.npmrc)",
+      "Edit(**/.pnpmfile.cjs)",
       "Edit(/docs/security/**)",
       "Edit(/.git/**)",
       "Edit(~/.claude/settings.json)"

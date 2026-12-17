@@ -69,6 +69,19 @@ Rules → Rulesets → `main` → Require a pull request before merging:
    funciona y ningún PR se fusiona sin squash, lo que evita llevar a `main` el historial
    del PR #23.
 
+**Paso 3b. Ruleset para todas las ramas.** En Settings → Rules → Rulesets → New branch
+ruleset: nombre `todas-las-ramas`, Target branches → Include all branches, marca solo
+**Block force pushes**, bypass list vacía y Enforcement **Active**.
+
+**Paso 3c. Credenciales en el CT.** En el CT, con tu usuario:
+
+1. `ls ~/.config/.wrangler/config/ ~/.wrangler/config/ 2>/dev/null` y
+   `env | grep -i cloudflare`: no debe haber sesión ni token de Cloudflare. Si los hay,
+   `wrangler logout` y quita la variable.
+2. `git config --show-origin --get-all credential.helper` y `ls ~/.git-credentials`: no
+   debe quedar ningún helper ni archivo con credenciales de `JaviHubProject`; el bot se
+   autentica solo con `gh`.
+
 **Paso 4. Prueba.** El agente, ya como `javihub-bot`, abre un PR de prueba. Comprueba
 que GitHub no deja fusionarlo (ni desde la web ni con `gh pr merge` del bot) hasta que
 tú lo apruebas, y que con `gh pr merge --auto --squash` activado el PR se queda esperando
