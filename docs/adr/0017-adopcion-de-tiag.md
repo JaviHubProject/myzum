@@ -112,6 +112,45 @@ reglas no encajaban con este repo:
   en los managed settings. Antes de reinstalarlo, Chito compara la copia del repo con la
   instalada (`diff`), porque la copia del repo la puede editar un agente.
 
+## Permisos en dos fases
+
+**Fase 1, hasta cerrar M0** (`.claude/settings.json` actual). Todo lo descrito arriba:
+publicar, fusionar, añadir dependencias y editar zonas de control pide confirmación, y
+`desarrollador` y `qa` están denegados. Desde ya:
+
+- `defaultMode: acceptEdits`: las ediciones normales no preguntan; las reglas `ask` de
+  `Edit` sobre zonas de control se mantienen.
+- `allow` para lo que no publica ni cambia permisos: `pnpm check|test|lint|typecheck`,
+  `git status|diff|log|show|branch|switch|checkout|add|commit|stash|worktree` y
+  `gh pr view|checks|diff|list`.
+
+**Fase 2, tras M0** (preparada en
+[`docs/security/settings-tras-M0.json`](../security/settings-tras-M0.json); copiarla a
+`.claude/settings.json` es la tarea final de M0, en su propio PR). Con la cuenta de
+máquina y la aprobación obligatoria de CODEOWNERS, el control de fondo es el servidor, y
+los permisos del cliente se abren:
+
+- `allow` para push a ramas que no son `main`, `gh pr create`, `gh pr merge` (fusión
+  automática con squash), las dependencias con `pnpm` y Edit/Write en el proyecto
+  (`Edit(/**)`); desaparecen los `deny` de `desarrollador` y `qa`.
+- Siguen en `ask` las vías de publicación que no forman parte del flujo de un PR
+  (`gh api`, `gh release`, `gh gist`, `gh issue`, `gh run`, `gh workflow`, `npx`,
+  `curl`…). Propuesta del Jefe para la gate 2: también siguen en `ask` las ediciones de
+  `.claude/settings*.json`, `.git/**` y `~/.claude/settings.json`, porque
+  `settings.local.json`, los hooks de git y los settings del usuario no pasan por
+  ningún PR ni por CODEOWNERS.
+
+**Siempre `deny`, en las dos fases y en los managed settings:** desplegar y crear,
+borrar o tocar en remoto recursos de Cloudflare (`wrangler deploy|publish|versions|
+rollback|secret|login`, `wrangler … create|delete`, `--remote`), leer secretos, push a
+`main` y push destructivo, aprobar PRs (`gh pr review --approve`), `gh auth`, `gh alias`,
+`gh extension`, `gh ssh-key`, `gh gpg-key` y `claude`. Los `deny` de `wrangler` empiezan
+por `*` para cubrir `npx`, `pnpm exec` y rutas como `node_modules/.bin/wrangler`; como
+efecto secundario también deniegan un `grep` o un mensaje de commit que contenga esas
+palabras. Los scripts de `package.json` que llaman a `wrangler` (`dev`, `build:check`
+con `--dry-run`) no se ven afectados, porque la regla compara la orden escrita, no lo
+que ejecuta el script.
+
 ## Alternativas consideradas
 
 - **Mantener `gh pr merge` en `deny` y que Chito fusione siempre desde la web:** es más

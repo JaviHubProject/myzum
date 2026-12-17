@@ -87,6 +87,7 @@ Opcional: Settings → General → "Automatically delete head branches".
 3. PR de documentación: el ADR 0016 dice "editor (M6) y login (M3)" (debe decir login en
    M6 y editor en la Fase 1.5); los badges del README pasan a los reales de CI y
    Scorecard.
-4. Tras el paso 4: actualizar el ADR 0017 (el ruleset pasa a ser el control de fondo; el
+4. Tarea final, tras el paso 4: PR que copia `docs/security/settings-tras-M0.json` a
+   `.claude/settings.json` (permisos de la fase 2 del ADR 0017) y actualiza el ADR 0017 (el ruleset pasa a ser el control de fondo; el
    `ask` y CLAUDE.md quedan como defensa en profundidad) y el README ("token limitado a
    este repositorio" pasa a ser verdad para la cuenta del bot).

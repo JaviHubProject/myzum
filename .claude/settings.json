@@ -1,11 +1,26 @@
 {
   "permissions": {
+    "defaultMode": "acceptEdits",
     "disableBypassPermissionsMode": "disable",
     "deny": [
       "Agent(desarrollador)",
       "Agent(qa)",
+      "Bash(claude *)",
+      "Bash(*wrangler deploy*)",
+      "Bash(*wrangler * deploy*)",
+      "Bash(*wrangler publish*)",
+      "Bash(*wrangler versions *)",
+      "Bash(*wrangler rollback*)",
+      "Bash(*wrangler secret*)",
+      "Bash(*wrangler * create*)",
+      "Bash(*wrangler * delete*)",
+      "Bash(*wrangler *--remote*)",
+      "Bash(*wrangler login*)",
       "Bash(git push origin main *)",
       "Bash(git push origin master *)",
+      "Bash(git push * main)",
+      "Bash(git push *:main*)",
+      "Bash(git push *refs/heads/main*)",
       "Bash(git push *--force*)",
       "Bash(git push -f*)",
       "Bash(git push * -f*)",
@@ -103,8 +118,30 @@
       "Edit(/pnpm-lock.yaml)",
       "Edit(/.npmrc)",
       "Edit(/docs/security/managed-settings.json)",
+      "Edit(/docs/security/settings-tras-M0.json)",
       "Edit(/.git/**)",
       "Edit(~/.claude/settings.json)"
+    ],
+    "allow": [
+      "Bash(pnpm check *)",
+      "Bash(pnpm test *)",
+      "Bash(pnpm lint *)",
+      "Bash(pnpm typecheck *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git branch *)",
+      "Bash(git switch *)",
+      "Bash(git checkout *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git stash *)",
+      "Bash(git worktree *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh pr list *)"
     ]
   }
 }
