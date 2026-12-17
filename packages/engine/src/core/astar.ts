@@ -22,27 +22,34 @@ function octile(a: Cell, b: Cell): number {
 /** Lee un array tipado sin `!`: con noUncheckedIndexedAccess el índice puede faltar. */
 const at = (a: ArrayLike<number>, k: number, fallback: number) => a[k] ?? fallback;
 
-/** Montículo binario mínimo de índices de celda ordenado por f. */
+/**
+ * Montículo binario mínimo de índices de celda. Cada entrada guarda **su propia
+ * prioridad** (el f del momento en que se metió): si se leyera f[] en vivo, al bajar el f
+ * de una celda que ya está dentro su entrada cambiaría de clave sin reordenarse y el
+ * montículo dejaría de sacar el mínimo. Las entradas obsoletas se descartan al sacarlas.
+ */
 class MinHeap {
   private readonly items: number[] = [];
-  private readonly f: Float64Array;
-  constructor(f: Float64Array) {
-    this.f = f;
-  }
+  private readonly keys: number[] = [];
   get size() {
     return this.items.length;
   }
   private key(k: number): number {
-    return at(this.f, at(this.items, k, -1), Infinity);
+    return this.keys[k] ?? Infinity;
   }
   private swap(x: number, y: number) {
     const a = this.items;
-    const tmp = at(a, x, -1);
+    const b = this.keys;
+    const ta = at(a, x, -1);
+    const tb = at(b, x, Infinity);
     a[x] = at(a, y, -1);
-    a[y] = tmp;
+    b[x] = at(b, y, Infinity);
+    a[y] = ta;
+    b[y] = tb;
   }
-  push(n: number) {
+  push(n: number, key: number) {
     this.items.push(n);
+    this.keys.push(key);
     let k = this.items.length - 1;
     while (k > 0) {
       const p = (k - 1) >> 1;
@@ -54,10 +61,13 @@ class MinHeap {
   /** Saca el mínimo (−1 si está vacío). */
   pop(): number {
     const a = this.items;
+    const b = this.keys;
     const top = at(a, 0, -1);
     const last = a.pop();
-    if (last !== undefined && a.length > 0) {
+    const lastKey = b.pop();
+    if (last !== undefined && lastKey !== undefined && a.length > 0) {
       a[0] = last;
+      b[0] = lastKey;
       let k = 0;
       for (;;) {
         const l = 2 * k + 1;
@@ -86,15 +96,13 @@ export function findPath(grid: Grid, start: Cell, goal: Cell): Cell[] | null {
   if (grid.isBlocked(start.i, start.j) || grid.isBlocked(goal.i, goal.j)) return null;
   const n = grid.width * grid.height;
   const g = new Float64Array(n).fill(Infinity);
-  const f = new Float64Array(n).fill(Infinity);
   const from = new Int32Array(n).fill(-1);
   const closed = new Uint8Array(n);
   const s = grid.index(start.i, start.j);
   const t = grid.index(goal.i, goal.j);
   g[s] = 0;
-  f[s] = octile(start, goal);
-  const open = new MinHeap(f);
-  open.push(s);
+  const open = new MinHeap();
+  open.push(s, octile(start, goal));
 
   while (open.size > 0) {
     const cur = open.pop();
@@ -114,9 +122,8 @@ export function findPath(grid: Grid, start: Cell, goal: Cell): Cell[] | null {
       const ng = at(g, cur, Infinity) + (diagonal ? SQRT2 : 1);
       if (ng < at(g, nIdx, Infinity)) {
         g[nIdx] = ng;
-        f[nIdx] = ng + octile({ i: ni, j: nj }, goal);
         from[nIdx] = cur;
-        open.push(nIdx);
+        open.push(nIdx, ng + octile({ i: ni, j: nj }, goal));
       }
     }
   }

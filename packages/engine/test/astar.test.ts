@@ -44,6 +44,30 @@ function referenceCost(grid: Grid, s: Cell, t: Cell): number {
   return Infinity;
 }
 
+const arb = fc.record({
+  w: fc.integer({ min: 2, max: 12 }),
+  h: fc.integer({ min: 2, max: 12 }),
+  walls: fc.array(fc.tuple(fc.nat(11), fc.nat(11)), { maxLength: 40 }),
+  s: fc.tuple(fc.nat(11), fc.nat(11)),
+  t: fc.tuple(fc.nat(11), fc.nat(11)),
+});
+
+/** Propiedad: en una rejilla aleatoria, A* da un camino válido y de coste mínimo. */
+const optimal = () =>
+  fc.property(arb, ({ w, h, walls, s, t }) => {
+    const g = new Grid(w, h);
+    for (const [i, j] of walls) g.setBlocked(i % w, j % h);
+    const start = { i: s[0] % w, j: s[1] % h };
+    const goal = { i: t[0] % w, j: t[1] % h };
+    g.setBlocked(start.i, start.j, false);
+    g.setBlocked(goal.i, goal.j, false);
+    const path = findPath(g, start, goal);
+    const ref = referenceCost(g, start, goal);
+    if (path === null) return ref === Infinity;
+    assertValid(g, path);
+    return Math.abs(pathLength(path) - ref) < 1e-9;
+  });
+
 describe('findPath (A*)', () => {
   it('va en línea recta si no hay obstáculos', () => {
     const path = findPath(new Grid(10, 3), { i: 0, j: 1 }, { i: 9, j: 1 });
@@ -87,29 +111,30 @@ describe('findPath (A*)', () => {
     expect(findPath(new Grid(3, 3), { i: 1, j: 1 }, { i: 1, j: 1 })).toEqual([{ i: 1, j: 1 }]);
   });
 
+  // Regresión: el montículo leía f[] en vivo, así que al bajar el f de un nodo que ya
+  // estaba dentro se rompía el orden y A* cerraba nodos con un g que no era el mínimo.
+  it('regresión (semilla 570554992): camino óptimo en el contraejemplo encontrado', () => {
+    const g = new Grid(5, 8);
+    for (const [i, j] of [
+      [4, 7],
+      [4, 4],
+      [1, 1],
+    ] as const)
+      g.setBlocked(i, j);
+    const start = { i: 4, j: 6 };
+    const goal = { i: 0, j: 1 };
+    const path = findPath(g, start, goal);
+    expect(path).not.toBeNull();
+    assertValid(g, path!);
+    expect(pathLength(path!)).toBeCloseTo(4 * Math.SQRT2 + 1, 9);
+    expect(pathLength(path!)).toBeCloseTo(referenceCost(g, start, goal), 9);
+  });
+
   it('en rejillas aleatorias es válido y óptimo (igual coste que Dijkstra)', () => {
-    const arb = fc.record({
-      w: fc.integer({ min: 2, max: 12 }),
-      h: fc.integer({ min: 2, max: 12 }),
-      walls: fc.array(fc.tuple(fc.nat(11), fc.nat(11)), { maxLength: 40 }),
-      s: fc.tuple(fc.nat(11), fc.nat(11)),
-      t: fc.tuple(fc.nat(11), fc.nat(11)),
-    });
-    fc.assert(
-      fc.property(arb, ({ w, h, walls, s, t }) => {
-        const g = new Grid(w, h);
-        for (const [i, j] of walls) g.setBlocked(i % w, j % h);
-        const start = { i: s[0] % w, j: s[1] % h };
-        const goal = { i: t[0] % w, j: t[1] % h };
-        g.setBlocked(start.i, start.j, false);
-        g.setBlocked(goal.i, goal.j, false);
-        const path = findPath(g, start, goal);
-        const ref = referenceCost(g, start, goal);
-        if (path === null) return ref === Infinity;
-        assertValid(g, path);
-        return Math.abs(pathLength(path) - ref) < 1e-9;
-      }),
-      { numRuns: 300 },
-    );
+    fc.assert(optimal(), { numRuns: 300 });
+  });
+
+  it('regresión: la ejecución de fast-check que lo encontró (semilla 570554992)', () => {
+    fc.assert(optimal(), { seed: 570554992, path: '10844:32:36:37', endOnFailure: true });
   });
 });
