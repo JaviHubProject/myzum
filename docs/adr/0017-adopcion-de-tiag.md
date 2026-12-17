@@ -120,8 +120,9 @@ reglas no encajaban con este repo:
     un `ask` gana a un `allow`).
   - **Tras M0:**
     [`docs/security/managed-settings-tras-M0.json`](../security/managed-settings-tras-M0.json),
-    igual pero sin los `ask` de fusión, API, push y PR, que en la fase 2 controla el
-    servidor. Se instala en la tarea final de M0, junto con la fase 2 del proyecto.
+    con `allowManagedHooksOnly`, `disableBypassPermissionsMode`, los `deny` de siempre y
+    un solo `ask`: `git push` (decisión del Director del 2026-12-17; ver "Fase 2"). Se
+    instala en la tarea final de M0, junto con la fase 2 del proyecto.
 
   Se instalan como root en `/etc/claude-code/managed-settings.json`
   (`install -o root -g root -m 644`); tienen prioridad sobre los settings del usuario y
@@ -167,41 +168,88 @@ publicar, fusionar, añadir dependencias y editar zonas de control pide confirma
   dentro de `.claude/worktrees/` (fuera de ahí sí lo evita: ver el riesgo residual).
 
 **Fase 2, tras M0** (preparada en
-[`docs/security/settings-tras-M0.json`](../security/settings-tras-M0.json); copiarla a
-`.claude/settings.json` es la tarea final de M0, en su propio PR). Con la cuenta de
-máquina y la aprobación obligatoria de CODEOWNERS, el control de fondo es el servidor, y
-los permisos del cliente se abren:
+[`docs/security/settings-tras-M0.json`](../security/settings-tras-M0.json) y
+[`docs/security/managed-settings-tras-M0.json`](../security/managed-settings-tras-M0.json);
+copiar la primera a `.claude/settings.json` e instalar la segunda como root es la tarea
+final de M0). **Decisión del Director del 2026-12-17:** con la cuenta del bot y la
+aprobación obligatoria de CODEOWNERS, el control de fondo es el servidor, y en el CT todo
+es automático:
 
-- `allow` para push a ramas que no son `main`, `gh pr create`, `gh pr merge` (fusión
-  automática con squash), las dependencias con `pnpm` y Edit/Write en el proyecto
-  (`Edit(/**)`); desaparecen los `deny` de `desarrollador` y `qa`.
-- Siguen en `ask` las vías de publicación que no forman parte del flujo de un PR
-  (`gh api`, `gh release`, `gh gist`, `gh issue`, `gh run`, `gh workflow`, `npx`,
-  `curl`…) y las ediciones que actúan en el CT antes de la gate 2, porque CODEOWNERS
-  solo protege `main`: `.claude/settings*.json`, `.claude/agents|skills|commands/`,
-  `.mcp.json`, `CLAUDE.md`, `pnpm-workspace.yaml` (`allowBuilds`, `minimumReleaseAge`,
-  `trustPolicy`), `.npmrc`, `.pnpmfile.cjs`, `.git/**` y `~/.claude/settings.json`. Una
-  skill con `allowed-tools`, un puesto con hooks o un servidor MCP actuarían en el CT
-  nada más escribirse. `pnpm add` queda en `allow` por decisión del Director: sin
-  cambiar `allowBuilds` (que pregunta al editarlo), una dependencia nueva no ejecuta
-  scripts de instalación, salvo con las opciones de pnpm del riesgo residual, y sigue llegando a `main` como propuesta en el PR.
-- **Lo que M0 no cierra y queda como riesgo permanente** (M0 solo lleva al servidor el
-  control de la fusión a `main`):
-  - código del repo ejecutado en el CT (tests, scripts, `bash -c`) que llega a las
-    credenciales que haya en el disco: por eso M0 comprueba que no quedan credenciales de
-    Cloudflare, de `gh` de Chito ni de git (`~/.git-credentials`, `credential.helper`)
-    en el CT;
-  - la exfiltración de `local/` y `.dev.vars` por Bash (las reglas `Read` solo frenan la
-    herramienta de lectura);
-  - el push destructivo a ramas que no son `main` con formas que no coinciden con los
-    `deny` (`-uf`, `:rama`): M0 añade un ruleset que bloquea el force push en todas las
-    ramas, y el borrado de una rama de PR se recupera desde el propio PR.
+- `allow` de `Bash`, `Edit`, `WebFetch` y `WebSearch`. Las reglas `Edit` valen para todas
+  las herramientas que escriben archivos, así que `Edit` cubre también Write. Entran ahí
+  las dependencias (`pnpm add`, `pnpm install`…), `gh pr create` y la fusión automática
+  con squash (`gh pr merge --auto --squash`). Desaparecen los `deny` de `desarrollador` y
+  `qa`.
+- `ask` solo en `git push`, en el proyecto y en el managed: el Director confirma cada
+  `git push` escrito como tal (otras formas no preguntan; ver el riesgo aceptado).
+- Los `deny` de siempre (lista de abajo), en el proyecto y en el managed. Un `deny` gana
+  a cualquier `allow`, pero solo frena la orden escrita en la forma que coincide.
+- **La Plan Gate sigue como parada de flujo:** no hay trabajo de producto sin un plan
+  aprobado en `main` (gate 1), y los encargos citan su commit. Es una regla de CLAUDE.md,
+  no un permiso del harness.
+
+**Relajaciones respecto a las revisiones de la adopción, por decisión del Director.** No
+las propone el Jefe; quedan escritas para la gate 2 y para el Auditor externo:
+
+- **A2:** desaparecen los `ask` de `Edit` sobre las zonas de control, también sobre sus
+  copias en `.claude/worktrees/`.
+- **M1:** el managed de después de M0 ya no mantiene los `ask` de `gh pr merge`, `gh api`
+  ni `gh pr create`, ni los de `.claude/settings*.json`, `.git/**` y
+  `~/.claude/settings.json`; solo el de `git push`.
+- **M2:** el Director nombró A2 y M1, pero "todo automático" deshace también M2. Dejan de
+  preguntar las ediciones que actúan en el CT antes de la gate 2 (`.claude/settings*.json`,
+  `.claude/agents|skills|commands/`, `.mcp.json`, `CLAUDE.md`, `pnpm-workspace.yaml`,
+  `.npmrc`, `.pnpmfile.cjs`, `.git/**`) y las vías de publicación fuera del flujo de un PR
+  (`gh api`, `gh release`, `gh issue`, `gh run`, `gh workflow`, `npx`, `curl`…).
+
+**Qué sigue protegiendo en la fase 2:** el servidor (ruleset de `main` con 1 aprobación
+de CODEOWNERS, sin bypass y solo squash; force push bloqueado en todas las ramas), el
+alcance del token del bot (colaborador de un solo repo, sin `workflow` ni administración),
+el managed (los `deny`, `disableBypassPermissionsMode`, `allowManagedHooksOnly` y el `ask`
+del push, que ningún agente puede quitar, aunque solo frenan la forma literal) y la
+revisión del Director en la gate 2. Los controles duros son los tres primeros: el
+servidor, el alcance del token y que el CT no guarde credenciales de valor.
+
+**Riesgo aceptado por el Director en la fase 2** (lo que el servidor no ve, porque no pasa
+por `main`):
+
+- con `Bash` en `allow`, los `deny` y el `ask` del push son barreras blandas: cualquier
+  forma que no coincida se ejecuta sin aviso, cuando en la fase 1 preguntaba
+  (`git -C . push`, `sh -c 'git push'`, `env gh auth token`, o `gh api` contra
+  `git/refs` o `contents`, que crea commits en una rama sin `git push`);
+- `Edit` a secas vale fuera del proyecto, en todo `$HOME` (`~/.bashrc`, `~/.gitconfig`,
+  `~/.ssh/authorized_keys`, `~/.claude/`), igual que `Bash`. Un alias o un `PATH` en
+  `~/.bashrc` capturaría la contraseña de `sudo` del Director y daría root, desde donde se
+  reescribe el managed. Por eso las tareas de root (instalar el managed) se hacen sin
+  pasar por la shell de `chito`: con `pct enter` desde el host de Proxmox o un login de
+  root aparte, y con un clon limpio del repo;
+- un agente cambia sin aviso, en el CT, los settings del proyecto o locales, los puestos,
+  las skills, `CLAUDE.md` o `.git/hooks`, y el cambio actúa en la siguiente orden o
+  sesión, antes de la gate 2. El managed pone el suelo, pero `env`, `statusLine` y
+  `apiKeyHelper` de un settings local ejecutan código;
+- una dependencia nueva, un cambio de `allowBuilds` o las opciones de pnpm del riesgo
+  residual ejecutan scripts de instalación en el CT antes de la gate 2;
+- con el token del bot, todo lo que el colaborador puede hacer sin pasar por `main`:
+  comentarios, issues, releases y etiquetas, relanzar workflows, borrar ramas de trabajo.
+  Un ruleset de etiquetas para las releases queda para M8;
+- la exfiltración de `local/`, `.dev.vars` o del propio token del bot por `curl`,
+  `WebFetch` o cualquier orden. Solo la limita que el CT no guarde credenciales de valor
+  (lo comprueba M0) y que los secretos de desarrollo no valgan fuera del CT;
+- la inyección de instrucciones por `WebFetch`, `WebSearch`, issues o PRs llega a un
+  agente que ya no tiene avisos intermedios: CLAUDE.md las trata como datos, pero eso es
+  texto, no un control;
+- el push destructivo a ramas que no son `main` con formas que no coinciden con los
+  `deny` (`-uf`, `:rama`): el ruleset de todas las ramas bloquea el force push, y el
+  borrado de una rama de PR se recupera desde el propio PR.
 
 **Siempre `deny`, en las dos fases y en los managed settings:** desplegar y crear,
 borrar o tocar en remoto recursos de Cloudflare (`wrangler deploy|deployments|publish|
 versions|rollback|secret|triggers|delete|login`, `wrangler … create|delete`, `--remote`), leer secretos, push a
 `main` y push destructivo, aprobar PRs (`gh pr review --approve`), `gh auth`, `gh alias`,
-`gh extension`, `gh ssh-key`, `gh gpg-key` y `claude`. Los `deny` de `wrangler` empiezan
+`gh extension`, `gh ssh-key`, `gh gpg-key`, `claude`, el push con `--prune`, y crear repos
+o forks y aceptar invitaciones con la cuenta del bot (`gh repo create|fork` y `gh api`
+sobre `user/repos`, `forks`, `invitations`, `createRepository` o `repos/*/generate`; ver
+el token del bot). Los `deny` de `wrangler` empiezan
 por `*` para cubrir `npx`, `pnpm exec` y rutas como `node_modules/.bin/wrangler`; como
 efecto secundario también deniegan un `grep` o un mensaje de commit que contenga esas
 palabras. Los scripts de `package.json` que llaman a `wrangler` (`dev`, `build:check`
@@ -316,9 +364,49 @@ que ejecuta el script.
 
 Para que el control no dependa del cliente ni del texto de CLAUDE.md:
 
-1. **Cuenta de máquina propia para el agente** (por ejemplo `javihub-bot`), con permiso
-   de escritura en el repo y su propio token fine-grained. El agente deja de usar el
-   token de Chito y GitHub distingue al autor del PR de quien lo aprueba.
+1. **Cuenta de máquina propia para el agente** (`javihub-bot`), colaboradora del repo,
+   con su propio token. El agente deja de usar el token de Chito y GitHub distingue al
+   autor del PR de quien lo aprueba. En un repo personal no se elige rol: el colaborador
+   tiene escritura (push, PRs, fusionar si el ruleset lo permite) y nada de
+   administración (ni ajustes, ni rulesets, ni webhooks, ni deploy keys).
+
+   **Token classic, no fine-grained** (decisión del Director del 2026-12-17): un token
+   fine-grained no llega a un repo personal de otra cuenta en el que el bot solo es
+   colaborador.
+
+   - **Scopes:** `repo`. Nunca `workflow`: sin él, GitHub rechaza cualquier push del bot
+     que cree o cambie `.github/workflows/`, así que el bot no puede tocar la CI ni con un
+     PR (esos cambios los sube Chito). Tampoco `gist`, `delete_repo`, `admin:*` ni
+     `write:packages`. `gh auth login --with-token` exige además `read:org` (lo comprueba
+     `HasMinimumScopes` en `pkg/cmd/auth/shared/oauth_scopes.go` de `gh`; `gist`, que cita
+     la ayuda, no se exige). `read:org` solo lee la pertenencia a organizaciones y el bot
+     no pertenece a ninguna. Si se prefiere `repo` a secas, el token se le da a `gh` por
+     `GH_TOKEN` en lugar de `gh auth login` (decisión D1 del plan de M0).
+   - **Caducidad:** 90 días. Renovarlo es tarea del Director; GitHub avisa por correo.
+   - **Lo que cambia frente al fine-grained:** un token classic no se limita a un repo,
+     llega a todo lo que llega la cuenta. Por eso el bot es colaborador **solo** de
+     `myzum` y de ninguna organización. Además, `repo` deja crear repos y forks en la
+     cuenta del bot: `gh repo create`, `gh repo fork` y `gh api` sobre `user/repos` y
+     `forks` (y `invitations`, `createRepository` y `repos/*/generate`) van a `deny` en todas
+     las fases. Por `curl` con el token sigue siendo posible (riesgo residual).
+   - **Otros riesgos del scope `repo`**, dentro de lo que permite el rol de colaborador:
+     - incluye `repo:status`: el bot puede publicar commit statuses. Hoy no satisfacen los
+       checks obligatorios porque el ruleset los ata a GitHub Actions (`integration_id`);
+       esa fuente **no se cambia nunca** a "any source";
+     - incluye `security_events`: hay que comprobar si un colaborador puede descartar
+       alertas de CodeQL, lo que esquivaría la regla `code_scanning` del ruleset (pendiente
+       de M0, ver el plan);
+     - incluye `repo:invite`: el bot podría aceptar invitaciones a otros repos (cubierto
+       por el `deny` de `invitations`, solo en su forma literal);
+     - el bot puede resolver conversaciones, y el ruleset exige
+       `required_review_thread_resolution`: una conversación resuelta por el bot la
+       revisa el Director antes de aprobar;
+     - el token se guarda en claro en `~/.config/gh/hosts.yml` (el CT no tiene keyring) y
+       cualquier orden de Bash lo lee.
+   - **Cambios en `.github/workflows/`:** el bot no puede subirlos, y un PR de Chito no se
+     puede fusionar con el ruleset, porque Chito es el único code owner y no puede
+     aprobar su propio PR. La salida la decide el Director en el plan de M0 (D6).
+
 2. **Ruleset de la rama principal con 1 aprobación obligatoria de CODEOWNERS** (Chito),
    con `CODEOWNERS` apuntando a Chito y la bypass list vacía. GitHub no deja que el autor
    de un PR lo apruebe, así que la cuenta del agente no puede fusionar sin la aprobación

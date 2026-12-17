@@ -31,8 +31,16 @@
       "Bash(git push -d *)",
       "Bash(git push * -d *)",
       "Bash(git push *--mirror*)",
+      "Bash(git push *--prune*)",
       "Bash(gh repo edit *)",
       "Bash(gh repo delete *)",
+      "Bash(gh repo create*)",
+      "Bash(gh repo fork*)",
+      "Bash(gh api *user/repos*)",
+      "Bash(gh api *forks*)",
+      "Bash(gh api *invitations*)",
+      "Bash(gh api *createRepository*)",
+      "Bash(gh api *repos/*/generate*)",
       "Bash(gh secret *)",
       "Bash(gh ruleset *)",
       "Bash(gh auth *)",
@@ -60,10 +68,6 @@
       "Read(~/.npmrc)",
       "Read(~/.netrc)"
     ],
-    "ask": [
-      "Edit(//home/chito/myzum/.claude/settings*.json)",
-      "Edit(//home/chito/myzum/.git/**)",
-      "Edit(~/.claude/settings.json)"
-    ]
+    "ask": ["Bash(git push *)"]
   }
 }
