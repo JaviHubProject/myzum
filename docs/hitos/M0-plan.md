@@ -36,14 +36,17 @@ cada uno a su gate 2):
 
 1. **Gate 1 y gates 2 previas:** fusiona este plan y los dos PRs de arriba (primero B1).
    Los tres son de `JaviHubProject`: deben estar fusionados **antes** de que el ruleset
-   pida aprobación, porque GitHub no deja que el autor apruebe su propio PR y ninguno
-   podría fusionarse ya.
+   pida aprobación, porque GitHub no deja que el autor apruebe su propio PR (salvo con
+   D6). Cierra o fusiona también cualquier otro PR tuyo que siga abierto (hoy no hay
+   ninguno).
 2. **Tanda W1** (web de GitHub).
 3. **Tanda U1** (CT con tu usuario). Al terminar, dile al Jefe "U1 hecho".
 4. El Jefe, ya como `javihub-bot`, abre los PRs 1, 2 y 3 y el PR de prueba. Tu aprobación
    en GitHub es su gate 2.
-5. El Jefe abre el PR 4 (fase 2) y, después, el PR 5 (documentación del cambio).
-6. **Tanda R1** (CT como root), con el PR 4 ya fusionado. Abre una sesión nueva.
+5. El Jefe abre el PR 4 (fase 2), preparado en un worktree para que la fase 2 no actúe
+   en el CT antes de la gate 2, y después el PR 5 (documentación del cambio).
+6. **Tanda R1** (CT como root), con el PR 4 ya fusionado. Luego el Jefe trae `main` a la
+   copia de trabajo y abre una sesión nueva, donde repite las pruebas de permisos.
 
 ## Tus pasos, por sitio
 
@@ -67,8 +70,10 @@ Con la cuenta `JaviHubProject`, salvo donde se indica:
 5. **Ruleset `main`** (Settings → Rules → Rulesets → `main` → Require a pull request):
    Required approvals **1**; **Require review from Code Owners**; **Dismiss stale pull
    request approvals when new commits are pushed**; **Require approval of the most recent
-   reviewable push**; Allowed merge methods: solo **Squash**. Bypass list vacía. Guarda.
-6. **Ruleset `todas-las-ramas`** (New branch ruleset): Target → Include all branches;
+   reviewable push**; Allowed merge methods: solo **Squash**. Bypass list vacía (o, si
+   apruebas D6, **Repository admin** en modo **For pull requests only**). Guarda.
+6. **Ruleset `todas-las-ramas`** (New branch ruleset): Target → Include all branches y
+   Exclude by pattern `dependabot/**` (Dependabot hace force push al rebasar sus ramas);
    solo **Block force pushes**; bypass vacía; Enforcement **Active**.
 7. **Ruleset de etiquetas** (solo si apruebas D5): New tag ruleset `etiquetas`, Target →
    All tags, **Restrict creations**, **Restrict updates** y **Restrict deletions**, bypass
@@ -92,9 +97,10 @@ gh auth setup-git
 gh auth status
 ```
 
-(Con D1 = `GH_TOKEN`, en lugar de `gh auth login` y `gh auth setup-git`: guarda el token
-en un archivo con permisos 600 fuera del repo y exporta `GH_TOKEN` desde él en tu
-`~/.bashrc`.) `gh auth status` debe mostrar solo `javihub-bot`.
+`read -rs` no muestra el token ni lo deja en el historial. Con D1 = `GH_TOKEN`, en lugar de
+la línea de `gh auth login`: guarda el token en un archivo con permisos 600 fuera del repo
+y exporta `GH_TOKEN` desde él en tu `~/.bashrc`; `gh auth setup-git` se hace igual, para
+que `git push` tenga credenciales. `gh auth status` debe mostrar solo `javihub-bot`.
 
 ```bash
 cd ~/myzum
@@ -102,11 +108,12 @@ git config user.name javihub-bot
 git config user.email "$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
 ```
 
-Comprobación de credenciales (todas deben salir vacías o como se indica):
+Comprobación de credenciales (todas deben salir vacías o como se indica; ninguna imprime
+el valor de un token):
 
 ```bash
 ls ~/.config/.wrangler/config/ ~/.wrangler/config/ 2>/dev/null
-env | grep -iE 'cloudflare|GH_TOKEN|GITHUB_TOKEN'
+env | grep -iE 'cloudflare|GH_TOKEN|GITHUB_TOKEN' | cut -d= -f1
 git config --show-origin --get-all credential.helper
 ls ~/.git-credentials 2>/dev/null
 git remote -v
@@ -114,7 +121,7 @@ ssh-add -l
 ls ~/.ssh
 ```
 
-- `env`: vacío (o solo `GH_TOKEN` si elegiste esa vía en D1).
+- `env`: ningún nombre (o solo `GH_TOKEN` si elegiste esa vía en D1).
 - `credential.helper`: solo el de `gh` (`!…gh auth git-credential`).
 - `git remote -v`: `https://github.com/JaviHubProject/myzum.git`, sin usuario ni token.
 - `ssh-add -l` sin claves, y ninguna clave de `~/.ssh` registrada en tu cuenta de GitHub;
@@ -129,18 +136,26 @@ Por último, la prueba que la sesión no puede hacer (`Bash(claude *)` está den
 
 ### Tanda R1: CT como root (al final, con el PR 4 fusionado; 5 minutos)
 
-Se instala la versión de `main`, nunca la copia de trabajo, que un agente puede editar:
+Entra como root **sin pasar por la shell de `chito`** (en la fase 2 el agente puede
+escribir `~/.bashrc` y capturar un `sudo`): desde el host de Proxmox, `pct enter <CTID>`.
+Instala la versión de `main` desde un clon limpio, sin la config de git de `chito` (que el
+agente también puede cambiar) y nunca desde la copia de trabajo:
 
 ```bash
-sudo -u chito git -C /home/chito/myzum fetch origin main
-sudo -u chito git -C /home/chito/myzum show origin/main:docs/security/managed-settings-tras-M0.json > /root/managed-M0.json
-diff /etc/claude-code/managed-settings.json /root/managed-M0.json
-install -o root -g root -m 644 /root/managed-M0.json /etc/claude-code/managed-settings.json
+rm -rf /root/myzum-M0
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git clone --depth 1 https://github.com/JaviHubProject/myzum /root/myzum-M0
+git -C /root/myzum-M0 log -1 --format=%H
+diff /etc/claude-code/managed-settings.json /root/myzum-M0/docs/security/managed-settings-tras-M0.json
+install -o root -g root -m 644 /root/myzum-M0/docs/security/managed-settings-tras-M0.json /etc/claude-code/managed-settings.json
 ```
 
-El `diff` debe mostrar solo lo que aprobaste en el PR B y el PR 4: los `deny` de B1 y de
-`gh repo create|fork`, `--prune`, y el `ask` que queda (`git push`). Después, abre una
-sesión nueva de Claude Code.
+- El `%H` debe ser el último commit de `main` que ves en GitHub.
+- El `diff` debe mostrar solo esto. Altas: los `deny` de `wrangler delete`, `deployments`
+  y `triggers` (`fix/wrangler-delete-deny`), `git push --prune`, `gh repo create|fork` y
+  `gh api` sobre `user/repos`, `forks`, `invitations`, `createRepository` y
+  `repos/*/generate` (`docs/m0-bot-token-phase-2`). Bajas: los `ask` de `gh pr merge`,
+  `gh api` y `gh pr create`, y los `ask` de `Edit` sobre `.claude/settings*.json`,
+  `.git/**` y `~/.claude/settings.json`. Se queda el `ask` de `git push`.
 
 ## PRs del hito
 
@@ -189,6 +204,11 @@ fijar.
   web ni con `gh pr merge --squash` del bot; con `gh pr merge --auto --squash` el PR se
   queda esperando. El control positivo es el PR 1: tras tu aprobación se fusiona. Luego
   el Jefe desactiva la fusión automática y cierra el PR de prueba sin fusionar.
+- **Comprobación del scope `security_events`:** el Jefe intenta leer las alertas de
+  CodeQL con el token del bot (`gh api …/code-scanning/alerts`, solo lectura). Si puede,
+  se busca en la documentación de GitHub si un colaborador puede descartarlas, lo que
+  esquivaría la regla `code_scanning`; el resultado va al PR 4 y, si hace falta, como
+  decisión al Director.
 - **Zonas de control:** ninguna.
 
 ### PR 4: fase 2 de permisos (relajación, PR propio)
@@ -200,7 +220,9 @@ fijar.
   compromiso igual a la de CLAUDE.md).
 - **Riesgos:** los del ADR 0017, "Riesgo aceptado por el Director en la fase 2". Solo
   contiene el ADR y ese cambio, para que los checks de los demás PRs no corran con el
-  control ya relajado.
+  control ya relajado. Se prepara en un worktree de `.claude/worktrees/`: Claude Code
+  recarga los settings en caliente, y escribir `.claude/settings.json` en la copia de
+  trabajo de la sesión activaría la fase 2 antes de la gate 2.
 - **Zonas de control:** `.claude/settings.json`.
 - **Esfuerzo:** Alto. Después del PR de prueba.
 
@@ -238,13 +260,14 @@ Confirma que el `ask` es una barrera blanda, como dice el ADR 0017, y se anotar�
 
 ## Decisiones que necesito del Director
 
-| #   | Decisión                                                                                                                                                                                                                         | Propuesta del Jefe                                                                                                                    |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | `gh auth login --with-token` exige `read:org` además de `repo` (lo comprueba `HasMinimumScopes` en el código de `gh`; `gist` no se exige). ¿Se añade `read:org`, o el token se queda en `repo` y se le da a `gh` por `GH_TOKEN`? | Añadir `read:org`: solo lee la pertenencia a organizaciones, el bot no está en ninguna, y el token queda donde `gh` lo guarda siempre |
-| D2  | El managed instalado no lleva B1 hasta R1. ¿Una tanda de root más ahora para instalarlo?                                                                                                                                         | No: B1 ya está en `.claude/settings.json`, el CT no tiene credenciales de Cloudflare (lo comprueba U1) y R1 instala el definitivo     |
-| D3  | "Todo automático" deshace también M2 (los `ask` de lo que actúa en el CT antes de la gate 2), que no nombraste.                                                                                                                  | Confirmarlo en la gate 2 de `docs/m0-bot-token-phase-2`, donde queda escrito                                                          |
-| D4  | `deny` de `gh repo create` y `gh repo fork` y de `gh api` sobre `user/repos` y `forks`, porque `repo` deja crear repos y forks en la cuenta del bot.                                                                             | Aceptarlo (ya va en `docs/m0-bot-token-phase-2`)                                                                                      |
-| D5  | En la fase 2, `gh release` queda en `allow` y el bot puede crear etiquetas y releases públicas en el repo.                                                                                                                       | Adelantar a W1 un ruleset de etiquetas sin bypass (paso 7); nadie crea etiquetas hasta M8, que lo abre para las releases firmadas     |
+| #   | Decisión                                                                                                                                                                                                                                 | Propuesta del Jefe                                                                                                                                                                                                                                                                                 |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | `gh auth login --with-token` exige `read:org` además de `repo` (lo comprueba `HasMinimumScopes` en el código de `gh`; `gist` no se exige). ¿Se añade `read:org`, o el token se queda en `repo` y se le da a `gh` por `GH_TOKEN`?         | Añadir `read:org`: solo lee la pertenencia a organizaciones, el bot no está en ninguna, y el token queda donde `gh` lo guarda siempre                                                                                                                                                              |
+| D2  | El managed instalado no lleva B1 hasta R1. ¿Una tanda de root más ahora para instalarlo?                                                                                                                                                 | No: B1 ya está en `.claude/settings.json`, el CT no tiene credenciales de Cloudflare (lo comprueba U1) y R1 instala el definitivo                                                                                                                                                                  |
+| D3  | "Todo automático" deshace también M2 (los `ask` de lo que actúa en el CT antes de la gate 2), que no nombraste.                                                                                                                          | Confirmarlo en la gate 2 de `docs/m0-bot-token-phase-2`, donde queda escrito                                                                                                                                                                                                                       |
+| D4  | `deny` de `gh repo create` y `gh repo fork`, y de `gh api` sobre `user/repos`, `forks`, `invitations`, `createRepository` y `repos/*/generate`, porque `repo` deja crear repos y forks y aceptar invitaciones en la cuenta del bot.      | Aceptarlo (ya va en `docs/m0-bot-token-phase-2`)                                                                                                                                                                                                                                                   |
+| D5  | En la fase 2, `gh release` queda en `allow` y el bot puede crear etiquetas y releases públicas en el repo.                                                                                                                               | Adelantar a W1 un ruleset de etiquetas sin bypass (paso 7); nadie crea etiquetas hasta M8, que lo abre para las releases firmadas                                                                                                                                                                  |
+| D6  | Los cambios en `.github/workflows/` no los puede subir el bot (sin `workflow`), y un PR tuyo no se puede fusionar: eres el único code owner y no puedes aprobar lo tuyo. Sin salida, la tentación sería desactivar el ruleset con prisa. | **Repository admin** en la bypass list del ruleset `main`, en modo **For pull requests only** (paso 5 de W1): fusionas tus PRs desde la web sin aprobación, el push directo a `main` sigue bloqueado y el bot no es admin. Riesgo: tu cuenta pasa a poder fusionar sin revisión; la protege el 2FA |
 
 ## Presupuesto
 
@@ -257,7 +280,11 @@ el PR abierto o en `docs/hitos/`.
 - un PR de `javihub-bot` no se puede fusionar sin tu aprobación (PR de prueba), y sí con
   ella (PR 1);
 - el checklist está marcado y los ADR 0019–0023 publicados;
-- `.claude/settings.json` es la fase 2 y el managed instalado es el de `main` tras M0.
+- `.claude/settings.json` es la fase 2 y el managed instalado es el de `main` tras M0;
+- en una sesión nueva tras R1, el Jefe comprueba que `git push` pregunta, que
+  `gh repo create`, `wrangler delete` y `gh auth status` se deniegan y que
+  `desarrollador` ya se puede usar, y tú que `claude --dangerously-skip-permissions` no
+  entra en modo bypass.
 
 ## Anexo: comprobación de los permisos desde la sesión (2026-12-17)
 
