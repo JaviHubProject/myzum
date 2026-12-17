@@ -12,8 +12,9 @@ producto.** El despliegue debe ser **100% gratuito** (Cloudflare Workers Free).
 - **Jefe:** la sesión principal de Claude Code. Planifica, contrata puestos, reparte y
   para. No escribe el grueso del trabajo: lo delega; si una tarea es pequeña (pocos
   turnos), la hace él.
-- **Equipo:** los puestos de `.claude/agents/`, creados con `/equipo`. Al adoptar TIAG no
-  hay ninguno. Plantilla: `docs/plantillas/puesto.md`; lista: `docs/EQUIPO.md`.
+- **Equipo:** los puestos de `.claude/agents/`, creados con `/equipo`: `desarrollador`,
+  `qa` y `revisor-seguridad`. Plantilla: `docs/plantillas/puesto.md`; lista y reglas:
+  `docs/EQUIPO.md`.
 - **Auditor externo:** otra IA en una sesión aparte. El Director le pasa planes e
   informes.
 
@@ -53,7 +54,13 @@ Métricas: `docs/metricas.md`. Comandos: `/adoptar` → `/equipo`; por cada hito
    tocar. Cada puesto devuelve un informe de 15 líneas como máximo.
 4. Antes de abrir un PR: `pnpm check` en verde, revisión independiente con contexto
    limpio y cada test clave validado **metiendo el fallo a propósito** (mutación).
-5. Abre el PR, deja los checks en verde y **para**: informa al Director.
+5. **Commits de `qa`:** antes de aceptarlos, comprueba con
+   `git diff --name-only <commit-base>..qa/<rama-del-pr>` que solo tocan archivos bajo un
+   `test/` de `apps/*`, `packages/*` o `tools/*`. Si tocan cualquier otra cosa, los rechazas
+   y avisas al Director.
+6. El diff para el `revisor-seguridad` va fuera del repo, en
+   `/tmp/myzum-revision/<rama>.diff`; nunca en el árbol de trabajo.
+7. Abre el PR, deja los checks en verde y **para**: informa al Director.
 
 ### Paradas obligatorias (para y avisa al Director)
 
@@ -144,8 +151,9 @@ Las peticiones de visitantes no deben escribir en D1. Detalle y degradación en
 
 ## Estado actual
 
-- Fase 0, M1 y M2 terminados (resumen en `docs/m2-resumen.md`). M3 en curso: PR 1
-  fusionado (#21); notas en `docs/hitos/M3-notas.md`. En pausa hasta adoptar TIAG.
+- Fase 0, M1 y M2 terminados (resumen en `docs/m2-resumen.md`). M3 en pausa con #21 y
+  #22 fusionados; notas en `docs/hitos/M3-notas.md`. TIAG adoptado (inventario en
+  `docs/INVENTARIO.md`); orden según `docs/ROADMAP.md`: M0 → piloto M3a → resto de M3.
 - Alcance del MVP: login con GitHub, página pública con los tres modos, hub, preset
   web-app en 3D, webhooks de la GitHub App y agentes en directo, recepción básica
   anónima. El editor visual, YAML import/export, export/borrado de cuenta y los nombres
