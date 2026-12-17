@@ -198,8 +198,8 @@ los permisos del cliente se abren:
     ramas, y el borrado de una rama de PR se recupera desde el propio PR.
 
 **Siempre `deny`, en las dos fases y en los managed settings:** desplegar y crear,
-borrar o tocar en remoto recursos de Cloudflare (`wrangler deploy|publish|versions|
-rollback|secret|login`, `wrangler … create|delete`, `--remote`), leer secretos, push a
+borrar o tocar en remoto recursos de Cloudflare (`wrangler deploy|deployments|publish|
+versions|rollback|secret|triggers|delete|login`, `wrangler … create|delete`, `--remote`), leer secretos, push a
 `main` y push destructivo, aprobar PRs (`gh pr review --approve`), `gh auth`, `gh alias`,
 `gh extension`, `gh ssh-key`, `gh gpg-key` y `claude`. Los `deny` de `wrangler` empiezan
 por `*` para cubrir `npx`, `pnpm exec` y rutas como `node_modules/.bin/wrangler`; como
