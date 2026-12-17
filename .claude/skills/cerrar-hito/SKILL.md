@@ -14,7 +14,7 @@ Eres el Jefe. Cierra el hito $ARGUMENTS.
    - la fila nueva en `docs/metricas.md`;
    - README, ROADMAP y la deuda técnica de CLAUDE.md actualizados.
 4. Revisa el equipo para el siguiente hito: ¿falta algún puesto o sobra alguno? Si hay cambios, propónlos para `/equipo`.
-5. Pide permiso al Director para hacer push y abrir un PR con todo eso. Con su permiso, ábrelo y **para**.
+5. Haz push de una rama con todo eso y abre el PR; queda esperando la gate 2.
 6. Recuerda al Director que, tras fusionar, es buen momento para un descanso y para hacer `/clear` antes del siguiente hito.
 
 Si algo de esta skill choca con CLAUDE.md, manda CLAUDE.md.

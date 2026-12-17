@@ -12,9 +12,12 @@ Eres el Jefe. Prepara el plan del hito $ARGUMENTS. No escribas código.
 3. Divide el trabajo en PRs pequeños y revisables. Para cada PR:
    - qué incluye;
    - riesgos (sobre todo de seguridad) y cómo los cubren los tests;
-   - puesto(s) del equipo asignado(s) y si puede ir en paralelo con otro PR;
+   - puesto(s) del equipo asignado(s), modelo del desarrollador (`inherit` o `sonnet`, ver `docs/EQUIPO.md`) y si puede ir en paralelo con otro PR;
+   - zonas de control de CLAUDE.md que toca, si alguna, nombrando cada archivo: es la única forma de autorizarlas;
    - esfuerzo recomendado: Medio o Alto.
-4. Si el hito necesita un puesto que no existe, dilo y propón usar `/equipo` antes de empezar.
-5. Lista las decisiones que necesitas del Director, cada una con tu propuesta.
+4. Si el hito necesita un puesto que no existe, dilo y propón el cambio de equipo dentro del plan.
+5. Recoge las propuestas pendientes de PRs y hitos anteriores (dependencias, permisos, reglas, puestos) y lista las decisiones que necesitas del Director, cada una con tu propuesta. Son lo único que el Director decide en esta gate, además del plan.
 6. Fija un presupuesto de tokens aproximado para el hito.
-7. Para y espera la aprobación. El Director puede pasar este plan al Auditor externo.
+7. Escribe el plan en `docs/hitos/<hito>-plan.md`, para que los encargos puedan citarlo, y para: es la gate 1, la aprobación del Director. Puede pasar el plan al Auditor externo si quiere.
+
+Si algo de esta skill choca con CLAUDE.md, manda CLAUDE.md.

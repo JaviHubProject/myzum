@@ -29,6 +29,13 @@ reglas no encajaban con este repo:
 - **Copia del kit:** se copian `.claude/` y las plantillas de `docs/` sin sobrescribir
   nada. CLAUDE.md fusiona los papeles y las paradas de TIAG con las reglas que ya había,
   y en caso de conflicto mandan las del repo.
+- **El Director solo interviene en dos gates** (decisión del 2026-12-17): aprueba el plan
+  de cada hito y aprueba cada PR en GitHub. Las antiguas "paradas obligatorias" dejan de
+  interrumpirle: un hallazgo de seguridad se corrige y se vuelve a revisar, y queda
+  explicado en el PR; una dependencia, regla, permiso, puesto o decisión fuera del plan
+  va como propuesta en el PR o en el siguiente plan; con un presupuesto superado o un
+  bloqueo, el Jefe para ese trabajo y deja una nota en el PR o en `docs/hitos/`. Las
+  zonas de control solo se tocan si el plan aprobado las incluye para ese PR.
 - **`gh pr merge` pasa de `deny` a `ask`.** Fusionar exige dos cosas a la vez: que Chito
   lo pida en un mensaje suyo (regla de CLAUDE.md) y que lo confirme en el diálogo de
   permisos (regla del harness). Es más seguro que el estado anterior a TIAG, en el que

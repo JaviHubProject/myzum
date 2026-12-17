@@ -10,7 +10,8 @@ Aprobado por el Director el 2026-12-17. Definiciones en `.claude/agents/`.
 | `qa`                | Amplía los tests y valida con mutación los tests clave. Solo entrega commits que tocan archivos de test                                            | Read, Glob, Grep, Edit, Write, Bash | `inherit`          | Sí, desechable y propio | M3a           |
 | `revisor-seguridad` | Revisión independiente, con contexto limpio y de solo lectura, de cada diff, plan o ADR, contrastada con CLAUDE.md, los ADR y el `THREAT_MODEL.md` | Read, Glob, Grep                    | `inherit`          | No                      | M0            |
 
-Nadie del equipo fusiona ni hace push: publica el Jefe, con permiso del Director.
+Nadie del equipo fusiona, aprueba PRs ni hace push: publica el Jefe, y el Director aprueba
+cada PR en GitHub (gate 2).
 `desarrollador` y `qa` (que tienen Bash) no se usan hasta cerrar M0 (ADR 0017). Todos
 heredan los `deny` y `ask` de `.claude/settings.json`.
 

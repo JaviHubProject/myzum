@@ -15,7 +15,7 @@ Eres el Jefe. Vamos a concretar la visión del proyecto con el Director. Todaví
    - cómo sabremos que está terminado.
 3. Con sus respuestas, rellena `docs/VISION.md` (una página como máximo).
 4. Propón `docs/ROADMAP.md`: entre 4 y 8 hitos, cada uno con objetivo, qué entra, qué queda fuera y criterio de terminado. El primero debe ser pequeño y demostrable.
-5. Propón el stack y el comando de comprobación, y propón al Director los cambios de las secciones "Estructura" y "Comandos" de CLAUDE.md (no lo edites sin su aprobación).
+5. Propón el stack y el comando de comprobación, y propón los cambios de las secciones "Estructura" y "Comandos" de CLAUDE.md junto con la hoja de ruta (es una zona de control: no la edites hasta que el Director lo apruebe).
 6. Para. Pide al Director que apruebe la hoja de ruta. Cuando la apruebe, el siguiente paso es `/equipo`. No escribas código.
 
 Contexto adicional del Director: $ARGUMENTS
