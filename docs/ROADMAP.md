@@ -1,8 +1,86 @@
 # Hoja de ruta
 
-<!-- La propone el Jefe con /vision y la aprueba el Director. Entre 4 y 8 hitos. -->
+<!-- Propuesta por el Jefe con /adoptar y aprobada por el Director el 2026-12-17. Fase 0, M1 y
+M2 ya están cerrados (ver docs/m2-resumen.md). M3 queda en pausa: lo fusionado (#21, #22)
+se mantiene y lo que falta se retoma después del piloto. -->
 
-| Hito | Objetivo | Entra | Queda fuera | Terminado cuando | Estado    |
-| ---- | -------- | ----- | ----------- | ---------------- | --------- |
-| M1   | TODO     | TODO  | TODO        | TODO             | Pendiente |
-| M2   | TODO     | TODO  | TODO        | TODO             | Pendiente |
+| Hito | Objetivo                                                                       | Entra                                                                                                                                                                                                                                                                                                                                                                                                                        | Queda fuera                                                                            | Terminado cuando                                                                                                                                                         | Estado    |
+| ---- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
+| M0   | Base de gobierno: que GitHub, y no el cliente, impida fusionar sin el Director | En este orden: CODEOWNERS ampliado a `.claude/`, `CLAUDE.md`, `eslint.config.js`, `docs/adr/` y `tools/repo-checks/` → cuenta de máquina `javihub-bot` con su token → ruleset con 1 aprobación de CODEOWNERS. Además: checklist de GitHub completo; ADR retroactivos 0019–0023; arreglar las incoherencias de la documentación (ADR 0016 frente a la hoja de ruta, badges del README); actualizar el ADR 0017. Detalle abajo | Código de producto; cambios en la CI (ya está completa) salvo lo que pida el checklist | Un PR de `javihub-bot` no se puede fusionar sin la aprobación del Director (probado con un PR de prueba); checklist marcado; ADR publicados                              | Siguiente |
+| M3a  | Piloto de TIAG con bajo riesgo: el simulador en el cliente                     | `packages/simulator`: escenarios sintéticos con PRNG y semilla por carga, que generan `MyzumEvent` válidos; tests de propiedades; test de que no genera visitantes (T29); la regla de ESLint que impide al Worker importarlo sigue en verde                                                                                                                                                                                  | UI, WebSockets, proyecciones del servidor, cualquier dato real                         | `pnpm check` en verde; los tests clave validados con mutación; un puesto del equipo lo hizo por PR con revisión independiente; métricas del piloto en `docs/metricas.md` | Pendiente |
+| M3   | Terminar las proyecciones por modo y los canarios                              | `project(evento, modo)` con lista blanca y `.strict()` (ADR 0018); canarios con fast-check (T4); modo seguro con marcas redondeadas y entrega por lotes con jitter (T10); repos privados opt-in (T16); respuesta en simulación independiente de la actividad (T9)                                                                                                                                                            | WebSockets en vivo (el test de 0 frames por `ingest` pasa a M5)                        | Cada amenaza T4, T9, T10, T16 y T29 con su test validado con mutación                                                                                                    | En pausa  |
+| M4   | Primera interfaz: hub y oficina web-app                                        | `apps/web`; `engine/hub` y `engine/three`; panel Lens; modo texto; i18n es/en; filtro pixel; assets de Kenney                                                                                                                                                                                                                                                                                                                | Editor visual; otros presets                                                           | La página pública de ejemplo se ve en los tres modos con datos ficticios, sin romper la CSP con Trusted Types                                                            | Pendiente |
+| M5   | Tiempo real                                                                    | WebSockets con Hibernation (ADR 0006), tickets, enlaces compartidos (ADR 0004) y "ver como visitante"                                                                                                                                                                                                                                                                                                                        | Eventos reales de GitHub                                                               | Los agentes reaccionan en directo a eventos sembrados; un socket de simulación recibe 0 frames en un `ingest`                                                            | Pendiente |
+| M6   | GitHub de verdad                                                               | Login con GitHub y sesión (cookies `__Host-`, CSRF, con su ADR), GitHub App sin `Contents`, webhooks con HMAC y extracción por lista blanca, sincronización inicial                                                                                                                                                                                                                                                          | Otros conectores                                                                       | Un evento real de un repo de prueba llega a la oficina en los tres modos, redactado según el modo                                                                        | Pendiente |
+| M7   | Recepción básica                                                               | Visitantes anónimos visibles y emotes predefinidos, con anti-abuso                                                                                                                                                                                                                                                                                                                                                           | Nombres de visitante y chat                                                            | Los visitantes se ven sin guardar IP, ubicación ni user-agent; los límites del plan Free se respetan bajo carga                                                          | Pendiente |
+| M8   | Lanzamiento                                                                    | Presupuesto de rendimiento, degradación según los límites del plan, releases con SBOM y SLSA, documentación de despliegue y autoalojamiento                                                                                                                                                                                                                                                                                  | Fase 1.5                                                                               | Despliegue en `*.workers.dev` y primera release firmada                                                                                                                  | Pendiente |
+
+**Siguiente tras el MVP:** Fase 1.5 (editor visual, YAML, exportación y borrado de cuenta,
+nombres de visitante).
+
+## M0: detalle
+
+### Lo que hace el Director en GitHub, en orden
+
+**Paso 1. CODEOWNERS ampliado.** El agente abre un PR que añade `/.claude/`, `/CLAUDE.md`,
+`/eslint.config.js`, `/docs/adr/` y `/tools/repo-checks/` a `.github/CODEOWNERS`. Tú:
+
+1. Revisa el PR y fusiónalo (o dile al Jefe "fusiona el #N").
+
+**Paso 2. Cuenta de máquina `javihub-bot` y su token.** Desde la web:
+
+1. Crea la cuenta `javihub-bot` con un correo propio (por ejemplo un alias tuyo); en su
+   perfil, indica que es una cuenta de máquina gestionada por `JaviHubProject`.
+2. En `javihub-bot`, activa el 2FA (Settings → Password and authentication).
+3. En `JaviHubProject/myzum` → Settings → Collaborators → Add people → `javihub-bot`, con
+   rol **Write** (nunca Maintain ni Admin).
+4. Acepta la invitación desde `javihub-bot`.
+5. En `javihub-bot` → Settings → Developer settings → Personal access tokens →
+   Fine-grained tokens → Generate new token:
+   - **Resource owner:** comprueba si aparece `JaviHubProject`. **Si no aparece**, para
+     y avisa al Jefe: los tokens fine-grained pueden no llegar a repos personales de otra
+     cuenta en los que solo eres colaborador, y elegir la alternativa (token clásico,
+     llevar el repo a una organización u otra) es una decisión del Director con su ADR.
+   - **Repository access:** Only select repositories → `myzum`.
+   - **Expiration:** 90 días.
+   - **Permisos del repo:** Contents (lectura y escritura), Pull requests (lectura y
+     escritura), Metadata (lectura, obligatorio), Actions y Checks (solo lectura, para
+     ver la CI). Nada más; en ningún caso Administration, Secrets ni Workflows.
+6. En el CT: inicia sesión con el token del bot (`gh auth login --with-token`) y fija en
+   el repo la identidad de los commits del bot (`git config user.name` y
+   `git config user.email`, con el correo `noreply` de `javihub-bot`).
+7. En el CT: cierra la sesión de `JaviHubProject` (`gh auth logout --user JaviHubProject`)
+   y **revoca su token** actual (`github_pat_11APWQ…`, caduca el 2027-12-11) en
+   Settings → Developer settings de `JaviHubProject`. Mientras ese token siga en el CT, el
+   agente puede actuar como tú y el paso 3 no protege nada.
+
+**Paso 3. Ruleset con aprobación de CODEOWNERS.** En `JaviHubProject/myzum` → Settings →
+Rules → Rulesets → `main` → Require a pull request before merging:
+
+1. Required approvals: **1**.
+2. Marca **Require review from Code Owners**.
+3. Marca **Dismiss stale pull request approvals when new commits are pushed** y
+   **Require approval of the most recent reviewable push**, para que un push del bot
+   después de tu aprobación no se cuele.
+4. Deja la bypass list vacía y guarda.
+
+**Paso 4. Prueba.** El agente, ya como `javihub-bot`, abre un PR de prueba. Comprueba
+que GitHub no deja fusionarlo (ni desde la web ni con `gh pr merge` del bot) hasta que
+tú lo apruebas. Luego se cierra sin fusionar.
+
+**Paso 5. Checklist.** Confirma en la web lo que el token del agente no puede leer y marca
+las casillas de `docs/github-checklist.md`: 2FA de `JaviHubProject`, Dependabot alerts y
+security updates, secret scanning y push protection, y los cuatro ajustes de Actions.
+Opcional: Settings → General → "Automatically delete head branches".
+
+### Lo que hace el Jefe (por PR, revisado por el Director)
+
+1. PR de CODEOWNERS (paso 1).
+2. PR de ADR retroactivos 0019–0023 (`docs/INVENTARIO.md`, sección 8) y del índice de
+   `docs/adr/README.md`.
+3. PR de documentación: el ADR 0016 dice "editor (M6) y login (M3)" (debe decir login en
+   M6 y editor en la Fase 1.5); los badges del README pasan a los reales de CI y
+   Scorecard.
+4. Tras el paso 4: actualizar el ADR 0017 (el ruleset pasa a ser el control de fondo; el
+   `ask` y CLAUDE.md quedan como defensa en profundidad) y el README ("token limitado a
+   este repositorio" pasa a ser verdad para la cuenta del bot).
