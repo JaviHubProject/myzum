@@ -21,11 +21,11 @@ texto describe bien la política, pero los controles técnicos solo cubren una p
 | 3   | Alta      | Falta `disableBypassPermissionsMode`; `settings.local.json` puede rebajar los permisos de la siguiente sesión                              | 2. Bypass              | Pendiente |
 | 4   | Media     | Ningún control impide a un puesto editar settings, puestos, skills, `CLAUDE.md`, `eslint.config.js`, `package.json` o `.git/hooks`         | 2. Bypass · 4. Puestos | Pendiente |
 | 5   | Media     | La comprobación de los commits de `qa` solo mira rutas: `setup.ts`, ejecución de tests, patrón ambiguo y escritura en la rama ajena        | 4. Puestos             | Pendiente |
-| 6   | Media     | Faltan rutas de secretos en el `deny` de Read (`.dev.vars.<entorno>`, `.env.<entorno>`, `gh`, `git-credentials`, wrangler, `secrets/`)     | 1. Secretos            | Pendiente |
+| 6   | Media     | Faltan rutas de secretos en el `deny` de Read (`.dev.vars.<entorno>`, `.env.<entorno>`, `gh`, `git-credentials`, wrangler, `secrets/`)     | 1. Secretos            | Corregido |
 | 7   | Media     | Las skills contradicen las paradas de `CLAUDE.md` (corregir hallazgos sin parar; abrir PR sin pedir permiso para el push)                  | 5. Coherencia          | Pendiente |
 | 8   | Media     | `desarrollador` puede tocar `.github/`, `.claude/` o `CLAUDE.md` si el encargo lo nombra, frente al encargo del Director del inventario    | 4. Puestos             | Pendiente |
 | 9   | Baja      | Los `deny` de force push se esquivan con `+rama`, `--force-with-lease`, `-f` al final; `--delete` libre                                    | 3. Publicación         | Pendiente |
-| 10  | Baja      | `docs/ROADMAP.md` publica el prefijo del PAT del Director                                                                                  | 1. Secretos            | Pendiente |
+| 10  | Baja      | `docs/ROADMAP.md` publica el prefijo del PAT del Director                                                                                  | 1. Secretos            | Corregido |
 | 11  | Baja      | El diff para el revisor va a un `/tmp` compartido y el nombre de la rama se sanea sin regla escrita                                        | 4. Puestos             | Pendiente |
 
 Notas informativas (bloque 5): un Documentador que no existe en `metricas.md` y

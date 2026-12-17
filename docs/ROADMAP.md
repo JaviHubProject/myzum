@@ -50,7 +50,7 @@ nombres de visitante).
    el repo la identidad de los commits del bot (`git config user.name` y
    `git config user.email`, con el correo `noreply` de `javihub-bot`).
 7. En el CT: cierra la sesión de `JaviHubProject` (`gh auth logout --user JaviHubProject`)
-   y **revoca su token** actual (`github_pat_11APWQ…`, caduca el 2027-12-11) en
+   y **revoca su token** actual (el que caduca el 2027-12-11) en
    Settings → Developer settings de `JaviHubProject`. Mientras ese token siga en el CT, el
    agente puede actuar como tú y el paso 3 no protege nada.
 

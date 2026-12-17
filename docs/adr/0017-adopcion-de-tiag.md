@@ -42,8 +42,17 @@ reglas no encajaban con este repo:
   `gh api` también preguntarán; es un coste aceptado, porque `gh pr view` y
   `gh pr checks` cubren lo habitual sin aviso.
 - **Lectura de secretos locales denegada a cualquier profundidad:**
-  `Read(**/.dev.vars)`, `Read(**/.env)` y `Read(**/.env.local)`, además de
-  `Read(./secrets/**)`. Los `.dev.vars.example` y `.env.example` siguen siendo legibles.
+  `Read(**/.dev.vars)`, `Read(**/.dev.vars.*)`, `Read(**/.env)`, `Read(**/.env.*)` y
+  `Read(**/secrets/**)`, más las credenciales del CT: `~/.config/gh/**`,
+  `~/.git-credentials` y la configuración OAuth de wrangler (`~/.config/.wrangler/config/`
+  y `~/.wrangler/config/`). Wrangler admite `.dev.vars.<entorno>` y `.env.<entorno>`, así
+  que no basta con el nombre exacto. Las reglas de permisos no admiten excepciones (un
+  `deny` gana siempre), así que los `*.example` también quedan fuera de la herramienta de
+  lectura; no son secretos y se leen con `cat` o en el editor. `.gitignore` ignora
+  `.dev.vars*` y `.env*` salvo `!*.example`.
+- **`gh auth`, `gh alias` y `gh extension` (y su alias `gh ext`) en `deny`.** `gh auth
+token` volcaría el token de Chito al contexto del agente; un alias de `gh` o una
+  extensión ejecutan cualquier subcomando con un texto que no coincide con las reglas.
 
 ## Alternativas consideradas
 

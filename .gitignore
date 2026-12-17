@@ -6,8 +6,10 @@ coverage/
 
 # Cloudflare / secretos locales (nunca al repo)
 .wrangler/
-.dev.vars
+.dev.vars*
 .env*
+# Las plantillas sin secretos sí se versionan (p. ej. apps/worker/.dev.vars.example)
+!*.example
 
 # Zips originales de terceros (se verifican por SHA-256, no se versionan)
 vendor/
