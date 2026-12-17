@@ -98,7 +98,7 @@ Las peticiones de visitantes no deben escribir en D1. Detalle y degradación en
 
 ## Estado actual
 
-- Fase 0 (cimientos) terminada. Siguiente: MVP en hitos M1–M8 (ver README).
+- Fase 0, M1 y M2 terminados (resumen en `docs/m2-resumen.md`). Siguiente: M3 (ver README).
 - Alcance del MVP: login con GitHub, página pública con los tres modos, hub, preset
   web-app en 3D, webhooks de la GitHub App y agentes en directo, recepción básica
   anónima. El editor visual, YAML import/export, export/borrado de cuenta y los nombres

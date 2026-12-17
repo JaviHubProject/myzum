@@ -22,7 +22,7 @@ cosa del dueño.
 
 ## Estado
 
-**Fase 0 (cimientos) terminada.** Siguiente: el MVP, por hitos.
+**Fase 0 (cimientos), M1 y M2 terminados** ([resumen de M2](docs/m2-resumen.md)). Siguiente: M3.
 
 | Hito | Contenido                                                                       |
 | ---- | ------------------------------------------------------------------------------- |
@@ -95,7 +95,8 @@ pnpm assets:fetch   # verifica el SHA-256 de cada pack
 pnpm assets:build   # genera apps/web/public/assets/kenney/
 ```
 
-`wrangler dev` y el servidor de desarrollo llegarán en el hito M2.
+Worker en local con tu propia config: [local/README.md](local/README.md)
+(`pnpm dev:worker` y `pnpm seed`).
 
 ## Seguridad y privacidad
 
