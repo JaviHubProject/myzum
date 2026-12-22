@@ -8,7 +8,7 @@
  *                    cuenta o de subdominio
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
@@ -84,7 +84,12 @@ if (!values.yes) {
 
 // Solo la primera vez, cuando aún no se sabe la dirección, se sube cerrado (todo da 421) y
 // después se abre. Desde entonces se sube directamente abierto: la web no se cae al actualizar.
-const saved = existsSync(HOST) ? readFileSync(HOST, 'utf8').trim() : '';
+let saved = '';
+try {
+  saved = readFileSync(HOST, 'utf8').trim();
+} catch {
+  // Aún no se ha desplegado nunca desde aquí.
+}
 const known = values.host ?? (isSafeHost(saved) ? saved : null);
 const host = known ?? hostFrom(deploy(''));
 if (!host) stop('No encuentro la dirección en la salida de Wrangler: repite con --host.');

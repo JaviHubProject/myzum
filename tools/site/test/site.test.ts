@@ -32,7 +32,8 @@ describe('site:build', () => {
     if (!built.ok) throw new Error(built.issues.join());
     built.page.page.title.es = '"><script>alert(1)</script> $& \'x';
     const html = withPreview('<head><title>Cargando…</title></head>', built.page);
-    expect(html).not.toMatch(/<script|content="">/);
+    expect(html.toLowerCase()).not.toContain('<script');
+    expect(html).not.toContain('content="">');
     expect(html).toContain(
       'content="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt; $&amp; &#39;x"',
     );
