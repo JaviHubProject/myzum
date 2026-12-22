@@ -38,7 +38,8 @@ export const cv = z.strictObject({
 });
 export type Cv = z.infer<typeof cv>;
 
-const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
+/** Basta con el trozo de en medio, `a@dominio.co`: así no hay nada que repetir ni que lo frene. */
+const EMAIL = /[^\s@]@[^\s@.]+\.[a-z]{2}/i;
 /** Nueve cifras o más seguidas, con espacios, puntos o guiones entre ellas. */
 const PHONE = /(?:\d[\s.()-]?){8}\d/;
 
