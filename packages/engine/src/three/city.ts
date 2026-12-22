@@ -616,6 +616,11 @@ export class City {
     return this.#nearest(origin, direction).tower;
   }
 
+  /** La hoja del proyector, según desde dónde se mira. */
+  aim(camera: Vector3, calm: boolean): void {
+    this.#projector.face(Math.atan2(camera.x, camera.z), calm);
+  }
+
   /** El rayo llega al proyector antes que a ninguna torre. */
   hitProjector(origin: Vector3, direction: Vector3): boolean {
     const { radius, top } = this.#projector.touch;

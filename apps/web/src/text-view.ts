@@ -94,13 +94,18 @@ export function textView(data: PublicPage, locale: Locale): HTMLElement {
       linkList(page.links, page.displayName, locale),
       cvDownload(page, locale),
     ),
-    cvSection(page, locale),
+    // Una sola columna para lo que se lee: la otra se queda fija al desplazarse.
     h(
-      'main',
-      { id: 'proyectos', tabindex: '-1' },
-      ...(projects.length
-        ? projects.map((p) => projectSection(p, locale))
-        : [h('p', { class: 'summary' }, s.noProjects)]),
+      'div',
+      { class: 'reading' },
+      cvSection(page, locale),
+      h(
+        'main',
+        { id: 'proyectos', tabindex: '-1' },
+        ...(projects.length
+          ? projects.map((p) => projectSection(p, locale))
+          : [h('p', { class: 'summary' }, s.noProjects)]),
+      ),
     ),
   );
 }

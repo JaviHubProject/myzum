@@ -515,8 +515,12 @@ main#proyectos {
   gap: 0.7rem;
 }
 
-.page .cv {
-  margin-bottom: 3rem;
+.reading .cv {
+  padding-top: clamp(2rem, 9vh, 6rem);
+}
+
+.reading .cv + main#proyectos {
+  padding-top: 3rem;
 }
 
 .cv h2 {
@@ -573,12 +577,17 @@ main#proyectos {
 
 .holos {
   top: calc(var(--w) * -1.36);
-  animation: holo-spin 24s linear infinite;
+  animation: holo-spin 9s linear -4.5s infinite;
 }
 
+/* Media vuelta, de canto a canto: así la hoja se ve siempre del derecho. */
 @keyframes holo-spin {
+  from {
+    transform: rotateY(-90deg);
+  }
+
   to {
-    transform: rotateY(360deg);
+    transform: rotateY(90deg);
   }
 }
 
@@ -604,7 +613,7 @@ main#proyectos {
   line-height: 1.25;
   color: #eafcff;
   background: linear-gradient(#0c3e68e0, #0a2254b0);
-  backface-visibility: hidden;
+  transform: translate(-50%, -50%);
 }
 
 .holo.sheet {
@@ -627,16 +636,8 @@ main#proyectos {
   line-height: 1.05;
 }
 
-.holo-0 {
-  transform: translate(-50%, -50%) translateZ(calc(var(--w) * 0.4));
-}
-
-.holo-1 {
-  transform: translate(-50%, -50%) rotateY(120deg) translateZ(calc(var(--w) * 0.4));
-}
-
-.holo-2 {
-  transform: translate(-50%, -50%) rotateY(240deg) translateZ(calc(var(--w) * 0.4));
+.holo[hidden] {
+  display: none;
 }
 
 .beam {
@@ -647,10 +648,6 @@ main#proyectos {
   height: calc(var(--w) * 1.9);
   background: linear-gradient(transparent, #6fe6ff66 40%, #dffaffd9);
   clip-path: polygon(0 0, 100% 0, 56% 100%, 44% 100%);
-}
-
-.beam-side {
-  transform: rotateY(90deg);
 }
 
 .card-stack {

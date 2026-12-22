@@ -21,7 +21,8 @@ const PANEL = { w: 23, h: 27.8, y: 36 } as const;
 /** Un A4 es más alto y más estrecho. */
 const SHEET = { w: 22.6, h: 32 } as const;
 const [W, H] = [608, 736];
-const FACES = 3;
+/** Páginas que se turnan en el holograma. */
+const MAX_PAGES = 4;
 const INK = '#eafcff';
 const GLOW = '#8ff0ff';
 
@@ -40,7 +41,6 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): strin
   return out;
 }
 
-/** Dibuja una cara. El texto solo se pinta en el lienzo: nunca llega a ser HTML. */
 /** La página del CV, teñida de la luz del proyector y con su filo. Llega cuando se descarga. */
 function sheet(url: string, ready: () => void): CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -72,6 +72,7 @@ function sheet(url: string, ready: () => void): CanvasTexture {
   return texture;
 }
 
+/** Dibuja una página. El texto solo se pinta en el lienzo: nunca llega a ser HTML. */
 function paint(page: HoloPage, ready: () => void): CanvasTexture {
   if ('image' in page) return sheet(page.image, ready);
   const canvas = document.createElement('canvas');
@@ -137,10 +138,21 @@ function fade(): CanvasTexture {
   return new CanvasTexture(canvas);
 }
 
+/**
+ * Una sola hoja que gira sobre su eje. Se ve siempre del derecho: al ponerse de canto cambia de lado
+ * y pasa a la página siguiente. `angle` es lo girado y `view`, desde dónde se mira.
+ */
+export function sheetTurn(angle: number, view: number, pages: number) {
+  const half = Math.round((angle - view) / Math.PI);
+  return { rotation: angle - half * Math.PI, page: ((half % pages) + pages) % pages };
+}
+
 /** El proyector del centro: un haz hacia arriba con el CV girando dentro. */
 export class Projector {
   readonly group = new Group();
-  readonly #spin = new Group();
+  readonly #sheet: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  readonly #textures: CanvasTexture[];
+  #angle = 0;
   readonly #see: { material: MeshBasicMaterial; opacity: number }[] = [];
 
   /** Zona que cuenta como tocar el proyector. */
@@ -173,33 +185,32 @@ export class Projector {
     beam(15, 1.7, PANEL.y + PANEL.h * 0.45, 0.34);
     beam(4, 1, PANEL.y - 6, 0.5);
 
-    // Con pocas páginas se repiten: el holograma siempre tiene todas sus caras.
-    const textures = pages.slice(0, FACES).map((p) => paint(p, ready));
+    this.#textures = pages.slice(0, MAX_PAGES).map((p) => paint(p, ready));
     const face = pages.some((p) => 'image' in p) ? SHEET : PANEL;
-    const apart = face.w / (2 * Math.tan(Math.PI / FACES)) + 0.6;
-    for (let i = 0; i < FACES && textures.length; i++) {
-      const map = textures[i % textures.length] ?? null;
-      const front = new MeshBasicMaterial({
-        map,
-        transparent: true,
-        depthWrite: false,
-        fog: false,
-      });
-      const panel = new Mesh(new PlaneGeometry(face.w, face.h), front);
-      const turn = (i / FACES) * Math.PI * 2;
-      panel.position.set(Math.sin(turn) * apart, PANEL.y, Math.cos(turn) * apart);
-      panel.rotation.y = turn;
-      panel.renderOrder = 2;
-      this.#see.push({ material: front, opacity: 1 });
-      this.#spin.add(panel);
-    }
-    this.group.add(this.#spin);
+    const material = new MeshBasicMaterial({
+      map: this.#textures[0] ?? null,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+    });
+    this.#sheet = new Mesh(new PlaneGeometry(face.w, face.h), material);
+    this.#sheet.position.y = PANEL.y;
+    this.#sheet.renderOrder = 2;
+    this.#see.push({ material, opacity: 1 });
+    this.group.add(this.#sheet);
   }
 
-  /** `turn` en radianes: una vuelta cada 24 segundos. */
+  /** `time` en segundos: una vuelta cada 24. */
   tick(time: number): void {
-    this.#spin.rotation.y = time * 0.26;
-    this.#spin.position.y = Math.sin(time * 0.8) * 0.5;
+    this.#angle = time * 0.26;
+    this.#sheet.position.y = PANEL.y + Math.sin(time * 0.8) * 0.5;
+  }
+
+  /** `view`: desde qué lado se mira. Quieta (`calm`), la hoja está siempre de frente. */
+  face(view: number, calm: boolean): void {
+    const { rotation, page } = sheetTurn(calm ? view : this.#angle, view, this.#textures.length);
+    this.#sheet.rotation.y = rotation;
+    this.#sheet.material.map = this.#textures[page] ?? null;
   }
 
   /** De 0 (apagado, al abrir una torre) a 1. */
