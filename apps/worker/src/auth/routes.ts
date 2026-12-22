@@ -1,8 +1,9 @@
 import type { Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { CookieOptions } from 'hono/utils/cookie';
-import { NO_STORE, notFound } from '../app.ts';
-import type { Env, ErrorBody } from '../app.ts';
+import { NO_STORE, notFound } from '../base.ts';
+import type { Env } from '../app.ts';
+import type { ErrorBody } from '../base.ts';
 import { accountForGithub, slugOfAccount } from '../db/index.ts';
 import { authorizeUrl, identify, isCode, isTrip, newTrip } from './github.ts';
 import type { GithubApp } from './github.ts';

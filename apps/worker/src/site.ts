@@ -1,6 +1,6 @@
 import { pageSlug } from '@myzum/shared';
-import { createBase, notFound, PUBLIC_PAGE_CACHE } from './app.ts';
-import type { BaseEnv } from './app.ts';
+import { createBase, notFound, PUBLIC_PAGE_CACHE } from './base.ts';
+import type { BaseEnv } from './base.ts';
 
 /** Bindings del sitio personal (ADR 0027): ni D1, ni Durable Objects, ni secretos. */
 export interface SiteEnv extends BaseEnv {

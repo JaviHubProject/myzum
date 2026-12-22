@@ -1,7 +1,8 @@
 import { exports } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.ts';
-import type { ErrorBody, Env } from '../src/app.ts';
+import type { Env } from '../src/app.ts';
+import type { ErrorBody } from '../src/base.ts';
 
 const ENV: Partial<Env> = { ALLOWED_HOSTS: 'myzum.test' };
 
