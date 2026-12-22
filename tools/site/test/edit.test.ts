@@ -194,6 +194,10 @@ describe('editor en tu equipo', () => {
     expect(await post({ ...good, Origin: 'http://malo.example' })).toBe(403);
     expect(await post({ ...good, 'X-Myzum-CSRF': 'x' })).toBe(403);
     expect(await post({ ...good, 'If-Match': '"1"' })).toBe(409);
+    // Cambiar solo el PDF también obliga a volver a enseñarlo.
+    writeFileSync(join(dir, 'ada.cv.pdf'), 'otro');
+    expect(await post(good)).toBe(409);
+    rmSync(join(dir, 'ada.cv.pdf'));
     expect(starts).toBe(0);
     expect(await post(good)).toBe(202);
     // Un doble clic no publica dos veces.

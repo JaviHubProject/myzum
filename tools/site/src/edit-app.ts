@@ -179,9 +179,14 @@ export function createEditor(file: string, dist: string, publisher?: Publisher) 
     const inPdf = cv && 'doc' in cv ? cv.doc.text.split(/[\n\f]/) : [];
     return [...publicText(built.page), ...inPdf].map(printable).filter((line) => line.trim());
   };
+  /** Lo que se publica es la página y su PDF: si cambia cualquiera de los dos, es otra versión. */
+  const shown = (): number => {
+    const both = [file, pdf].map((f) => (existsSync(f) ? readFileSync(f).toString('latin1') : ''));
+    return revisionOf(JSON.stringify(both));
+  };
   app.get('/api/my/publish', (c) => {
     if (!publisher) return c.notFound();
-    const { revision } = read();
+    const revision = shown();
     const text = outgoing();
     const contacts = text.some((line) => contactsIn(line).length > 0);
     const [state, current] = [publisher.state(), publisher.current()];
@@ -190,7 +195,7 @@ export function createEditor(file: string, dist: string, publisher?: Publisher) 
   app.post('/api/my/publish', (c) => {
     if (!publisher) return c.notFound();
     // Se publica justo lo que se ha enseñado: si ha cambiado entre medias, se vuelve a enseñar.
-    if (c.req.header('If-Match') !== `"${read().revision}"`) {
+    if (c.req.header('If-Match') !== `"${shown()}"`) {
       return c.json({ error: 'stale' }, 409, NO_STORE);
     }
     if (publisher.state() !== 'working') publisher.start();
