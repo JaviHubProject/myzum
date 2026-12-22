@@ -73,6 +73,9 @@ interface Strings {
   cv: {
     open: string;
     close: string;
+    download: string;
+    of: (name: string) => string;
+    sheet: (page: number, name: string) => string;
     now: string;
     experience: string;
     education: string;
@@ -213,6 +216,10 @@ export const STRINGS: Record<Locale, Strings> = {
     cv: {
       open: 'Ver mi CV',
       close: 'Cerrar',
+      download: 'Descargar PDF',
+      of: (name) => `CV de ${name}`,
+      sheet: (page, name) =>
+        `Página ${page} del CV de ${name}. El texto está en el PDF descargable.`,
       now: 'hoy',
       experience: 'Experiencia',
       education: 'Formación',
@@ -357,6 +364,10 @@ export const STRINGS: Record<Locale, Strings> = {
     cv: {
       open: 'See my CV',
       close: 'Close',
+      download: 'Download PDF',
+      of: (name) => `${name}’s CV`,
+      sheet: (page, name) =>
+        `Page ${page} of ${name}’s CV. Its text is in the PDF you can download.`,
       now: 'today',
       experience: 'Experience',
       education: 'Education',

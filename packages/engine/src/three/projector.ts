@@ -12,15 +12,14 @@ import {
 } from 'three';
 import type { Builder } from './builder.ts';
 
-/** Una cara del holograma: ya traducida y lista para pintar. */
-export interface HoloPage {
-  title: string;
-  lines: readonly string[];
-}
+/** Una cara del holograma: un texto ya traducido, o una página del CV en imagen de esta web. */
+export type HoloPage = { title: string; lines: readonly string[] } | { image: string };
 
 /** Alto de la peana; el haz sale de aquí. */
 const BASE = 4.6;
 const PANEL = { w: 23, h: 27.8, y: 36 } as const;
+/** Un A4 es más alto y más estrecho. */
+const SHEET = { w: 22.6, h: 32 } as const;
 const [W, H] = [608, 736];
 const FACES = 3;
 const INK = '#eafcff';
@@ -42,7 +41,39 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): strin
 }
 
 /** Dibuja una cara. El texto solo se pinta en el lienzo: nunca llega a ser HTML. */
-function paint(page: HoloPage): CanvasTexture {
+/** La página del CV, teñida de la luz del proyector y con su filo. Llega cuando se descarga. */
+function sheet(url: string, ready: () => void): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [1240, Math.round((1240 * SHEET.h) / SHEET.w)];
+  const ctx = canvas.getContext('2d');
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 8;
+  const image = new Image();
+  image.onload = () => {
+    if (!ctx) return;
+    const { width, height } = canvas;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    const k = Math.min(width / image.width, height / image.height);
+    const [w, h] = [image.width * k, image.height * k];
+    ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = '#c4f5ff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = GLOW;
+    ctx.lineWidth = 14;
+    ctx.strokeRect(7, 7, width - 14, height - 14);
+    texture.needsUpdate = true;
+    ready();
+  };
+  image.src = url;
+  return texture;
+}
+
+function paint(page: HoloPage, ready: () => void): CanvasTexture {
+  if ('image' in page) return sheet(page.image, ready);
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -115,8 +146,11 @@ export class Projector {
   /** Zona que cuenta como tocar el proyector. */
   readonly touch: { radius: number; top: number };
 
-  /** `size` crece con la ciudad, para que las torres de fuera no lo tapen. */
-  constructor(pages: readonly HoloPage[], size: number) {
+  /**
+   * `size` crece con la ciudad, para que las torres de fuera no lo tapen. `ready` avisa de que ha
+   * llegado una página y hay que volver a dibujar.
+   */
+  constructor(pages: readonly HoloPage[], size: number, ready: () => void) {
     this.group.scale.setScalar(size);
     this.touch = { radius: PANEL.w * 0.62 * size, top: (PANEL.y + PANEL.h / 2) * size };
     const beam = (top: number, bottom: number, height: number, opacity: number) => {
@@ -140,8 +174,9 @@ export class Projector {
     beam(4, 1, PANEL.y - 6, 0.5);
 
     // Con pocas páginas se repiten: el holograma siempre tiene todas sus caras.
-    const textures = pages.map(paint);
-    const apart = PANEL.w / (2 * Math.tan(Math.PI / FACES)) + 0.6;
+    const textures = pages.map((p) => paint(p, ready));
+    const face = pages.some((p) => 'image' in p) ? SHEET : PANEL;
+    const apart = face.w / (2 * Math.tan(Math.PI / FACES)) + 0.6;
     for (let i = 0; i < FACES && textures.length; i++) {
       const map = textures[i % textures.length] ?? null;
       const front = new MeshBasicMaterial({
@@ -150,7 +185,7 @@ export class Projector {
         depthWrite: false,
         fog: false,
       });
-      const panel = new Mesh(new PlaneGeometry(PANEL.w, PANEL.h), front);
+      const panel = new Mesh(new PlaneGeometry(face.w, face.h), front);
       const turn = (i / FACES) * Math.PI * 2;
       panel.position.set(Math.sin(turn) * apart, PANEL.y, Math.cos(turn) * apart);
       panel.rotation.y = turn;

@@ -28,13 +28,28 @@ edificios bajos y sin nombre.
 - Las fechas son un año o un año y un mes, nunca un día.
 - Sale por la misma lista blanca que lo demás, campo a campo.
 
-**Cómo se enseña.** El holograma lleva lo justo y es decorativo. Quien quiera leerlo pulsa el
+**El PDF.** El Director quiere su CV de verdad, para leerlo y descargarlo. En el sitio personal es
+`local/<nombre>.cv.pdf`, junto a su `.myzum.yaml`.
+
+- **No se publica el archivo original, sino una copia dibujada de nuevo** con Poppler, que está en
+  cualquier Linux. Así no sale nada que no se vea: código, adjuntos, metadatos o textos borrados que
+  siguen dentro de una versión anterior. A cambio, los enlaces de dentro dejan de ser pulsables.
+- Se rechaza si pesa más de 3 MB, pasa de 4 páginas, tiene contraseña o `pdfinfo` ve código.
+- Si lleva un correo o un teléfono se avisa antes de preguntar. No se bloquea: decide su dueño.
+- Las direcciones, `/cv/<slug>/cv.pdf` y `/cv/<slug>/<página>.png`, salen del slug y de un número;
+  nadie las escribe. El PDF va siempre como descarga, y lo que se lee en la web son imágenes.
+
+**Cómo se enseña.** Con PDF, el holograma y la ficha enseñan el PDF, y lo escrito queda en el modo
+texto. Sin PDF, el holograma lleva lo justo y es decorativo. Quien quiera leerlo pulsa el
 proyector o el botón "Ver mi CV" y lo abre como texto. En el modo texto está siempre. El
 holograma se pinta en un lienzo: lo escrito por el dueño nunca llega a ser HTML.
 
 ## Alternativas consideradas
 
-- **Subir un PDF:** suele llevar datos de contacto y metadatos, y no se puede redactar.
+- **Publicar el PDF tal cual:** puede llevar metadatos, código o versiones anteriores con datos ya
+  borrados.
+- **Pintar el PDF en el navegador de quien visita:** otra dependencia grande y otro analizador
+  expuesto, para algo que se puede hacer una vez antes de publicar.
 - **Girar solo la torre y no su oficina:** el suelo de la oficina sobresalía por las esquinas.
 - **Repartir los proyectos entre todos los anillos:** más vistoso con pocos, pero añadir uno movería
   a los demás de sitio.
@@ -52,6 +67,9 @@ holograma se pinta en un lienzo: lo escrito por el dueño nunca llega a ser HTML
 - `packages/shared/test/cv.test.ts`: los campos de contacto se rechazan, y se avisa de los que van
   dentro de un texto.
 - `tools/site/test/site.test.ts`: se enseña todo el texto antes de publicar.
+- `tools/site/test/document.test.ts`: la copia no lleva código ni nada oculto. Las partes que
+  necesitan Poppler solo se ejecutan donde está instalado; la CI puede no tenerlo.
+- `apps/worker/test/site.test.ts`: rutas del CV, tipos y descarga.
 - `packages/engine/test/district.test.ts`: de 1 a 50 torres, sin pisarse, en tierra firme y sin
   cambiar de anillo.
 - `apps/worker/test/public-route.test.ts`: solo sale lo de la lista blanca.

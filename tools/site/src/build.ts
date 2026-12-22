@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contactsIn } from '@myzum/shared';
+import { documentOf, drawPages, readDocument } from './document.ts';
 import { buildPage, publicText, withPreview } from './pages.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -43,12 +44,31 @@ for (const file of files) {
     const { slug } = built.page.page;
     if (slugs.includes(slug)) stop(`${basename(file)}: el slug "${slug}" está repetido.`);
     slugs.push(slug);
+    const pdf = documentOf(file);
+    const copy = join(PAGES, `${slug}.cv.pdf`);
+    const doc = pdf !== file && existsSync(pdf) ? readDocument(pdf, copy) : null;
+    if (doc && !doc.ok) stop(`${basename(pdf)}: ${doc.why}.`);
+    if (doc?.ok) {
+      built.page.page.cvFile = { pages: doc.pages };
+      const drawn = drawPages(copy, doc.pages, (n) => join(PAGES, `${slug}.cv-${n}.png`));
+      if (!drawn) stop(`${basename(pdf)}: no se han podido pintar sus páginas.`);
+    }
     writeFileSync(join(PAGES, `${slug}.json`), JSON.stringify(built.page));
     writeFileSync(join(PAGES, `${slug}.html`), withPreview(shell, built.page));
     console.log(`✔ /p/${slug}, modo ${built.page.mode}`);
     for (const line of publicText(built.page)) console.log(`    ${line}`);
     for (const where of contactsIn(built.page.page.cv)) {
       console.log(`    ⚠ ${where} parece llevar un correo o un teléfono, y lo verá cualquiera.`);
+    }
+    if (doc?.ok) {
+      console.log(
+        `    CV en PDF: ${basename(pdf)}, ${doc.pages} pág. Cualquiera podrá descargarlo.`,
+      );
+      if (doc.contacts) {
+        console.log(
+          '    ⚠ EL PDF LLEVA UN CORREO O UN TELÉFONO. Una vez descargado no se puede retirar.',
+        );
+      }
     }
     if (built.hidden) {
       console.log(

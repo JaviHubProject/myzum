@@ -70,6 +70,7 @@ export function openCity(o: CityOptions): CityView {
     accent: o.theme.accent,
     looks: o.towers,
     cv: o.cv,
+    onChange: () => (stage.dirty = true),
     time: o.theme.time,
   });
   stage.daylight(DAYLIGHT[o.theme.time]);

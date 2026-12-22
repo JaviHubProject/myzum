@@ -123,6 +123,9 @@ pnpm site:login                                             # tu sesión de Clou
 pnpm site:deploy                                            # enseña qué se publica y pregunta
 ```
 
+Para que el proyector enseñe tu CV, deja el PDF como `local/mi-portfolio.cv.pdf` (necesita
+`poppler-utils`). Será público: si lleva tu correo o tu teléfono, `site:deploy` te avisa.
+
 Si la cuenta es nueva, entra antes una vez en Cloudflare → Workers & Pages para que te dé tu
 subdominio. Queda en `https://myzum-portfolio.<tu-subdominio>.workers.dev`. Para cambiar algo, edita el archivo y
 repite `pnpm site:deploy`. Con `pnpm site:deploy --dry-run` se comprueba todo sin subir nada.

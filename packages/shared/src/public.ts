@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { agentOverride, LIMITS, pageTheme, projectId, roomOverride } from './config/v1.ts';
-import { cv } from './cv.ts';
+import { cv, cvFile } from './cv.ts';
 import { pageSlug } from './ids.ts';
 import { pageLinks, projectLinks, stack } from './links.ts';
 import { towerLook } from './looks.ts';
@@ -39,6 +39,8 @@ export const publicPage = z.strictObject({
     tagline: localizedText(160).optional(),
     links: pageLinks.optional(),
     cv: cv.optional(),
+    /** Hay un PDF del CV para leer y descargar. */
+    cvFile: cvFile.optional(),
     theme: pageTheme,
     /** Modo por defecto de la página. El de cada visita es `mode` (ADR 0015). */
     defaultMode: visitorMode,

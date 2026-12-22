@@ -223,6 +223,10 @@ describe('visita', () => {
       expect(await text(page, 'dialog[open]')).toContain('Empresa Ficticia');
       await page.keyboard.press('Escape');
       expect(await page.locator('dialog[open]').count()).toBe(0);
+      // Y con el ratón: el botón tiene que recibir el clic.
+      await page.click('.cv-open');
+      await page.click('.cv-close');
+      expect(await page.locator('dialog[open]').count()).toBe(0);
     }
     expect(await page.locator('.holo').count()).toBe(3);
     await page.click('.top .seg >> text=Texto');

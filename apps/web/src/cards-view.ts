@@ -1,7 +1,7 @@
 import type { Locale, PublicPage, PublicProject } from '@myzum/shared';
 import type { Activity } from './activity.ts';
 import { cvDialog, holoPages } from './cv.ts';
-import { h } from './dom.ts';
+import { cvImage, h } from './dom.ts';
 import { linkList, paintHealth } from './extras.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 import { officeOf } from './office.ts';
@@ -82,12 +82,9 @@ export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
   const faces = [0, 1, 2].flatMap((i) => {
     const page = pages[i % pages.length];
     if (!page) return [];
-    return h(
-      'div',
-      { class: `holo holo-${i}` },
-      h('strong', {}, page.title),
-      ...page.lines.map((line) => h('p', {}, line)),
-    );
+    const own = { class: `holo holo-${i}${'image' in page ? ' sheet' : ''}` };
+    if ('image' in page) return h('div', own, cvImage(data.page.slug, (i % pages.length) + 1, ''));
+    return h('div', own, h('strong', {}, page.title), ...page.lines.map((l) => h('p', {}, l)));
   });
   const projector = h(
     'div',

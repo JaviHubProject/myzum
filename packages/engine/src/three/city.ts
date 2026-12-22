@@ -208,6 +208,8 @@ export interface CityOptions {
   looks: readonly TowerLook[];
   time: CityTime;
   cv: readonly HoloPage[];
+  /** Ha cambiado algo por su cuenta: hay que volver a dibujar. */
+  onChange: () => void;
 }
 
 interface Daylight {
@@ -288,7 +290,7 @@ export class City {
     };
     this.towers = district.parcels.map((p, i) => this.#tower(p, i, o, rng));
     this.#ground(district, o, rng);
-    this.#projector = new Projector(o.cv, 1 + (district.rings.length - 1) * 0.42);
+    this.#projector = new Projector(o.cv, 1 + (district.rings.length - 1) * 0.42, o.onChange);
     this.group.add(this.#projector.group);
     this.#life(district, rng);
   }

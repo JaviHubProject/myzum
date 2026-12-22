@@ -453,12 +453,61 @@ main#proyectos {
   background: #0b2440;
 }
 
+/* En la ciudad, lo que flota no recibe clics; la ficha, sí. */
+.city > .cv-box {
+  pointer-events: auto;
+}
+
 .cv-box::backdrop {
   background: #050a18b3;
 }
 
-.cv-close {
-  float: right;
+.cv-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  justify-content: flex-end;
+  margin: -1rem -1rem 1rem;
+  padding: 0.6rem;
+  border-radius: 1rem;
+  background: #0b2440;
+}
+
+.cv-download {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.8rem;
+  padding: 0 1.3rem;
+  border-radius: 1.4rem;
+  font-weight: 700;
+  color: #06283f;
+  text-decoration: none;
+  background: #8ff0ff;
+}
+
+.cv-box:has(.cv-sheets) {
+  width: min(60rem, calc(100vw - 1.5rem));
+  padding: 1.5rem;
+}
+
+.cv-sheets {
+  display: grid;
+  gap: 1rem;
+}
+
+.cv-sheets h2 {
+  font-size: 1.4rem;
+}
+
+.cv-sheets img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.3rem;
+  background: #fff;
 }
 
 .cv {
@@ -556,6 +605,21 @@ main#proyectos {
   color: #eafcff;
   background: linear-gradient(#0c3e68e0, #0a2254b0);
   backface-visibility: hidden;
+}
+
+.holo.sheet {
+  width: calc(var(--w) * 1.02);
+  height: calc(var(--w) * 1.42);
+  padding: 0;
+  background: #cdf7ff;
+}
+
+.holo.sheet img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
 }
 
 .holo strong {

@@ -1,6 +1,7 @@
 import type { PublicPage } from '@myzum/shared';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { cvDialog, cvSection, dateText, holoPages } from '../src/cv.ts';
+import { cvDialog, cvDownload, cvSection, dateText, holoPages } from '../src/cv.ts';
+import { cvImage, cvUrl } from '../src/dom.ts';
 import { asFake, fakeDocument } from './fake-dom.ts';
 
 beforeAll(() => void vi.stubGlobal('document', fakeDocument));
@@ -37,8 +38,9 @@ describe('CV', () => {
 
   it('con CV reparte lo importante entre las caras, en el idioma de quien mira', () => {
     const [who, work, know] = holoPages(page(CV), 'en');
+    if (!work || !('lines' in work)) throw new Error('falta la experiencia');
     expect(who).toEqual({ title: 'Ada Demo', lines: ['Secure development', 'Software pequeño'] });
-    expect(work?.lines[0]).toBe('Desarrolladora · Ficticia · Oct 2022 – today');
+    expect(work.lines[0]).toBe('Desarrolladora · Ficticia · Oct 2022 – today');
     expect(know).toEqual({
       title: 'Skills',
       lines: ['Docker · OAuth', 'Ingeniería · Uni Ficticia'],
@@ -58,6 +60,28 @@ describe('CV', () => {
     }
     expect(text).toContain(EVIL);
     expect(asFake(cvSection(page(CV), 'es')!).all((e) => e.tag === 'img')).toEqual([]);
+  });
+
+  it('con PDF, el proyector y la ficha enseñan el PDF, y se puede descargar', () => {
+    const own = { ...page(CV), cvFile: { pages: 2 } };
+    expect(holoPages(own, 'es')).toEqual([{ image: '/cv/ada/1.png' }, { image: '/cv/ada/2.png' }]);
+    const box = asFake(cvDialog(own, 'es')!.dialog);
+    expect(box.all((e) => e.tag === 'img').map((e) => e.attrs['src'])).toEqual([
+      '/cv/ada/1.png',
+      '/cv/ada/2.png',
+    ]);
+    expect(box.all((e) => e.tag === 'a').map((e) => e.attrs['href'])).toEqual(['/cv/ada/cv.pdf']);
+    // En modo texto, lo escrito y el enlace.
+    expect(asFake(cvDownload(own, 'es')!).attrs['href']).toBe('/cv/ada/cv.pdf');
+    expect(cvDownload(page(CV), 'es')).toBeNull();
+  });
+
+  it('las direcciones del CV solo salen de un slug y un número válidos', () => {
+    for (const slug of ['', '..', '//evil.test', 'ada/../x', 'ADA', 'a b c']) {
+      expect(() => cvUrl(slug), slug).toThrow();
+      expect(() => cvImage(slug, 1, ''), slug).toThrow();
+    }
+    for (const n of [0, -1, 1.5, NaN]) expect(() => cvUrl('ada', n)).toThrow();
   });
 
   it('las fechas no se mueven de mes por la zona horaria', () => {

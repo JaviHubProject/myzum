@@ -33,5 +33,21 @@ export function createSite() {
     return c.body(file.body, 200, { 'Content-Type': 'application/json', ...PUBLIC_PAGE_CACHE });
   });
 
+  // El CV: el PDF, siempre como descarga, y sus páginas en imagen. Mismo cuidado con la ruta.
+  app.get('/cv/:slug/:file', async (c) => {
+    const slug = pageSlug.safeParse(c.req.param('slug'));
+    const page = /^([1-4])\.png$/.exec(c.req.param('file'))?.[1];
+    const pdf = c.req.param('file') === 'cv.pdf';
+    if (!slug.success || (!page && !pdf)) return notFound(c);
+    const path = `/pages/${slug.data}.cv${page ? `-${page}.png` : '.pdf'}`;
+    const file = await c.env.ASSETS.fetch(new URL(path, c.req.url));
+    if (!file.ok || !file.body) return notFound(c);
+    return c.body(file.body, 200, {
+      ...PUBLIC_PAGE_CACHE,
+      'Content-Type': page ? 'image/png' : 'application/pdf',
+      ...(pdf && { 'Content-Disposition': `attachment; filename="cv-${slug.data}.pdf"` }),
+    });
+  });
+
   return app;
 }

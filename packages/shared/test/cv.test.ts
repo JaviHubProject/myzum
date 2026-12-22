@@ -44,7 +44,7 @@ describe('CV (ADR 0031)', () => {
 
   it('tiene topes, y no admite texto invisible ni bidireccional', () => {
     expect(cv.safeParse({ experience: Array(9).fill(job) }).success).toBe(false);
-    expect(cv.safeParse({ skills: Array(25).fill('x') }).success).toBe(false);
+    expect(cv.safeParse({ skills: Array(41).fill('x') }).success).toBe(false);
     expect(cv.safeParse({ headline: { es: 'a\u202Eb' } }).success).toBe(false);
   });
 });

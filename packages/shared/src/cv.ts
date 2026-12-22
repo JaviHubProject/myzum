@@ -14,7 +14,7 @@ export const cvDate = z
 export const cv = z.strictObject({
   /** En una línea: a qué te dedicas. */
   headline: localizedText(80).optional(),
-  about: localizedText(400).optional(),
+  about: localizedText(800).optional(),
   experience: z
     .array(
       z.strictObject({
@@ -23,7 +23,7 @@ export const cv = z.strictObject({
         from: cvDate,
         /** Si falta, es donde estás ahora. */
         to: cvDate.optional(),
-        text: localizedText(240).optional(),
+        text: localizedText(1200).optional(),
       }),
     )
     .max(8)
@@ -34,9 +34,15 @@ export const cv = z.strictObject({
     )
     .max(6)
     .optional(),
-  skills: z.array(safeText(30)).max(24).optional(),
+  skills: z.array(safeText(40)).max(40).optional(),
 });
 export type Cv = z.infer<typeof cv>;
+
+/** Páginas que puede tener el CV en PDF. */
+export const CV_PAGES = 4;
+/** El PDF del CV, si lo hay. Sus direcciones se deducen del slug: nunca las escribe nadie. */
+export const cvFile = z.strictObject({ pages: z.number().int().min(1).max(CV_PAGES) });
+export type CvFile = z.infer<typeof cvFile>;
 
 /** Basta con el trozo de en medio, `a@dominio.co`: así no hay nada que repetir ni que lo frene. */
 const EMAIL = /[^\s@]@[^\s@.]+\.[a-z]{2}/i;
