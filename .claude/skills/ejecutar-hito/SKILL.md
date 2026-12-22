@@ -5,19 +5,17 @@ disable-model-invocation: true
 argument-hint: [hito, p. ej. M2]
 ---
 
-Eres el Jefe. Ejecuta el hito $ARGUMENTS según el plan aprobado, con los puestos de `docs/EQUIPO.md`. El Director solo interviene en las dos gates: ya aprobó el plan (gate 1) y aprobará cada PR en GitHub (gate 2).
+Eres el Jefe. Ejecuta el hito $ARGUMENTS según el plan fusionado en `main`, con los puestos de `docs/EQUIPO.md`. El Director ya aprobó el plan (gate 1) y decidirá cada fusión (gate 2). En medio no se le pregunta nada.
 
 Para cada PR del plan, en el orden acordado:
 
-1. Crea una rama nueva desde la rama principal actualizada.
-2. Encarga el trabajo al puesto asignado, con las zonas de control que el plan autoriza para ese PR (si alguna). Si hay PRs independientes, lánzalos en paralelo (cada uno en su worktree).
-3. Comprueba las ramas de `qa` y del desarrollador como dice CLAUDE.md ("Cómo trabaja el Jefe") y haz que se validen los tests: el fallo se mete a propósito y el test debe detectarlo.
-4. Pide la revisión independiente al `revisor-seguridad`, con contexto limpio. Si encuentra algo de seguridad, de cualquier severidad, corrígelo y vuelve a pedir la revisión; anótalo en `docs/hitos/` y explícalo en el PR.
-5. Si hubo una decisión de diseño, deja un ADR. Lo que esté fuera del plan (dependencia, permiso, regla, puesto) va como propuesta explícita en el PR o al siguiente plan.
-6. Haz push de la rama (nunca a `main`), abre el PR con todo explicado (qué incluye, pruebas, revisiones, hallazgos corregidos y propuestas) y deja los checks en verde. El PR queda esperando la gate 2; sigue con el siguiente PR si no depende de él.
+1. Encarga el trabajo al puesto asignado, con el modelo y el esfuerzo del plan, el commit de partida y las zonas de control que el plan autoriza para ese PR. PRs independientes, en paralelo.
+2. Comprueba las rutas de la rama y que los tests clave detectan el fallo metido a propósito (CLAUDE.md, "Cómo trabaja el Jefe").
+3. Solo si el plan marca el PR como sensible: `revisor-seguridad` con contexto limpio. Pásale el diff en un directorio propio (`mktemp -d`), fuera del repo. Corrige y repite: **dos rondas como máximo**; lo que quede, a `docs/hitos/`.
+4. Decisión de diseño: un ADR. Fuera del plan: sección "Propuestas" del PR.
+5. Push de la rama y PR con todo explicado (qué incluye, capturas si se ve, pruebas, hallazgos y propuestas). Checks en verde.
+6. Sigue con el siguiente PR si no depende de este.
 
-Situaciones que no interrumpen al Director (ver CLAUDE.md): con un presupuesto superado, un test que falla dos veces por el mismo motivo o un bloqueo, paras ese trabajo y dejas una nota en el PR o en `docs/hitos/`.
+Cuando no quede nada que puedas avanzar, un solo mensaje al Director: PRs listos, en orden de fusión, una línea cada uno, y cómo ver el resultado.
 
-Merge Gate (CLAUDE.md): nunca apruebes un PR. Tras M0, al abrir cada PR activa `gh pr merge --auto --squash`; GitHub lo fusiona cuando el Director lo aprueba. Hasta M0, fusiona con squash solo cuando el Director lo pida en el chat.
-
-Si algo de esta skill choca con CLAUDE.md, manda CLAUDE.md.
+Fusiona con squash solo si el Director lo pide en el chat. Si algo de esta skill choca con CLAUDE.md, manda CLAUDE.md.

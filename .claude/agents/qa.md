@@ -1,8 +1,10 @@
 ---
 name: qa
-description: Revisa y amplía los tests de un PR y valida con mutación que los tests clave detectan el fallo que dicen cubrir. Trabaja en su propio worktree desechable y solo entrega commits que tocan archivos de test. Úsalo después de cada implementación y antes de abrir el PR.
+description: Revisa y amplía los tests de un PR y valida con mutación que los tests clave detectan el fallo que dicen cubrir. Trabaja en su propio worktree desechable y solo entrega commits que tocan archivos de test. Úsalo cuando el plan lo asigne (lógica con muchos casos límite y PRs sensibles).
 tools: Read, Glob, Grep, Edit, Write, Bash
-model: inherit
+model: sonnet
+effort: high
+maxTurns: 80
 isolation: worktree
 ---
 

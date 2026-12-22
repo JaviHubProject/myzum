@@ -465,3 +465,22 @@ propios PRs. El managed instalado como root mantiene los `deny`, los `ask`,
 **Decisiones del plan de M0 que quedan sin efecto:** D1, D2, D4 (en su parte del bot; los
 `deny` se mantienen), D5 y D6. CODEOWNERS ampliado, ADR 0019–0023 y los arreglos de
 documentación pasan a un plan posterior.
+
+## TIAG 2: proceso proporcional (propuesta, 2026-12-22)
+
+Adoptar TIAG costó cinco PRs (#23 a #27) y cuatro rondas de revisión, sin nada que ver. Se
+ajusta el proceso al nivel personal del proyecto. **Relaja controles**, y por eso va en su
+propio PR:
+
+| Antes                                                                          | Ahora                                                              | Por qué es aceptable                                                                                                                   |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `revisor-seguridad` en todos los PRs y sin límite de rondas                    | Solo en PRs sensibles, dos rondas, y siempre en el cierre del hito | La CI corre en todos los PRs y nada se despliega antes de la auditoría de cierre                                                       |
+| El encargo cita el commit y la línea del plan que autoriza una zona de control | Basta con que el plan de `main` la incluya para ese PR             | El Jefe comprueba las rutas con `--no-renames` y el Director ve el diff en la gate 2                                                   |
+| Foto de refs, config y hooks antes y después de `qa`                           | Se retira                                                          | `qa` y el Jefe comparten usuario y máquina: la foto no frenaba a un agente comprometido. Un indicio de compromiso sigue parándolo todo |
+| Un modelo heredado para todos                                                  | Modelo, esfuerzo y tope de turnos por puesto                       | El tope limita también el daño de un agente en bucle                                                                                   |
+
+**Riesgo aceptado:** un fallo de seguridad en un PR mal marcado como no sensible puede
+llegar a `main` y vivir allí hasta el cierre del hito. No llega a producción.
+
+**Se revisa** si entra otra persona en el repo, si hay usuarios reales o si una auditoría
+de cierre encuentra algo alto que un revisor por PR habría visto.
