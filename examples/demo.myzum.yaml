@@ -84,10 +84,48 @@ projects: # 0-50 proyectos; ids únicos
         repoVisibility: private
         privateOptIn: true # opt-in explícito para mostrar su estado (nunca su nombre ni su código)
 
+  # Los siguientes solo llenan la ciudad: con lo mínimo ya vale. Sin rooms ni agents, cada
+  # uno usa las salas y los agentes de su preset.
+  - id: mareas
+    name: Mareas
+    summary:
+      es: Horarios de mareas de cada puerto, también sin conexión.
+      en: Tide tables for every harbour, offline too.
+    order: 2
+    preset: web-app
+
+  - id: huerto
+    name: Huerto
+    summary:
+      es: Avisa de cuándo regar cada planta según el tiempo que hace.
+      en: Tells you when to water each plant from the weather.
+    order: 3
+    preset: web-app
+    agents: # sin rooms, "room" es una sala del preset: front, back, db, auth, ci o sec
+      - { id: noa, role: backend, name: Noa, room: back }
+      - { id: teo, role: data, name: Teo, room: db }
+      - { id: iris, role: devops, name: Iris, room: ci }
+
+  - id: partituras
+    name: Partituras
+    summary:
+      es: Pasa la página de la partitura mientras tocas.
+      en: Turns the page of the score while you play.
+    order: 4
+    preset: web-app
+
+  - id: faro
+    name: Faro
+    summary:
+      es: Encuentra bibliotecas abiertas y con sitio cerca de ti.
+      en: Finds open libraries with free seats near you.
+    order: 5
+    preset: web-app
+
   - id: borrador
     name: Proyecto en pausa
     summary: { es: 'Oculto: no sale en la página pública.' }
-    order: 2
+    order: 6
     visibility: hidden
     preset: api
     sources:

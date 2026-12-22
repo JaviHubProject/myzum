@@ -20,3 +20,7 @@
   `@cloudflare/vitest-plugin` (informe en `docs/security/`). No queda la doble copia de
   `wrangler`/`workerd` ni `miniflare` alpha: el plugin usa la misma `miniflare` que
   `wrangler`. Al actualizar uno, actualiza el otro a la pareja compatible.
+- **Cambiar a "Simulación" es solo una forma de mirar** (auditoría de M4a): quien tiene
+  asignado "completo" o "seguro" ya ha recibido los datos de su modo. Hoy el texto no promete
+  otra cosa. **Cuando haya sockets (M5)**, elegir simulación tiene que pedir ese modo al
+  servidor y cerrar el socket anterior.

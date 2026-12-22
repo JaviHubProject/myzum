@@ -17,6 +17,7 @@
     "typecheck": "pnpm -r run typecheck",
     "build:web": "pnpm --filter @myzum/web build",
     "test": "pnpm build:web && vitest run",
+    "test:e2e": "pnpm build:web && vitest run --config apps/web/e2e/vitest.config.ts",
     "test:watch": "pnpm build:web && vitest",
     "assets:fetch": "pnpm --filter @myzum/assets run fetch",
     "assets:build": "pnpm --filter @myzum/assets run build",

@@ -71,7 +71,9 @@ describe('modos de visita', () => {
       .fire('click');
     expect(onMode).toHaveBeenCalledWith('sim');
     expect(byClass(el, 'note')[0]!.text).toContain('Modo simulación');
-    expect(byClass(el, 'note')[0]!.text).not.toContain('completo');
+    // Elegida por quien mira, no puede prometer que el servidor no envió nada.
+    expect(byClass(el, 'note')[0]!.text).not.toContain('ningún dato real');
+    expect(byClass(header('sim'), 'note')[0]!.text).toContain('ningún dato real');
   });
 });
 

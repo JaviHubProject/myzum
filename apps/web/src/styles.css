@@ -968,6 +968,25 @@ main#proyectos {
   }
 }
 
+@media (max-width: 24.3rem) {
+  .top {
+    gap: 0.4rem;
+  }
+
+  .top .seg button {
+    padding: 0 0.55rem;
+    font-size: 0.84rem;
+  }
+
+  .brand {
+    font-size: 1rem;
+  }
+
+  .lang {
+    padding: 0 0.65rem;
+  }
+}
+
 @media (max-width: 30rem) {
   .room {
     grid-template-columns: 1.1rem minmax(0, 1fr);
