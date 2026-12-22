@@ -30,6 +30,8 @@ export interface CityView {
   zoom: (factor: number) => void;
   /** Destaca una torre y arrima la cámara hacia ella; `null` lo deshace. */
   select: (index: number | null) => void;
+  /** Gira la cámara hasta tener una torre delante y se queda quieta; `null` la suelta. */
+  face: (index: number | null) => void;
   /** Enciende el filo de una torre: verde, ámbar o rojo. */
   light: (index: number, state: keyof typeof LIGHTS) => void;
   /** Torre que hay en un punto del lienzo, o -1. */
@@ -38,44 +40,56 @@ export interface CityView {
   pickProjector: (x: number, y: number) => boolean;
   /** Punto sobre la azotea de una torre. */
   towerPoint: (index: number) => ScreenPoint;
-  /** Abre la torre y entra en su oficina. `dispose` de lo que devuelve sale de ella. */
+  /** Cambia la ciudad sin perder la vista: solo se vuelve a hacer lo que cambia. */
+  update: (next: Pick<CityOptions, 'towers' | 'theme' | 'cv'>) => void;
+  /**
+   * Abre la torre y entra en su oficina. `dispose` de lo que devuelve sale de ella. Si ya se está
+   * dentro de esa misma, cambia la oficina en el sitio, sin repetir la entrada.
+   */
   enter: (index: number, o: Omit<OfficeOptions, 'calm'>) => Promise<OfficeView>;
   start: () => void;
   dispose: () => void;
 }
 
 /** Monta la ciudad. Falla si no hay WebGL. */
-export function openCity(o: CityOptions): CityView {
-  const district = layoutDistrict(o.towers.length);
-  const { reach } = district;
-  const town: Pose = {
+export function openCity(options: CityOptions): CityView {
+  let o = options;
+  let district = layoutDistrict(o.towers.length);
+  const townOf = (): Pose => ({
     azimuth: 0.55,
     elevation: 0.47,
-    span: Math.max(96, reach * 2.1),
+    span: Math.max(96, district.reach * 2.1),
     x: 0,
     y: 21 + (district.rings.length - 1) * 6,
     z: 0,
     fov: 22,
-  };
-  const limits: Limits = { low: 0.14, high: 1.3, near: 45, far: town.span * 1.35 };
-  const stage = new Stage(new Orbit({}, town, limits), o.calm);
+  });
+  let town = townOf();
+  const limitsOf = (): Limits => ({ low: 0.14, high: 1.3, near: 45, far: town.span * 1.35 });
+  const stage = new Stage(new Orbit({}, town, limitsOf()), o.calm);
   const { orbit, scene, renderer } = stage;
   renderer.localClippingEnabled = true;
-  const sky = new Color(o.theme.sky);
-  const fog = new Fog(sky, 100, 400);
+  const fog = new Fog(o.theme.sky, 100, 400);
   scene.fog = fog;
-  scene.background = sky;
 
-  const city = new City(renderer, district, {
-    accent: o.theme.accent,
-    looks: o.towers,
-    cv: o.cv,
-    onChange: () => (stage.dirty = true),
-    time: o.theme.time,
-  });
-  stage.daylight(DAYLIGHT[o.theme.time]);
-  scene.add(city.group);
-  const sunlit = () => stage.light(0, 0, 0, Math.min(150, reach + 30));
+  /** Levanta la ciudad entera, con su cielo y su luz. */
+  function raise(): City {
+    const sky = new Color(o.theme.sky);
+    fog.color.copy(sky);
+    scene.background = sky;
+    stage.daylight(DAYLIGHT[o.theme.time]);
+    const raised = new City(renderer, district, {
+      accent: o.theme.accent,
+      looks: o.towers,
+      cv: o.cv,
+      onChange: () => (stage.dirty = true),
+      time: o.theme.time,
+    });
+    scene.add(raised.group);
+    return raised;
+  }
+  let city = raise();
+  const sunlit = () => stage.light(0, 0, 0, Math.min(150, district.reach + 30));
   sunlit();
 
   const target = new Vector3();
@@ -89,6 +103,9 @@ export function openCity(o: CityOptions): CityView {
   let office: LiveOffice | null = null;
   let follow: (() => void) | null = null;
   let onOfficeFrame: (() => void) | null = null;
+  let selected: number | null = null;
+  /** Mientras se mira una torre a propósito, la ciudad no gira sola. */
+  let held = false;
 
   const touch = () => (idle = 0);
 
@@ -99,7 +116,7 @@ export function openCity(o: CityOptions): CityView {
       city.tick(time, dt);
       office?.step(dt);
       // Gira despacio mientras nadie toca nada.
-      if (main < 0 && idle > 4) orbit.goal.azimuth += dt * 0.035;
+      if (main < 0 && !held && idle > 4) orbit.goal.azimuth += dt * 0.035;
       stage.dirty = true;
     }
     if (opened !== goal) {
@@ -149,10 +166,20 @@ export function openCity(o: CityOptions): CityView {
     follow = null;
     onOfficeFrame = null;
     goal = 0;
-    orbit.settle(town, limits);
+    orbit.settle(town, limitsOf());
     orbit.goal.elevation = town.elevation;
     if (opened === 0) close();
     touch();
+  }
+
+  /** Deja las torres nuevas como estaban las de antes: la elegida y la abierta. */
+  function restore(): void {
+    city.towers.forEach(
+      (t, i) => (t.glow.emissiveIntensity = city.glow * (i === selected ? 1.6 : 1)),
+    );
+    if (main >= 0) city.open(main, opened);
+    stage.shade();
+    stage.dirty = true;
   }
 
   const ray = new Raycaster();
@@ -167,15 +194,54 @@ export function openCity(o: CityOptions): CityView {
       touch();
       orbit.zoom(factor);
     },
+    update: (next) => {
+      const { towers, theme, cv } = o;
+      const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+      o = { ...o, ...next };
+      if (towers.length === o.towers.length && same(theme, o.theme) && same(cv, o.cv)) {
+        city.restyle(o.towers);
+        return restore();
+      }
+      scene.remove(city.group);
+      disposeTree(city.group);
+      city.dispose();
+      const { reach } = district;
+      district = layoutDistrict(o.towers.length);
+      // Si se ha quitado la torre en la que se estaba, se vuelve a la calle.
+      if (main >= o.towers.length) {
+        opened = 0;
+        leave();
+      }
+      if (selected !== null && selected >= o.towers.length) selected = null;
+      city = raise();
+      if (reach !== district.reach) {
+        town = townOf();
+        if (main < 0) orbit.settle(town, limitsOf());
+      }
+      if (main < 0) sunlit();
+      restore();
+    },
     select: (index) => {
-      city.towers.forEach(
-        (t, i) => (t.glow.emissiveIntensity = city.glow * (i === index ? 1.6 : 1)),
-      );
-      stage.dirty = true;
+      selected = index;
+      restore();
       if (main >= 0) return;
       const t = index === null ? undefined : city.towers[index];
       orbit.goal.x = (t?.parcel.x ?? 0) * 0.3;
       orbit.goal.z = (t?.parcel.z ?? 0) * 0.3;
+    },
+    face: (index) => {
+      const t = index === null ? undefined : city.towers[index];
+      held = t !== undefined;
+      touch();
+      if (!t || main >= 0) return;
+      const { goal: to } = orbit;
+      // Un poco de lado, para que se vea el volumen, y por el camino corto.
+      const away = t.parcel.turn + 0.3 - to.azimuth;
+      to.azimuth += Math.atan2(Math.sin(away), Math.cos(away));
+      to.elevation = 0.36;
+      to.span = Math.min(town.span * 0.8, 120);
+      [to.x, to.z] = [t.parcel.x * 0.75, t.parcel.z * 0.75];
+      stage.dirty = true;
     },
     light: (index, state) => {
       city.towers[index]?.strip.color.set(LIGHTS[state]);
@@ -201,8 +267,12 @@ export function openCity(o: CityOptions): CityView {
       if (!tower) throw new Error('esa torre no existe');
       const { preset } = options.layout;
       const kit = await loadKit(options.assets, preset.agents);
-      // Si aún se estaba cerrando otra, se cierra del todo antes de abrir esta.
-      if (main >= 0) {
+      const again = main === index && goal === 1;
+      if (again && office) {
+        scene.remove(office.model.group);
+        disposeTree(office.model.group);
+      } else if (main >= 0) {
+        // Si aún se estaba cerrando otra, se cierra del todo antes de abrir esta.
         city.open(main, 0);
         opened = 0;
         close();
@@ -211,13 +281,13 @@ export function openCity(o: CityOptions): CityView {
       const live = new LiveOffice(options.layout, kit, options.theme, options.seed);
       live.model.group.position.set(x, DECK, z);
       live.model.group.rotation.y = turn;
-      live.model.group.visible = false;
+      live.model.group.visible = again && opened > 0.1;
       scene.add(live.model.group);
       office = live;
       main = index;
       goal = 1;
       stage.light(x, DECK, z, 11);
-      orbit.settle({ ...HOME, x, y: DECK + 0.2, z }, OFFICE_LIMITS);
+      if (!again) orbit.settle({ ...HOME, x, y: DECK + 0.2, z }, OFFICE_LIMITS);
       const { follow: chase, ...view } = controls(stage, live, { x, y: DECK, z, turn }, o.calm);
       follow = chase;
       onOfficeFrame = options.onFrame;

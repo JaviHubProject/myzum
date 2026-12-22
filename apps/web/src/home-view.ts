@@ -32,7 +32,8 @@ export function homeView(o: HomeOptions): HTMLElement {
 
   const actions: HTMLElement[] = [];
   if (user) {
-    if (user.slug) actions.push(h('a', { class: 'main', href: `/p/${user.slug}` }, s.myCity));
+    actions.push(h('a', { class: 'main', href: '/editar' }, user.slug ? s.edit : s.create));
+    if (user.slug) actions.push(h('a', { href: `/p/${user.slug}` }, s.myCity));
     const out = h('button', { type: 'button' }, s.signOut);
     out.addEventListener('click', () => {
       out.disabled = true;

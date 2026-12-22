@@ -1,0 +1,290 @@
+import './editor.css';
+import type { Locale } from '@myzum/shared';
+import type { User } from '../account.ts';
+import { BRAND } from '../brand.ts';
+import type { LiveView } from '../cards-view.ts';
+import { h, saveFile } from '../dom.ts';
+import { STRINGS } from '../i18n.ts';
+import { applyTheme, palette } from '../theme.ts';
+import { deleteAccount, saveDraft, sendCv } from './api.ts';
+import type { CvInfo, Issue, Loaded } from './api.ts';
+import { arrange, History, previewOf, starter } from './draft.ts';
+import type { Draft } from './draft.ts';
+import { button, Form } from './fields.ts';
+import { fieldPath, panelOf, placeOf } from './panels.ts';
+import type { Desk, Place } from './panels.ts';
+import { Album, EditScene } from './scene.ts';
+import { EDIT } from './strings.ts';
+
+export interface EditorOptions {
+  locale: Locale;
+  user: User;
+  local: boolean;
+  calm: boolean;
+  loaded: Loaded;
+  onLocale: () => Locale;
+}
+
+/** Editor de la ciudad: la escena de verdad y, al lado, un panel con lo que se está tocando. */
+export function editorView(o: EditorOptions): LiveView {
+  let { locale } = o;
+  let s = EDIT[locale];
+  let { revision, cvFile } = o.loaded;
+  let draft: Draft = arrange(o.loaded.config ?? starter(o.user.login, s.buildings.fresh));
+  let slug = o.loaded.config ? draft.page.slug : null;
+  let saved = JSON.stringify(draft);
+  let dirty = o.loaded.config === null;
+  let saving = false;
+  let place: Place = { at: 'home', tab: 'buildings' };
+  let waiting = 0;
+  const history = new History();
+  const form = new Form();
+  const album = new Album(palette(draft.page.theme).accent);
+
+  const status = h('p', { class: 'edit-status', role: 'status' });
+  const top = h('header', { class: 'edit-top' });
+  const panel = h('section', { class: 'edit-panel', 'aria-label': s.title });
+  const el = h('main', { class: 'edit' });
+
+  const scene = new EditScene({
+    label: STRINGS[locale].city.scene,
+    calm: o.calm,
+    onTower: (i) => {
+      const p = draft.projects[i];
+      if (p) go({ at: 'project', id: p.id, tab: 'look' });
+    },
+    onAgent: (agent) => {
+      if (place.at === 'project') go({ at: 'project', id: place.id, tab: 'people', agent });
+    },
+    onProjector: () => go({ at: 'home', tab: 'cv' }),
+    onFail: () => say(s.no3d),
+  });
+  const undo = button('', back, 'undo');
+  const save = button('', () => void store(), 'save');
+  const see = h('a', { class: 'see', href: '/' });
+  const lang = button('', () => {
+    locale = o.onLocale();
+    s = EDIT[locale];
+    dress();
+    render();
+  });
+
+  /** Los textos de la barra, en el idioma elegido, y qué se puede pulsar. */
+  function dress(): void {
+    const other = locale === 'es' ? 'en' : 'es';
+    lang.className = 'lang';
+    lang.lang = other;
+    lang.setAttribute('aria-label', STRINGS[locale].otherLanguage);
+    lang.replaceChildren(other.toUpperCase());
+    undo.replaceChildren(s.undo);
+    save.replaceChildren(saving ? s.saving : s.save);
+    see.replaceChildren(s.see);
+    see.hidden = slug === null;
+    if (slug !== null) see.setAttribute('href', `/p/${slug}`);
+    undo.disabled = history.empty;
+    save.disabled = saving || !dirty;
+    document.title = `${s.title} · ${BRAND}`;
+  }
+  const say = (text: string) => status.replaceChildren(text);
+
+  /** Dibuja la ciudad como quedaría. Un poco después: al escribir no hace falta en cada letra. */
+  function preview(wait: number): void {
+    clearTimeout(waiting);
+    waiting = window.setTimeout(() => {
+      const page = previewOf(draft, slug ?? 'mi-ciudad', cvFile?.pages ?? null);
+      applyTheme(document.documentElement.style, palette(page.page.theme));
+      const project =
+        place.at === 'project' ? draft.projects.findIndex((p) => p.id === placeId()) : -1;
+      const inside = place.at === 'project' && place.tab === 'people';
+      const agent = place.at === 'project' ? (place.agent ?? null) : null;
+      scene.show({ page, locale, project, inside, agent });
+    }, wait);
+  }
+  const placeId = () => (place.at === 'project' ? place.id : '');
+
+  function touched(): void {
+    dirty = true;
+    say(s.unsaved);
+    dress();
+    preview(90);
+  }
+
+  function back(): void {
+    const last = history.back();
+    if (!last) return;
+    draft = last;
+    dirty = JSON.stringify(draft) !== saved;
+    say(dirty ? s.unsaved : '');
+    dress();
+    render();
+    preview(0);
+  }
+
+  /** El panel, con lo que hubiera desplegado y el mismo sitio de la lista. */
+  function render(): void {
+    const { scrollTop } = panel;
+    const open = [...panel.querySelectorAll('details')].map((x) => x.open);
+    panel.replaceChildren(...panelOf(desk(), place));
+    panel.querySelectorAll('details').forEach((x, i) => (x.open = open[i] ?? false));
+    panel.scrollTop = scrollTop;
+  }
+
+  function go(to: Place): void {
+    place = to;
+    panel.replaceChildren(...panelOf(desk(), place));
+    panel.scrollTop = 0;
+    const chosen = to.at === 'project' && to.agent !== undefined ? '.person input' : 'h2';
+    panel.querySelector<HTMLElement>(chosen)?.focus({ preventScroll: chosen === 'h2' });
+    preview(0);
+  }
+
+  const desk = (): Desk => ({
+    draft,
+    locale,
+    s,
+    form,
+    login: o.user.login,
+    cvFile,
+    local: o.local,
+    change: (key, how) => {
+      history.keep(draft, key, Date.now());
+      how();
+      touched();
+    },
+    rebuild: (how) => {
+      history.keep(draft, '', 0);
+      how();
+      render();
+      touched();
+    },
+    go,
+    say,
+    tower: (shape) => album.tower(shape),
+    person: (look) => album.person(look),
+    sendCv: (file) => void uploadCv(file),
+    download: () => saveFile(`${draft.page.slug}.myzum.json`, JSON.stringify(draft, null, 2)),
+    upload: (file) => void restore(file),
+    dropAccount: () => void dropAccount(),
+  });
+
+  async function store(): Promise<void> {
+    if (saving) return;
+    saving = true;
+    form.quiet();
+    dress();
+    // El orden de la lista es el que se guarda.
+    draft.projects.forEach((p, i) => (p.order = i));
+    const sent = JSON.stringify(draft);
+    const { slug: address } = draft.page;
+    const result = await saveDraft(o.user, revision, draft);
+    saving = false;
+    if (result.ok) {
+      ({ revision } = result);
+      [saved, slug] = [sent, address];
+      // Mientras se guardaba se ha podido seguir editando.
+      dirty = JSON.stringify(draft) !== sent;
+      say(dirty ? s.unsaved : o.local ? s.localNote : s.saved);
+    } else {
+      say(s.fail[result.why]);
+      if (result.why === 'slug_unavailable') {
+        complain([{ path: 'page.slug', code: '' }], s.fail.slug_unavailable);
+      } else if (result.issues.length) complain(result.issues);
+    }
+    dress();
+  }
+
+  /** Lleva al primer campo que falla y explica cada uno en su sitio. */
+  function complain(issues: readonly Issue[], text?: string): void {
+    const [first] = issues;
+    if (!first) return;
+    const to = placeOf(first.path, draft);
+    if (JSON.stringify(to) !== JSON.stringify(place)) go(to);
+    let target: HTMLElement | null = null;
+    for (const { path, code } of issues) {
+      const why =
+        code === 'too_small' || code === 'invalid_type'
+          ? s.issue.missing
+          : code === 'too_big'
+            ? s.issue.long
+            : s.issue.wrong;
+      const field = form.complain(fieldPath(path, draft), text ?? why);
+      target ??= field;
+    }
+    const fold = target?.closest('details');
+    if (fold) fold.open = true;
+    target?.focus();
+  }
+
+  async function uploadCv(file: File | null): Promise<void> {
+    say(s.cv.sending);
+    const result = await sendCv(o.user, file);
+    if (!result.ok) return say(result.why ? `${s.cv.refused}: ${result.why}.` : s.cv.refused);
+    cvFile = result.cvFile as CvInfo | null;
+    scene.refreshCv();
+    say(cvFile ? s.cv.has(cvFile.pages) : '');
+    render();
+    preview(0);
+  }
+
+  async function restore(file: File): Promise<void> {
+    try {
+      // La validación de verdad es la del servidor; esta evita abrir algo que no es una copia.
+      const { parsePageConfig } = await import('@myzum/shared');
+      const parsed = parsePageConfig(JSON.parse(await file.text()));
+      if (!parsed.success) return say(s.more.badFile);
+      history.keep(draft, '', 0);
+      draft = arrange(parsed.data);
+      go({ at: 'home', tab: 'buildings' });
+      touched();
+    } catch {
+      say(s.more.badFile);
+    }
+  }
+
+  async function dropAccount(): Promise<void> {
+    if (!(await deleteAccount(o.user))) return say(s.more.accountFailed);
+    dirty = false;
+    location.assign('/');
+  }
+
+  const frame = () => {
+    const [all, side] = [el.getBoundingClientRect(), panel.getBoundingClientRect()];
+    const below = side.width > all.width * 0.7;
+    scene.frame({
+      right: below ? 0 : all.right - side.left,
+      bottom: below ? all.bottom - side.top : 0,
+      top: top.offsetHeight,
+    });
+  };
+  const watch = new ResizeObserver(frame);
+  const guard = (e: BeforeUnloadEvent) => {
+    if (dirty && o.loaded.config !== null) e.preventDefault();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key.toLowerCase() !== 's' || !(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    if (dirty) void store();
+  };
+
+  return {
+    el,
+    start: () => {
+      top.append(h('span', { class: 'brand' }, BRAND), status, lang, undo, see, save);
+      el.append(scene.el, top, panel);
+      dress();
+      render();
+      watch.observe(panel);
+      watch.observe(el);
+      addEventListener('beforeunload', guard);
+      addEventListener('keydown', onKey);
+      preview(0);
+    },
+    stop: () => {
+      clearTimeout(waiting);
+      watch.disconnect();
+      removeEventListener('beforeunload', guard);
+      removeEventListener('keydown', onKey);
+      scene.stop();
+    },
+  };
+}

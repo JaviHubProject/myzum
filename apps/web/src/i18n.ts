@@ -94,6 +94,8 @@ interface Strings {
     ready: string;
     noCity: string;
     myCity: string;
+    edit: string;
+    create: string;
     signOut: string;
     stillIn: string;
   };
@@ -238,6 +240,8 @@ export const STRINGS: Record<Locale, Strings> = {
       ready: 'Tu ciudad está publicada.',
       noCity: 'Todavía no tienes una ciudad.',
       myCity: 'Ver mi ciudad',
+      edit: 'Editar mi ciudad',
+      create: 'Crear mi ciudad',
       signOut: 'Salir',
       stillIn: 'No se ha podido cerrar la sesión. Vuelve a intentarlo.',
     },
@@ -386,6 +390,8 @@ export const STRINGS: Record<Locale, Strings> = {
       ready: 'Your city is published.',
       noCity: 'You do not have a city yet.',
       myCity: 'See my city',
+      edit: 'Edit my city',
+      create: 'Create my city',
       signOut: 'Sign out',
       stillIn: 'We could not sign you out. Please try again.',
     },

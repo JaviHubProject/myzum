@@ -10,6 +10,7 @@ export { openCity } from './city-view.ts';
 export type { CityOptions, CityView } from './city-view.ts';
 export type { OfficeOptions, OfficeView } from './controls.ts';
 export type { HoloPage } from './projector.ts';
+export { portraits, towerShots } from './shots.ts';
 export type { Insets, ScreenPoint } from './stage.ts';
 
 /** Monta la oficina de un proyecto. Falla si no hay WebGL o si faltan los modelos. */

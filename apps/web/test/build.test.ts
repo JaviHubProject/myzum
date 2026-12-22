@@ -19,7 +19,7 @@ const weight = (list: typeof files) =>
   list.reduce((n, f) => n + (f.name.endsWith('.woff2') ? f.bytes : gzipSync(f.bytes)).length, 0);
 
 /** `i.test` no es un dominio: es el final de una expresión regular, `/…//i.test(x)`. */
-const THREE_MENTIONS = ['www.w3.org', 'i.test'];
+const MENTIONS = ['www.w3.org', 'i.test', 'json-schema.org'];
 
 describe('web compilada', () => {
   it('fuera de /assets/ solo están el HTML y _headers', () => {
@@ -78,9 +78,10 @@ describe('web compilada', () => {
         /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(/,
       );
       expect(s, name).not.toMatch(/data:(?:application|font)\//);
-      // Three.js usa el espacio de nombres del W3C para crear elementos: no lo pide.
+      // Three.js usa el espacio de nombres del W3C para crear elementos, y zod (solo al cargar una
+      // copia en el editor), el nombre de JSON Schema: no piden nada.
       const hosts = [...s.matchAll(/(?:https?:)?\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})/gi)];
-      const known = isFirst(name) ? [] : THREE_MENTIONS;
+      const known = isFirst(name) ? [] : MENTIONS;
       expect(
         [...new Set(hosts.map((m) => m[1]))].filter((h) => !known.includes(h!)),
         name,

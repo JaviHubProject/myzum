@@ -9,6 +9,8 @@ export interface Me {
   /** Esta instancia permite entrar (tiene su GitHub App). */
   canSignIn: boolean;
   user: User | null;
+  /** El editor de tu propio equipo: guarda en un archivo, sin cuenta ni GitHub (ADR 0032). */
+  local?: boolean;
 }
 
 /** Null si no se ha podido saber. */

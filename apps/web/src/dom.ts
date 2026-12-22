@@ -54,6 +54,16 @@ export function cvImage(slug: string, page: number, alt: string): HTMLImageEleme
   return img;
 }
 
+/** Descarga un texto como archivo. */
+export function saveFile(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.setAttribute('href', url);
+  a.setAttribute('download', name);
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /**
  * Copia de `HTTPS_URL` (`@myzum/shared`), que no se importa para no traerse zod al navegador.
  * Un test comprueba que son la misma.

@@ -9,6 +9,7 @@ import {
   Float32BufferAttribute,
   Group,
   InstancedMesh,
+  Material,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -275,8 +276,10 @@ export class City {
   readonly #sunny: boolean;
   #people: InstancedMesh | null = null;
   #walkers: { radius: number; at: number; speed: number }[] = [];
+  #options: CityOptions;
 
   constructor(renderer: WebGLRenderer, district: District, o: CityOptions) {
+    this.#options = o;
     // Semilla fija: la ciudad es la misma en cada visita.
     const rng = createRng(11);
     this.#light = DAYLIGHT[o.time];
@@ -293,6 +296,28 @@ export class City {
     this.#projector = new Projector(o.cv, 1 + (district.rings.length - 1) * 0.42, o.onChange);
     this.group.add(this.#projector.group);
     this.#life(district, rng);
+  }
+
+  /** Vuelve a levantar solo las torres que cambian de aspecto. Los proyectos son los mismos. */
+  restyle(looks: readonly TowerLook[]): void {
+    const before = this.#options.looks;
+    this.#options = { ...this.#options, looks };
+    this.towers.forEach((old, i) => {
+      const [was, now] = [designOf(before, i), designOf(looks, i)];
+      const [a, b] = [before[i], looks[i]];
+      const same = was.design === now.design && was.lap === now.lap;
+      if (same && a?.color === b?.color && a?.trim === b?.trim) return;
+      this.group.remove(old.group);
+      // Sus texturas y el material de los adornos son de toda la ciudad: no se tiran.
+      old.group.traverse((node) => {
+        if (!(node instanceof Mesh)) return;
+        node.geometry.dispose();
+        if (node.material instanceof Material && node.material !== this.#solid) {
+          node.material.dispose();
+        }
+      });
+      this.towers[i] = this.#tower(old.parcel, i, this.#options, createRng(11 + i));
+    });
   }
 
   #tower(parcel: Parcel, index: number, o: CityOptions, rng: Rng): Tower {
