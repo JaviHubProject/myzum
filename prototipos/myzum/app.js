@@ -9,7 +9,7 @@ const $=s=>document.querySelector(s), el=(t,c,x)=>{const e=document.createElemen
 const N=PROJECTS.length, offices=[], feed=[], stage=$('#gl'), tags=$('#tags');
 let hub='city';try{hub=localStorage.getItem('myzum-hub')==='cards'?'cards':'city'}catch{}
 let city=null,ring=null;
-const S={i:0,level:0,hub,az:-.62,mode:'full',auto:true,agent:null,room:null,zoom:1};
+const S={i:0,level:0,hub,az:-.62,tilt:0,mode:'full',auto:true,agent:null,room:null,zoom:1};
 const NOTE={full:'Completo: lo que ve quien tiene tu enlace privado, con autores, ramas y alertas.',safe:'Seguro: lo que ve cualquiera. Sin alertas de seguridad, autores ni detalles internos.',sim:'Simulación: acciones inventadas, para enseñar el entorno sin datos reales.'};
 
 // ---------- escena ----------
@@ -50,9 +50,9 @@ function autopilot(){if(!S.auto||kit.clock<nextAuto)return;nextAuto=kit.clock+(S
 // ---------- interfaz ----------
 const near=(a,b)=>a+Math.round((b-a)/(Math.PI*2))*Math.PI*2;
 function go(i,still){S.i=(i+N)%N;S.agent=S.room=null;S.zoom=1;if(S.level>1)S.level=1;ring.to(S.i);const w=offices[S.i].tower;if(!still&&!S.level&&Math.hypot(w.x,w.z)>6)S.az=near(Math.atan2(w.x,w.z)+(w.x<0?.5:-.5),S.az);ui()}
-function setHub(h){S.hub=h;S.zoom=1;if(h==='cards')ring.to(S.i,true);try{localStorage.setItem('myzum-hub',h)}catch{}ui()}
-function enter(){if(!S.level)S.az=Math.round((S.az-Math.PI/4)/(Math.PI/2))*Math.PI/2+Math.PI/4;S.level=1;S.zoom=1;hover=null;ui()}
-function up(){if(S.level===2){S.level=1;S.agent=S.room=null}else S.level=0;S.zoom=1;ui()}
+function setHub(h){S.hub=h;S.zoom=1;S.tilt=0;if(h==='cards')ring.to(S.i,true);try{localStorage.setItem('myzum-hub',h)}catch{}ui()}
+function enter(){if(!S.level)S.az=Math.round((S.az-Math.PI/4)/(Math.PI/2))*Math.PI/2+Math.PI/4;if(!S.level)S.tilt=0;S.level=1;S.zoom=1;hover=null;ui()}
+function up(){if(S.level===2){S.level=1;S.agent=S.room=null}else{S.level=0;S.tilt=0}S.zoom=1;ui()}
 function focusAgent(a){S.agent=a;S.room=null;S.level=2;S.zoom=1;ui()}
 function ui(){const p=PROJECTS[S.i],o=offices[S.i],r=document.documentElement.style;const out=S.hub==='city'&&!S.level;r.setProperty('--sky',out?CITY.sky:p.sky);r.setProperty('--on',out?'#fff':p.on);
   $('#ring').classList.toggle('off',S.hub!=='cards');$('#ring').classList.toggle('gone',S.level>0);$('#ring').inert=S.level>0||S.hub!=='cards';$('#hubs').hidden=S.level>0;document.querySelectorAll('#hubs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.h===S.hub));
@@ -73,19 +73,19 @@ function live(){const safe=S.mode==='safe',o=offices[S.i];if(!o)return;const [c,
   $('#lw').textContent=S.agent?S.agent.doing:S.room?({ci:'Cada caja es un cambio: pasa por cinco controles antes de desplegarse.',sec:'Desde aquí se atienden las alertas de código, dependencias y secretos.'}[S.room.k]||'Pulsa en un agente para seguirlo.'):''}
 ACTIONS.forEach(([k,t,s])=>{const b=el('button',k==='tiag'?'big':'');b.dataset.k=k;b.dataset.s=s||'';b.append(el('span','',t),el('small','',s||''));b.onclick=()=>{offices[S.i].run(k);live()};$('#acts').append(b)});
 $('#gy').onclick=()=>offices[S.i].ask?.reply(true);$('#gx').onclick=()=>offices[S.i].ask?.reply(false);
-$('#enter').onclick=enter;$('#back').onclick=up;$('#brand').onclick=()=>{S.level=0;S.agent=S.room=null;S.zoom=1;ui()};$('#auto').onclick=()=>{S.auto=!S.auto;ui()};
+$('#enter').onclick=enter;$('#back').onclick=up;$('#brand').onclick=()=>{if(S.level)S.tilt=0;S.level=0;S.agent=S.room=null;S.zoom=1;ui()};$('#auto').onclick=()=>{S.auto=!S.auto;ui()};
 document.querySelectorAll('#hubs button').forEach(b=>b.onclick=()=>setHub(b.dataset.h));
 document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;ui()});
-addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const d=e.key==='ArrowRight'?1:-1;S.level?S.az-=d*Math.PI/2:go(S.i+d)}if(e.key==='Escape'&&S.level)up()});
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const d=e.key==='ArrowRight'?1:-1;S.level?S.az-=d*Math.PI/2:go(S.i+d)}if(e.key==='ArrowUp'||e.key==='ArrowDown'){if(e.target.closest?.('#side'))return;const d=e.key==='ArrowUp'?1:-1;e.preventDefault();touched=kit.clock;S.level||S.hub==='city'?lean(d*.1):ring?.lean(d*5)}if(e.key==='Escape'&&S.level)up()});
 addEventListener('hashchange',()=>{if(!ring)return;const i=PROJECTS.findIndex(p=>'#'+p.id===location.hash);if(i>=0){go(i);enter()}});
 // ---------- arrastrar, tocar y zoom ----------
 const pts=new Map();let moved=0,pinch=0,touched=-99,hover=null;
 const ray=new THREE.Raycaster(),hp=new THREE.Vector3();
 function hit(e){ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam);let b=null,bd=1e9;for(const w of city.towers)if(ray.ray.intersectBox(w.box,hp)){const d=hp.distanceTo(ray.ray.origin);if(d<bd){bd=d;b=w}}return b}
 stage.addEventListener('pointerdown',e=>{stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===1)moved=0});
-stage.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0];pts.set(e.pointerId,[e.clientX,e.clientY]);
+stage.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];pts.set(e.pointerId,[e.clientX,e.clientY]);
   if(pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoomBy(d/pinch);pinch=d;moved=99;return}
-  moved+=Math.abs(dx);touched=kit.clock;S.az-=dx*(S.level?.008:.005)});
+  moved+=Math.hypot(dx,dy);touched=kit.clock;S.az-=dx*(S.level?.008:.005);lean(dy*.005)});
 stage.addEventListener('pointermove',e=>{if(pts.size||e.pointerType==='touch'||S.level||!city)return;hover=hit(e);stage.style.cursor=hover?'pointer':''});
 const lift=e=>{if(!pts.delete(e.pointerId))return;pinch=0;if(pts.size)return;if(moved<6)tap(e)};
 stage.addEventListener('pointerup',lift);stage.addEventListener('pointercancel',lift);
@@ -98,10 +98,12 @@ function tap(e){if(!city)return;const near=(list,f)=>{let b=null,bd=1e9;list.for
 const V=new THREE.Vector3(),world=(o,p,y)=>new THREE.Vector3(p.x,y,p.z).applyMatrix4(o.inner.matrixWorld);
 function proj(v){v.project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]}
 const cur={x:0,y:0,z:0,H:3,p:.4,f:30,ox:0,oy:0,az:0,k:0};let snap=true;
+// inclinación vertical: se suma a la de cada nivel y no deja pasar bajo el suelo ni ponerse cenital
+const base=()=>S.level===2?.56:S.level||S.hub!=='city'?.6:.4,lean=d=>{S.tilt=Math.max((S.level?.24:.13)-base(),Math.min(1.25-base(),S.tilt+d))};
 function aim(){const W=innerWidth,Hh=innerHeight,small=W<=820,o=offices[S.i],diag=o?(o.w+o.d)*.707+2:14,g={};
   const a=S.level?(small?[0,100,W,Hh*.56]:[0,60,W-358,Hh-(o?.ask?200:0)]):(small?[0,96,W,Hh*.6]:[W*.3,50,W,Hh-70]),aw=a[2]-a[0],ah=a[3]-a[1];
   g.ox=(a[0]+a[2])/2-W/2;g.oy=(a[1]+a[3])/2-Hh/2;
-  const pitch=[S.hub==='city'?.4:.6,.6,.56][S.level],need=(w,h)=>Math.max(w*Hh/aw,h*Hh/ah),vh=diag*Math.sin(pitch)+2.2;
+  const pitch=base()+S.tilt,need=(w,h)=>Math.max(w*Hh/aw,h*Hh/ah),vh=diag*Math.sin(pitch)+2.2;
   const w=o?.tower||{x:0,z:0},[cx,cy,cz]=CITY.center,town=S.hub==='city',lean=town?.22:0;
   if(S.level===0&&town)Object.assign(g,{x:cx+(w.x-cx)*lean,y:cy+(small?0:2),z:cz+(w.z-cz)*lean,f:22,H:need(small?88:104,small?78:80)});
   else if(S.level===0)Object.assign(g,{x:w.x,y:F+.35,z:w.z,f:9,H:need(diag,vh)*2.1});

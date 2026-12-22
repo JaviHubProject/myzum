@@ -10,7 +10,7 @@ raíz del repo: `python3 -m http.server 8000 -d prototipos/myzum` y abre
 `http://localhost:8000`.
 
 - `ciudad.js`: el distrito. Una torre por proyecto entre muelles, con tren, barcos y gente.
-- `tarjetas.js`: el anillo de tarjetas en CSS 3D.
+- `tarjetas.js`: el anillo de tarjetas en CSS 3D. Gira solo y retoma el giro al soltarlo.
 - `oficina.js`: la oficina, sus agentes y los guiones de cada evento.
 - `app.js`: cámara, entrada, modos de visita e interfaz. `datos.js`: los proyectos.
 
