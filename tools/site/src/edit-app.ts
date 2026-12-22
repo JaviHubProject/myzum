@@ -46,16 +46,25 @@ function assetsOf(dist: string): BaseEnv['ASSETS'] {
   return { fetch: (url) => Promise.resolve(read(url.pathname)) };
 }
 
-/** Escribe entero o nada: un corte a medias no deja el archivo roto. */
-function replace(file: string, body: string | Buffer): void {
-  const next = `${file}.nuevo`;
-  writeFileSync(next, body, { mode: 0o600 });
-  renameSync(next, file);
+const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
+
+/** Archivo nuevo al lado, con un nombre que nadie ha podido preparar antes. */
+function beside(file: string, body: string | Buffer): string {
+  const next = `${file}.${randomBytes(8).toString('hex')}.tmp`;
+  writeFileSync(next, body, { mode: 0o600, flag: 'wx' });
+  return next;
 }
 
 /** La versión es la huella del archivo: también cambia si lo editas a mano. */
-const revisionOf = (yaml: string): number =>
-  parseInt(createHash('sha256').update(yaml).digest('hex').slice(0, 7), 16);
+const revisionOf = (yaml: string): number => parseInt(sha(yaml).slice(0, 7), 16);
+
+const MARK = '# Guardado con el editor de Myzum: ';
+/** El archivo lleva la huella de lo que escribió el editor: así se sabe si alguien lo ha tocado. */
+const sealed = (body: string): string => `${MARK}${sha(body).slice(0, 16)}\n${body}`;
+function untouched(yaml: string): boolean {
+  const end = yaml.indexOf('\n');
+  return end > 0 && sealed(yaml.slice(end + 1)) === yaml;
+}
 
 /** El CV tal y como se publicaría, con sus páginas pintadas. */
 interface Cv {
@@ -142,22 +151,24 @@ export function createEditor(file: string, dist: string) {
     if (c.req.header('If-Match') !== `"${read().revision}"`) {
       return c.json({ error: 'stale' }, 409, NO_STORE);
     }
-    const yaml = toYaml(input.config);
-    // Lo que escribiste a mano, con sus comentarios, no se pierde; y la última versión, tampoco.
-    if (!existsSync(`${file}.original`)) copyFileSync(file, `${file}.original`);
+    const yaml = sealed(toYaml(input.config));
+    // Lo que escribiste a mano, con sus comentarios, se guarda aparte cada vez; y la última versión
+    // del editor, también.
+    const when = new Date().toISOString().slice(0, 19).replaceAll(':', '-');
+    if (!untouched(readFileSync(file, 'utf8'))) copyFileSync(file, `${file}.a-mano-${when}`);
     copyFileSync(file, `${file}.anterior`);
-    replace(file, yaml);
+    renameSync(beside(file, yaml), file);
     return c.json({ revision: revisionOf(yaml) }, 200, NO_STORE);
   });
 
   app.put('/api/my/cv', async (c) => {
-    const next = `${pdf}.nuevo`;
-    writeFileSync(next, Buffer.from(await c.req.arrayBuffer()), { mode: 0o600 });
+    const next = beside(pdf, Buffer.from(await c.req.arrayBuffer()));
     const opened = openCv(next);
     if (!opened || 'why' in opened) {
       rmSync(next, { force: true });
       return c.json({ error: 'invalid', why: opened?.why ?? 'está vacío' }, 400, NO_STORE);
     }
+    if (existsSync(pdf)) copyFileSync(pdf, `${pdf}.anterior`);
     renameSync(next, pdf);
     cv = opened;
     return c.json({ cvFile: cvFile() }, 200, NO_STORE);

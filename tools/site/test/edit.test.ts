@@ -1,9 +1,20 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { request } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createEditor } from '../src/edit-app.ts';
+import { MAX_BODY, serverOf } from '../src/edit-server.ts';
 
 const DEMO = readFileSync(
   fileURLToPath(new URL('../../../examples/demo.myzum.yaml', import.meta.url)),
@@ -18,13 +29,16 @@ writeFileSync(join(dist, 'index.html'), '<!doctype html>editor');
 writeFileSync(join(dist, 'assets/a.js'), 'x');
 writeFileSync(join(dir, 'secreto.txt'), 'CANARY');
 
+const copies = () => readdirSync(dir).filter((f) => /\.(?:anterior|a-mano-.*|tmp)$/.test(f));
+const byHand = () => copies().filter((f) => f.includes('.a-mano-'));
+
 let editor = createEditorOn(DEMO);
 function createEditorOn(yaml: string) {
   writeFileSync(file, yaml);
   return createEditor(file, dist);
 }
 beforeEach(() => {
-  for (const extra of ['.original', '.anterior']) rmSync(`${file}${extra}`, { force: true });
+  for (const f of copies()) rmSync(join(dir, f), { force: true });
   editor = createEditorOn(DEMO);
 });
 
@@ -56,15 +70,28 @@ describe('editor en tu equipo', () => {
     const res = await save(mine.config, mine.revision);
     expect(res.status).toBe(200);
     expect(readFileSync(file, 'utf8')).toContain('Título nuevo');
-    expect(readFileSync(`${file}.original`, 'utf8')).toBe(DEMO);
+    expect(byHand()).toHaveLength(1);
+    expect(readFileSync(join(dir, byHand()[0]!), 'utf8')).toBe(DEMO);
     const again = await json<Mine>('/api/my/page');
     expect(again.revision).toBe(((await res.json()) as { revision: number }).revision);
     expect(again.config).toEqual(mine.config);
-    // Segundo guardado: el original no se pisa.
+    // Guardar otra vez no hace más copias: lo que había ya era del editor.
     again.config.page.title.es = 'Otro';
     expect((await save(again.config, again.revision)).status).toBe(200);
-    expect(readFileSync(`${file}.original`, 'utf8')).toBe(DEMO);
+    expect(byHand()).toHaveLength(1);
     expect(readFileSync(`${file}.anterior`, 'utf8')).toContain('Título nuevo');
+    expect(copies().filter((f) => f.endsWith('.tmp'))).toEqual([]);
+  });
+
+  it('si lo retocas a mano después de usar el editor, eso también se conserva', async () => {
+    const first = await json<Mine>('/api/my/page');
+    await save(first.config, first.revision);
+    for (const f of byHand()) rmSync(join(dir, f));
+    writeFileSync(file, `${readFileSync(file, 'utf8')}# mi nota\n`);
+    const second = await json<Mine>('/api/my/page');
+    expect((await save(second.config, second.revision)).status).toBe(200);
+    expect(readFileSync(file, 'utf8')).not.toContain('# mi nota');
+    expect(readFileSync(join(dir, byHand()[0]!), 'utf8')).toContain('# mi nota');
   });
 
   it('no pisa lo que se ha cambiado a mano mientras tanto', async () => {
@@ -134,7 +161,7 @@ describe('editor en tu equipo', () => {
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ why: 'no es un PDF' });
     expect(existsSync(join(dir, 'ada.cv.pdf'))).toBe(false);
-    expect(existsSync(join(dir, 'ada.cv.pdf.nuevo'))).toBe(false);
+    expect(copies()).toEqual([]);
     expect((await call('/cv/ada/cv.pdf')).status).toBe(404);
   });
 
@@ -143,5 +170,62 @@ describe('editor en tu equipo', () => {
     const page = await json<Record<string, unknown>>(`/api/p/${config.page.slug}`);
     expect(JSON.stringify(page)).not.toMatch(/ownerLogin|repoId|sources/);
     expect((await call('/api/p/otra')).status).toBe(404);
+  });
+});
+
+describe('servidor del editor, con peticiones de red', () => {
+  const server = serverOf((r) => editor.fetch(r));
+  beforeAll(() => new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok)));
+  afterAll(() => void server.close());
+
+  /** `path` tal cual: `fetch` la arreglaría antes de enviarla. */
+  const raw = (path: string, host: string, body?: Buffer, headers: Record<string, string> = {}) =>
+    new Promise<{ status: number; text: string }>((ok, fail) => {
+      const { port } = server.address() as AddressInfo;
+      const method = body ? 'PUT' : 'GET';
+      const req = request(
+        { host: '127.0.0.1', port, path, method, headers: { Host: host, ...headers } },
+        (res) => {
+          let text = '';
+          res.on('data', (d: Buffer) => (text += d.toString()));
+          res.on('end', () => ok({ status: res.statusCode ?? 0, text }));
+        },
+      );
+      req.on('error', fail);
+      req.end(body);
+    });
+
+  it('responde a su dirección', async () => {
+    const res = await raw('/api/me', 'localhost:8788');
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('csrf');
+  });
+
+  it('un dominio ajeno que apunta aquí no lee nada, ni con direcciones preparadas', async () => {
+    const paths = [
+      '/api/me',
+      '//localhost:8788/api/me',
+      '//malo.example:8788//localhost:8788/api/me',
+      'http://localhost:8788/api/me',
+      '/\\localhost:8788/api/me',
+    ];
+    for (const path of paths) {
+      const res = await raw(path, 'malo.example:8788');
+      expect(res.status, path).toBe(421);
+      expect(res.text).not.toContain('csrf');
+    }
+    for (const path of paths.slice(1, 4)) {
+      expect((await raw(path, 'localhost:8788')).status, path).toBe(404);
+    }
+  });
+
+  it('un cuerpo enorme se rechaza diciendo por qué, declare o no su tamaño', async () => {
+    const big = Buffer.alloc(MAX_BODY + 1);
+    for (const headers of [{}, { 'Transfer-Encoding': 'chunked' }]) {
+      const res = await raw('/api/my/cv', 'localhost:8788', big, headers).catch(() => null);
+      // Según el momento, el corte llega antes que la respuesta: lo que nunca puede es aceptarse.
+      if (res) expect(res).toMatchObject({ status: 413 });
+    }
+    expect((await raw('/api/me', 'localhost:8788')).status).toBe(200);
   });
 });

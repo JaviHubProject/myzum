@@ -19,6 +19,9 @@ export function buildPage(yaml: string): Built {
   return { ok: true, page, hidden: config.data.projects.length - page.projects.length };
 }
 
+/** Sin caracteres de control: el texto viene de un archivo y va a la terminal. */
+export const printable = (line: string): string => line.replace(/\p{C}/gu, '');
+
 const both = (t: LocalizedText) => (t.en === undefined ? t.es : `${t.es} / ${t.en}`);
 
 /** Todo lo que se va a leer en internet, para enseñarlo antes de preguntar (T45). */

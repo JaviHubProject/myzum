@@ -7,16 +7,13 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contactsIn } from '@myzum/shared';
 import { documentOf, drawPages, readDocument } from './document.ts';
-import { buildPage, publicText, withPreview } from './pages.ts';
+import { buildPage, printable, publicText, withPreview } from './pages.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const DIST = join(ROOT, 'apps/web/dist');
 // Fuera de /assets/: así pasan por el Worker, con su lista de Host y su caché (ADR 0025).
 const PAGES = join(DIST, 'pages');
 const INDEX = join(DIST, 'index.html');
-
-/** Sin caracteres de control: el texto viene de un archivo y va a la terminal. */
-const printable = (line: string): string => line.replace(/\p{C}/gu, '');
 
 const stop = (why: string): never => {
   console.error(`✖ ${why}`);
@@ -42,7 +39,7 @@ const shell = readFileSync(INDEX, 'utf8');
 const slugs: string[] = [];
 for (const file of files) {
   const built = buildPage(readFileSync(file, 'utf8'));
-  if (!built.ok) stop(`${basename(file)}:\n    ${built.issues.join('\n    ')}`);
+  if (!built.ok) stop(`${basename(file)}:\n    ${built.issues.map(printable).join('\n    ')}`);
   else {
     const { slug } = built.page.page;
     if (slugs.includes(slug)) stop(`${basename(file)}: el slug "${slug}" está repetido.`);
