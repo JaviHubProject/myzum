@@ -46,6 +46,8 @@ export function cvUrl(slug: string, page?: number): string {
 /** Único sitio que crea una imagen: solo páginas del CV de esta misma web. */
 export function cvImage(slug: string, page: number, alt: string): HTMLImageElement {
   const img = document.createElement('img');
+  // La ficha está cerrada hasta que alguien la abre: antes no se pide nada.
+  img.setAttribute('loading', 'lazy');
   img.setAttribute('src', cvUrl(slug, page));
   img.setAttribute('alt', alt);
   img.setAttribute('decoding', 'async');

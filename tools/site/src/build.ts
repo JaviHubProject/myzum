@@ -15,6 +15,9 @@ const DIST = join(ROOT, 'apps/web/dist');
 const PAGES = join(DIST, 'pages');
 const INDEX = join(DIST, 'index.html');
 
+/** Sin caracteres de control: el texto viene de un archivo y va a la terminal. */
+const printable = (line: string): string => line.replace(/\p{C}/gu, '');
+
 const stop = (why: string): never => {
   console.error(`✖ ${why}`);
   process.exit(1);
@@ -50,7 +53,7 @@ for (const file of files) {
     if (doc && !doc.ok) stop(`${basename(pdf)}: ${doc.why}.`);
     if (doc?.ok) {
       built.page.page.cvFile = { pages: doc.pages };
-      const drawn = drawPages(copy, doc.pages, (n) => join(PAGES, `${slug}.cv-${n}.png`));
+      const drawn = drawPages(pdf, doc.pages, (n) => join(PAGES, `${slug}.cv-${n}.png`));
       if (!drawn) stop(`${basename(pdf)}: no se han podido pintar sus páginas.`);
     }
     writeFileSync(join(PAGES, `${slug}.json`), JSON.stringify(built.page));
@@ -64,6 +67,15 @@ for (const file of files) {
       console.log(
         `    CV en PDF: ${basename(pdf)}, ${doc.pages} pág. Cualquiera podrá descargarlo.`,
       );
+      const lines = doc.text.split(/[\n\f]/).filter((line) => line.trim());
+      if (lines.length) {
+        console.log('    Texto que se podrá copiar, incluido lo que esté tapado en la página:');
+        for (const line of lines) console.log(`      | ${printable(line)}`);
+      } else {
+        console.log(
+          '    ⚠ No lleva texto que se pueda leer: revisa tú que no enseñe nada privado.',
+        );
+      }
       if (doc.contacts) {
         console.log(
           '    ⚠ EL PDF LLEVA UN CORREO O UN TELÉFONO. Una vez descargado no se puede retirar.',

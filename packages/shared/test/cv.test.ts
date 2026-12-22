@@ -26,6 +26,7 @@ describe('CV (ADR 0031)', () => {
       }),
     ).toEqual(['cv.about.es', 'cv.experience.0.text.es', 'cv.skills.0']);
     expect(contactsIn('ada@correo.sub.example.com')).toEqual(['cv']);
+    expect(contactsIn('(600) 123 456')).toEqual(['cv']);
     const fine = {
       about: { es: 'Del 2019 al 2022 migré 1.500.000 filas, a 99,9 % @ 3 regiones' },
       experience: [job],

@@ -31,9 +31,13 @@ edificios bajos y sin nombre.
 **El PDF.** El Director quiere su CV de verdad, para leerlo y descargarlo. En el sitio personal es
 `local/<nombre>.cv.pdf`, junto a su `.myzum.yaml`.
 
-- **No se publica el archivo original, sino una copia dibujada de nuevo** con Poppler, que está en
-  cualquier Linux. Así no sale nada que no se vea: código, adjuntos, metadatos o textos borrados que
-  siguen dentro de una versión anterior. A cambio, los enlaces de dentro dejan de ser pulsables.
+- **No se publica el archivo original, sino uno nuevo:** una imagen de cada página, pintada con
+  Poppler, y debajo el texto invisible, como en un documento escaneado. Del original no pasa nada
+  más: ni código, ni adjuntos, ni metadatos, ni fotos con su ubicación o su parte recortada, ni
+  versiones anteriores. A cambio, los enlaces de dentro dejan de ser pulsables.
+- **El texto se conserva** porque los programas que filtran candidaturas leen el texto del PDF, no
+  la imagen. Puede traer algo tapado en la página, así que `site:build` lo enseña entero, leído del
+  archivo que se va a publicar, antes de preguntar. Si no se puede leer, se para.
 - Se rechaza si pesa más de 3 MB, pasa de 4 páginas, tiene contraseña o `pdfinfo` ve código.
 - Si lleva un correo o un teléfono se avisa antes de preguntar. No se bloquea: decide su dueño.
 - Las direcciones, `/cv/<slug>/cv.pdf` y `/cv/<slug>/<página>.png`, salen del slug y de un número;
@@ -46,6 +50,8 @@ holograma se pinta en un lienzo: lo escrito por el dueño nunca llega a ser HTML
 
 ## Alternativas consideradas
 
+- **Volver a dibujarlo con `pdftocairo`:** fue la primera versión. Conserva el texto tapado sin
+  avisar y puede dejar las fotos con sus bytes originales, ubicación incluida.
 - **Publicar el PDF tal cual:** puede llevar metadatos, código o versiones anteriores con datos ya
   borrados.
 - **Pintar el PDF en el navegador de quien visita:** otra dependencia grande y otro analizador
@@ -67,7 +73,8 @@ holograma se pinta en un lienzo: lo escrito por el dueño nunca llega a ser HTML
 - `packages/shared/test/cv.test.ts`: los campos de contacto se rechazan, y se avisa de los que van
   dentro de un texto.
 - `tools/site/test/site.test.ts`: se enseña todo el texto antes de publicar.
-- `tools/site/test/document.test.ts`: la copia no lleva código ni nada oculto. Las partes que
+- `tools/site/test/document.test.ts`: la copia no lleva código ni datos del archivo, el texto
+  tapado se enseña y lo recortado no pasa. Las partes que
   necesitan Poppler solo se ejecutan donde está instalado; la CI puede no tenerlo.
 - `apps/worker/test/site.test.ts`: rutas del CV, tipos y descarga.
 - `packages/engine/test/district.test.ts`: de 1 a 50 torres, sin pisarse, en tierra firme y sin

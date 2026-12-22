@@ -1,7 +1,8 @@
 /** El CV en PDF que acompaña a una página: `local/<nombre>.cv.pdf` junto a su `.myzum.yaml`. */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { CV_PAGES, contactsIn } from '@myzum/shared';
+import { flatPdf, type Page, type Word } from './flat-pdf.ts';
 
 export const MAX_PDF_BYTES = 3 * 1024 * 1024;
 
@@ -14,10 +15,7 @@ export const documentOf = (yaml: string): string => yaml.replace(/\.myzum\.ya?ml
  * Herramientas de Poppler, las de cualquier Linux: leer un PDF es difícil y arriesgado, y así no
  * entra un analizador más en las dependencias. Sin shell: la ruta nunca se interpreta.
  */
-function poppler(
-  tool: 'pdfinfo' | 'pdftocairo' | 'pdftotext' | 'pdftoppm',
-  args: string[],
-): string | null {
+function poppler(tool: 'pdfinfo' | 'pdftotext' | 'pdftoppm', args: string[]): string | null {
   const run = spawnSync(tool, args, { encoding: 'utf8', timeout: 60_000, maxBuffer: 8 << 20 });
   return run.status === 0 ? run.stdout : null;
 }
@@ -35,10 +33,39 @@ export function judge(info: string): { pages: number } | { why: string } {
   return { pages };
 }
 
+const ENTITIES: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+
+/** Lo que da `pdftotext -bbox`: el tamaño de cada página y dónde va cada palabra. */
+export function wordsOf(html: string): Omit<Page, 'jpeg'>[] {
+  return html
+    .split('<page ')
+    .slice(1)
+    .map((page) => {
+      const [, width, height] = /^width="([\d.]+)" height="([\d.]+)"/.exec(page) ?? [];
+      const words: Word[] = [];
+      for (const m of page.matchAll(
+        /<word xMin="([-\d.]+)" yMin="([-\d.]+)" xMax="([-\d.]+)" yMax="([-\d.]+)">([^<]*)</g,
+      )) {
+        const [x = 0, y = 0, right = 0, bottom = 0] = m.slice(1, 5).map(Number);
+        const text = (m[5] ?? '').replace(
+          /&(lt|gt|quot|apos|amp);/g,
+          (_, e: string) => ENTITIES[e] ?? '',
+        );
+        if (text && right > x && bottom > y) {
+          words.push({ text, x, y, width: right - x, height: bottom - y });
+        }
+      }
+      return { width: Number(width), height: Number(height), words };
+    });
+}
+
 /**
- * Lee el PDF y deja en `copy` lo que se va a publicar: el mismo documento, dibujado de nuevo. Así no
- * sale nada que no se vea: ni código, ni archivos adjuntos, ni metadatos, ni textos borrados que
- * siguen dentro de una versión anterior. `pdfinfo` no ve todo el código; redibujar lo quita siempre.
+ * Lee el PDF y deja en `copy` lo que se va a publicar: una foto de cada página y, debajo, el texto,
+ * para que se pueda buscar y copiar. Nada más pasa del original: ni código, ni adjuntos, ni
+ * metadatos, ni fotos con su ubicación o su parte recortada, ni versiones anteriores.
+ *
+ * El texto puede traer algo tapado en la página, así que se devuelve entero, leído de la copia, para
+ * enseñárselo a su dueño antes de publicar.
  */
 export function readDocument(path: string, copy: string): Document {
   if (statSync(path).size > MAX_PDF_BYTES) return { ok: false, why: 'pesa más de 3 MB' };
@@ -50,23 +77,40 @@ export function readDocument(path: string, copy: string): Document {
   }
   const verdict = judge(poppler('pdfinfo', [path]) ?? '');
   if ('why' in verdict) return { ok: false, why: verdict.why };
-  if (poppler('pdftocairo', ['-pdf', path, copy]) === null) {
-    return { ok: false, why: 'no se puede copiar' };
+
+  // Sin texto legible no se sabe qué se publica: se para, no se supone que está vacío.
+  const boxes = poppler('pdftotext', ['-bbox', '-cropbox', path, '-']);
+  const layout = boxes === null ? [] : wordsOf(boxes);
+  if (layout.length !== verdict.pages) return { ok: false, why: 'no se puede leer su texto' };
+  const pages: Page[] = [];
+  for (const [i, page] of layout.entries()) {
+    const target = `${copy}.${i + 1}`;
+    const drawn = draw(path, i + 1, ['-jpeg', '-jpegopt', 'quality=88'], 1654, target);
+    if (!drawn) return { ok: false, why: 'no se puede copiar' };
+    pages.push({ ...page, jpeg: readFileSync(`${target}.jpg`) });
+    rmSync(`${target}.jpg`);
   }
-  const text = poppler('pdftotext', ['-layout', copy, '-']) ?? '';
+  writeFileSync(copy, flatPdf(pages));
+  const text = poppler('pdftotext', ['-layout', copy, '-']);
+  if (text === null) return { ok: false, why: 'no se puede leer su texto' };
   const contacts = text.split('\n').some((line) => contactsIn(line).length > 0);
   return { ok: true, pages: verdict.pages, contacts, text };
+}
+
+function draw(path: string, page: number, format: string[], width: number, to: string): boolean {
+  const n = String(page);
+  const size = ['-cropbox', '-scale-to-x', String(width), '-scale-to-y', '-1'];
+  return (
+    poppler('pdftoppm', [...format, '-singlefile', '-f', n, '-l', n, ...size, path, to]) !== null
+  );
 }
 
 /** Pinta cada página como imagen: es lo que enseña el proyector. Devuelve si ha podido. */
 export function drawPages(path: string, pages: number, out: (page: number) => string): boolean {
   for (let page = 1; page <= pages; page++) {
-    const n = String(page);
     // 1240 px de ancho: un A4 que se lee ampliado y sigue pesando poco.
-    const size = ['-scale-to-x', '1240', '-scale-to-y', '-1'];
-    const target = out(page).replace(/\.png$/, '');
-    const args = ['-png', '-singlefile', '-f', n, '-l', n, ...size, path, target];
-    if (poppler('pdftoppm', args) === null || !existsSync(out(page))) return false;
+    const drawn = draw(path, page, ['-png'], 1240, out(page).replace(/\.png$/, ''));
+    if (!drawn || !existsSync(out(page))) return false;
   }
   return true;
 }

@@ -174,7 +174,7 @@ export class Projector {
     beam(4, 1, PANEL.y - 6, 0.5);
 
     // Con pocas páginas se repiten: el holograma siempre tiene todas sus caras.
-    const textures = pages.map((p) => paint(p, ready));
+    const textures = pages.slice(0, FACES).map((p) => paint(p, ready));
     const face = pages.some((p) => 'image' in p) ? SHEET : PANEL;
     const apart = face.w / (2 * Math.tan(Math.PI / FACES)) + 0.6;
     for (let i = 0; i < FACES && textures.length; i++) {

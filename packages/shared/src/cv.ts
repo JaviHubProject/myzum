@@ -46,8 +46,8 @@ export type CvFile = z.infer<typeof cvFile>;
 
 /** Basta con el trozo de en medio, `a@dominio.co`: así no hay nada que repetir ni que lo frene. */
 const EMAIL = /[^\s@]@[^\s@.]+\.[a-z]{2}/i;
-/** Nueve cifras o más seguidas, con espacios, puntos o guiones entre ellas. */
-const PHONE = /(?:\d[\s.()-]?){8}\d/;
+/** Nueve cifras o más seguidas, con hasta tres espacios, puntos, guiones o paréntesis entre ellas. */
+const PHONE = /(?:\d[\s.()-]{0,3}){8}\d/;
 
 /**
  * Sitios del CV donde parece haber un correo o un teléfono, para avisar a su dueño antes de

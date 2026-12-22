@@ -1515,7 +1515,8 @@ main#proyectos {
     justify-self: end;
   }
 
-  .heading {
+  /* Del título solo queda el botón del CV. */
+  .heading :not(:has(.cv-open), .cv-open) {
     display: none;
   }
 
@@ -1543,7 +1544,9 @@ main#proyectos {
 
   .lobby-title,
   .tip,
-  .city .chosen p,
+  .city .chosen > p,
+  .city .chosen > p:not(.state),
+  .city .stack,
   #app:has(.lobby, .office, .city) .note:not(.invented) {
     display: none;
   }

@@ -25,6 +25,8 @@ diarios se reinician a las 00:00 UTC.
 - **Lo pesado no gasta cuota.** `/assets/*` (código, fuente, modelos) se sirve sin invocar el
   Worker. El HTML sí pasa por él, porque lleva la CSP con el host (ADR 0025): cada visita
   cuesta dos peticiones, el HTML y los datos. Son 50.000 visitas al día.
+- **CV en PDF.** Sus páginas también pasan por el Worker, una petición cada una (4 como mucho).
+  Con proyector se pide la imagen que gira; las de la ficha, solo al abrirla (ADR 0031).
 - **Tiempo real hacia el cliente.** Los mensajes salientes son gratis y los WebSockets
   hibernan sin gastar duración (ADR 0006).
 - **Las visitas no escriben en D1** y no hay contadores de visitas por petición.
