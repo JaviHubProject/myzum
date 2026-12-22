@@ -63,7 +63,6 @@
 
 .edit-publish[open] {
   display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   gap: 1rem;
 }
 
@@ -71,12 +70,8 @@
   background: #050a18b3;
 }
 
-.edit-publish .row {
-  grid-row: 5;
-}
-
 .edit-publish .outgoing {
-  grid-row: 4;
+  max-height: 45dvh;
   overflow-y: auto;
   padding: 0.8rem 1rem;
   border-radius: 0.8rem;

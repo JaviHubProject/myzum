@@ -7,6 +7,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contactsIn } from '@myzum/shared';
 import { documentOf, drawPages, readDocument } from './document.ts';
+import { builtPages, readPage } from './release.ts';
 import { buildPage, printable, publicText, withPreview } from './pages.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -33,11 +34,16 @@ if (!existsSync(join(DIST, 'assets/kenney/web-app/furniture.glb'))) {
   stop('Faltan los modelos 3D: `pnpm assets:build` (ver docs/assets.md).');
 }
 
+// Se trabaja sobre una copia: lo que se enseña, lo que se sube y lo que luego se da por publicado son
+// los mismos bytes, aunque mientras tanto se siga editando (ADR 0033).
+const source = builtPages();
+source.set(files.map(readPage));
+
 rmSync(PAGES, { recursive: true, force: true });
 mkdirSync(PAGES, { recursive: true });
 const shell = readFileSync(INDEX, 'utf8');
 const slugs: string[] = [];
-for (const file of files) {
+for (const file of source.files()) {
   const built = buildPage(readFileSync(file, 'utf8'));
   if (!built.ok) stop(`${basename(file)}:\n    ${built.issues.map(printable).join('\n    ')}`);
   else {
@@ -87,4 +93,4 @@ for (const file of files) {
   }
 }
 // La primera, por orden de nombre de archivo, es la portada. La usa site:deploy.
-writeFileSync(join(ROOT, 'apps/web/.site.json'), JSON.stringify({ home: slugs[0], files }));
+writeFileSync(join(ROOT, 'apps/web/.site.json'), JSON.stringify({ home: slugs[0] }));

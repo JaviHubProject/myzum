@@ -23,7 +23,7 @@ After=network-online.target
 User=${o.user}
 WorkingDirectory=${o.root}
 Environment=PATH=${path.join(':')}
-ExecStart=${o.node} tools/site/src/edit.ts --auto ${o.file}
+ExecStart=${o.node} tools/site/src/auto.ts ${o.file}
 Restart=always
 RestartSec=5
 UMask=0077

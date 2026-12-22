@@ -1,33 +1,35 @@
 /** Trae las mejoras de Myzum ya fusionadas y comprobadas, y las pone en tu web (ADR 0033). */
-import { Note, release, run } from './release.ts';
-import type { Approved, Run } from './release.ts';
+import { Note, release, Shelf, STATE } from './release.ts';
+import type { Run } from './release.ts';
 
-/** Lo que tiene que haber pasado en GitHub para el commit exacto que se va a ejecutar aquí. */
-export const NEEDED = [
-  'Lint, tipos, tests y licencias de assets',
-  'gitleaks',
-  'zizmor (seguridad de los workflows)',
-  'Analizar (javascript-typescript)',
-  'Analizar (actions)',
-] as const;
+/**
+ * Los workflows que tienen que haber pasado en `main` para el commit exacto que se va a ejecutar. Por
+ * su archivo y por el evento: los de un PR no cuentan, porque su autor puede haberlos cambiado.
+ */
+export const NEEDED = ['.github/workflows/ci.yml', '.github/workflows/codeql.yml'] as const;
 
-interface CheckRun {
-  name: string;
-  status: string;
+interface WorkflowRun {
+  path: string;
+  event: string;
+  head_branch: string | null;
+  head_sha: string;
+  status: string | null;
   conclusion: string | null;
-  app: { slug: string } | null;
 }
+export type Verdict = 'green' | 'pending' | 'red';
 
-/** Qué dice la CI de un commit. Lo que no se conoce no es un "sí". */
-export function verdict(runs: readonly CheckRun[]): 'green' | 'pending' | 'red' {
-  const ours = runs.filter((r) => r.app?.slug === 'github-actions');
-  const bad = ['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure'];
-  if (runs.some((r) => r.conclusion !== null && bad.includes(r.conclusion))) return 'red';
-  const passed = (name: string) => {
-    const same = ours.filter((r) => r.name === name);
-    return same.length > 0 && same.every((r) => r.conclusion === 'success');
-  };
-  return NEEDED.every(passed) ? 'green' : 'pending';
+/** Qué dice la CI de un commit. Lo que falta o no se conoce no es un "sí". */
+export function verdict(runs: readonly WorkflowRun[], commit: string): Verdict {
+  const of = (path: string) =>
+    runs.filter(
+      (r) =>
+        r.path === path && r.event === 'push' && r.head_branch === 'main' && r.head_sha === commit,
+    );
+  const all = NEEDED.map(of);
+  if (all.flat().some((r) => r.status === 'completed' && r.conclusion !== 'success')) return 'red';
+  return all.every((same) => same.length > 0 && same.every((r) => r.conclusion === 'success'))
+    ? 'green'
+    : 'pending';
 }
 
 /** `usuario/repo` de una dirección de GitHub, o null si es otra cosa. */
@@ -43,9 +45,9 @@ export async function askGitHub(
   repo: string,
   commit: string,
   get: typeof fetch = fetch,
-): Promise<'green' | 'pending' | 'red'> {
+): Promise<Verdict> {
   const ask = async (path: string): Promise<unknown> => {
-    const res = await get(`https://api.github.com/repos/${repo}/commits/${commit}${path}`, {
+    const res = await get(`https://api.github.com/repos/${repo}/${path}`, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'myzum' },
       redirect: 'error',
       signal: AbortSignal.timeout(20_000),
@@ -53,11 +55,24 @@ export async function askGitHub(
     if (!res.ok) throw new Error(`GitHub responde ${res.status}`);
     return res.json();
   };
-  const detail = (await ask('')) as { commit?: { verification?: { verified?: boolean } } };
-  // GitHub firma lo que se fusiona desde un PR. Un push directo no llevaría su firma.
-  if (detail.commit?.verification?.verified !== true) return 'red';
-  const { check_runs } = (await ask('/check-runs?per_page=100')) as { check_runs?: CheckRun[] };
-  return verdict(check_runs ?? []);
+  const { commit: tip } = (await ask('branches/main')) as {
+    commit?: {
+      sha?: string;
+      committer?: { login?: string } | null;
+      commit?: { verification?: { verified?: boolean } };
+    };
+  };
+  // Lo que ha dado git tiene que ser lo que GitHub dice que es `main`. Si no, puede que se haya
+  // fusionado algo hace un segundo: se vuelve a mirar en la próxima.
+  if (tip?.sha !== commit) return 'pending';
+  // Fusionado en GitHub y firmado por él. Un push directo no lo estaría.
+  const signed = tip.commit?.verification?.verified === true;
+  if (!signed || tip.committer?.login !== 'web-flow') return 'red';
+  const query = `head_sha=${commit}&event=push&branch=main&per_page=100`;
+  const { workflow_runs } = (await ask(`actions/runs?${query}`)) as {
+    workflow_runs?: WorkflowRun[];
+  };
+  return verdict(workflow_runs ?? [], commit);
 }
 
 export type Outcome =
@@ -66,60 +81,64 @@ export type Outcome =
   | { did: 'updated'; commit: string; published: boolean }
   | { did: 'waiting' | 'stopped' | 'failed'; why: string };
 
-/** Intentos con el mismo commit antes de dejarlo hasta que haya otro. */
-const MOST_TRIES = 3;
-
 export interface UpdateOptions {
-  approved: Approved;
-  exec?: Run;
+  /** `usuario/repo` del que se trae todo. */
+  repo: string;
+  /** Ejecuta en la copia del código que es solo del servicio. */
+  exec: Run;
+  published?: Shelf;
   ask?: typeof askGitHub;
   state?: string;
+  now?: () => number;
 }
 
+const REF = 'refs/remotes/origin/main';
+/** Tras cada fallo se espera el doble: 5 minutos, 10, 20… hasta 6 horas. */
+const patience = (tries: number): number => Math.min(5 * 2 ** (tries - 1), 360) * 60_000;
+
 /**
- * Una comprobación. Si algo no cuadra (otra rama, cambios sin guardar, una CI que no está en verde),
- * no toca nada y dice por qué.
+ * Una comprobación, sobre una copia del código que nadie más toca. Si algo no cuadra no se ejecuta ni
+ * una línea nueva, y se dice por qué.
  */
 export async function update(o: UpdateOptions): Promise<Outcome> {
-  const { approved, exec = run, ask = askGitHub } = o;
-  const [live, tries] = [new Note('version', o.state), new Note('intentos', o.state)];
-  const git = async (...args: string[]) => (await exec('git', args, 2)).trim();
+  const { exec, ask = askGitHub, state = STATE, now = Date.now } = o;
+  const published = o.published ?? new Shelf('publicado', state);
+  const [live, trouble] = [new Note('version', state), new Note('fallos', state)];
+  const git = async (...args: string[]) => (await exec('git', args, 3)).trim();
 
-  await git('fetch', '--quiet', '--no-tags', 'origin', 'main');
-  const [head, next] = [await git('rev-parse', 'HEAD'), await git('rev-parse', 'FETCH_HEAD')];
+  // La rama, por su nombre completo: una etiqueta llamada "main" no puede ponerse en su lugar.
+  await git('fetch', '--quiet', '--no-tags', '--force', 'origin', `refs/heads/main:${REF}`);
+  const next = await git('rev-parse', '--verify', `${REF}^{commit}`);
+  const last = live.read();
   if (!/^[0-9a-f]{40}$/.test(next)) return { did: 'stopped', why: 'git no da una versión' };
-  if (head === next && live.read() === next) return { did: 'nothing' };
+  if (last === next) return { did: 'nothing' };
 
-  const [failed = '', count = '0'] = tries.read().split(' ');
-  if (failed === next && Number(count) >= MOST_TRIES) {
-    return { did: 'stopped', why: 'la última versión ha fallado varias veces' };
+  const [failed = '', count = '0', until = '0'] = trouble.read().split(' ');
+  const tries = failed === next ? Number(count) : 0;
+  if (tries > 0 && now() < Number(until)) {
+    return { did: 'waiting', why: 'la última versión ha fallado; se volverá a intentar' };
   }
-  if ((await git('rev-parse', '--abbrev-ref', 'HEAD')) !== 'main') {
-    return { did: 'stopped', why: 'la copia de este equipo no está en main' };
+  if (last) {
+    const forward = await git('merge-base', '--is-ancestor', last, next).then(
+      () => true,
+      () => false,
+    );
+    if (!forward) return { did: 'stopped', why: 'main ya no contiene la versión de ahora' };
   }
-  if (await git('status', '--porcelain', '--untracked-files=no')) {
-    return { did: 'stopped', why: 'hay cambios sin guardar en el código de este equipo' };
-  }
-  const repo = repoOf(await git('remote', 'get-url', 'origin'));
-  if (!repo) return { did: 'stopped', why: 'el origen no es un repositorio de GitHub' };
-  const ci = await ask(repo, next);
+  const ci = await ask(o.repo, next);
   if (ci === 'pending') return { did: 'waiting', why: 'la CI aún no ha terminado' };
   if (ci === 'red') return { did: 'stopped', why: 'la última versión no ha pasado la CI' };
 
-  tries.write(`${next} ${failed === next ? Number(count) + 1 : 1}`);
-  try {
-    const changed = await git('diff', '--name-only', head, next);
-    // El commit exacto que se ha comprobado, y solo hacia delante.
-    await git('merge', '--ff-only', '--quiet', next);
-    await exec('pnpm', ['install', '--frozen-lockfile']);
-    if (/^(?:packages\/engine\/presets|tools\/assets)\//m.test(changed)) {
-      await exec('pnpm', ['assets:build']);
-    }
-    await exec('pnpm', ['build:web']);
-    const published = await release(approved.files(), exec);
-    live.write(next);
-    return { did: 'updated', commit: next, published };
-  } catch (error) {
-    return { did: 'failed', why: error instanceof Error ? error.message : 'error desconocido' };
+  trouble.write(`${next} ${tries + 1} ${now() + patience(tries + 1)}`);
+  // Se compara con la última que salió bien, no con lo que quedó de un intento a medias.
+  const changed = last ? await git('diff', '--name-only', last, next) : 'tools/assets/';
+  await git('checkout', '--quiet', '--force', '--detach', next);
+  await exec('pnpm', ['install', '--frozen-lockfile']);
+  if (tries > 0 || /^(?:packages\/engine\/presets|tools\/assets)\//m.test(changed)) {
+    await exec('pnpm', ['assets:build']);
   }
+  await exec('pnpm', ['build:web']);
+  const out = await release(published.files(), exec);
+  live.write(next);
+  return { did: 'updated', commit: next, published: out };
 }

@@ -3,6 +3,7 @@ node_modules/
 dist/
 apps/web/.site.json
 apps/web/.site-host
+apps/web/.site-pages/
 coverage/
 *.tsbuildinfo
 

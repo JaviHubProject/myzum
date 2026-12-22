@@ -1,12 +1,22 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { Approved, release } from '../src/release.ts';
-import type { Run } from '../src/release.ts';
+import { release, runIn, samePage, Shelf } from '../src/release.ts';
+import type { Page, Run } from '../src/release.ts';
 import { unitOf } from '../src/unit.ts';
 import { askGitHub, NEEDED, repoOf, update, verdict } from '../src/updates.ts';
+import type { Verdict } from '../src/updates.ts';
 
 const base = mkdtempSync(join(tmpdir(), 'myzum-auto-'));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
@@ -14,46 +24,51 @@ let n = 0;
 let dir = '';
 beforeEach(() => mkdirSync((dir = join(base, String(n++)))));
 
-const green = NEEDED.map((name) => ({
-  name,
+const SHA = 'a'.repeat(40);
+const green = NEEDED.map((path) => ({
+  path: path as string,
+  event: 'push',
+  head_branch: 'main',
+  head_sha: SHA,
   status: 'completed',
   conclusion: 'success' as string | null,
-  app: { slug: 'github-actions' },
 }));
 
-describe('lo dado por bueno', () => {
-  it('se publica lo aprobado, no lo que se está editando', () => {
-    const approved = new Approved(join(dir, 'estado'));
-    const file = join(dir, 'ada.myzum.yaml');
-    const pdf = join(dir, 'ada.cv.pdf');
-    expect(approved.files()).toEqual([]);
-    expect(approved.matches(file)).toBe(false);
-    writeFileSync(file, 'uno');
-    writeFileSync(pdf, 'PDF');
-    approved.add(file);
-    expect(approved.matches(file)).toBe(true);
-    writeFileSync(file, 'dos');
-    expect(approved.matches(file)).toBe(false);
-    expect(approved.files().map((f) => readFileSync(f, 'utf8'))).toEqual(['uno']);
-    // Quitar el PDF también es un cambio, y al aprobarlo deja de salir.
-    writeFileSync(file, 'uno');
-    rmSync(pdf);
-    expect(approved.matches(file)).toBe(false);
-    approved.add(file);
-    expect(existsSync(join(approved.dir, 'ada.cv.pdf'))).toBe(false);
+describe('páginas guardadas', () => {
+  const page = (name: string, yaml: string, pdf: string | null = null): Page => ({
+    name: `${name}.myzum.yaml`,
+    yaml: Buffer.from(yaml),
+    pdf: pdf === null ? null : Buffer.from(pdf),
   });
 
-  it('una página que se quita deja de publicarse', () => {
-    const approved = new Approved(join(dir, 'estado'));
-    const files = ['a', 'b'].map((x) => join(dir, `${x}.myzum.yaml`));
-    for (const f of files) writeFileSync(f, 'x');
-    approved.set(files);
-    expect(approved.files()).toHaveLength(2);
-    approved.set(files.slice(1));
-    expect(approved.files()).toEqual([join(approved.dir, 'b.myzum.yaml')]);
+  it('se guardan enteras, en bytes, y lo que ya no está desaparece', () => {
+    const shelf = new Shelf('x', join(dir, 'estado'));
+    expect(shelf.files()).toEqual([]);
+    shelf.set([page('ada', 'uno', 'PDF'), page('eva', 'dos')]);
+    expect(shelf.pages().map((p) => [p.name, p.yaml.toString(), p.pdf?.toString()])).toEqual([
+      ['ada.myzum.yaml', 'uno', 'PDF'],
+      ['eva.myzum.yaml', 'dos', undefined],
+    ]);
+    shelf.set([page('ada', 'uno')]);
+    expect(shelf.pages()).toHaveLength(1);
+    expect(shelf.pages()[0]!.pdf).toBeNull();
+    // Nada a medias: ni carpetas de trabajo, ni permisos para otros usuarios.
+    expect(readdirSync(join(dir, 'estado'))).toEqual(['x']);
+    expect(statSync(shelf.files()[0]!).mode & 0o077).toBe(0);
+    expect(statSync(shelf.dir).mode & 0o077).toBe(0);
+    shelf.clear();
+    expect(shelf.files()).toEqual([]);
   });
 
-  it('si construir falla, no se despliega; y sin nada aprobado no se hace nada', async () => {
+  it('cambiar solo el PDF ya es otra página', () => {
+    expect(samePage(page('a', 'x', 'p'), page('a', 'x', 'p'))).toBe(true);
+    expect(samePage(page('a', 'x', 'p'), page('a', 'x', 'q'))).toBe(false);
+    expect(samePage(page('a', 'x', 'p'), page('a', 'x'))).toBe(false);
+    expect(samePage(page('a', 'x'), page('a', 'y'))).toBe(false);
+    expect(samePage(undefined, undefined)).toBe(false);
+  });
+
+  it('si construir falla, no se despliega; y sin nada que publicar no se hace nada', async () => {
     const seen: string[] = [];
     const exec: Run = (_c, args) => {
       seen.push(String(args[0]).split('/').pop() ?? '');
@@ -63,39 +78,67 @@ describe('lo dado por bueno', () => {
     await expect(release(['x'], exec)).rejects.toThrow();
     expect(seen).toEqual(['build.ts']);
   });
+
+  it('lo que se cuelga se corta, con todo lo que haya abierto', async () => {
+    const started = Date.now();
+    // El padre acaba, pero un hijo suyo se queda con la salida abierta.
+    const hang = runIn(dir)('sh', ['-c', 'sleep 30 & echo $! > hijo; wait'], 0.01);
+    await expect(hang).rejects.toThrow('demasiado');
+    expect(Date.now() - started).toBeLessThan(5000);
+    const child = Number(readFileSync(join(dir, 'hijo'), 'utf8'));
+    await expect.poll(() => existsSync(`/proc/${child}/cwd`)).toBe(false);
+  });
 });
 
 describe('qué se acepta de GitHub', () => {
-  it('solo verde si todo lo necesario ha pasado, y lo ha dicho GitHub Actions', () => {
-    expect(verdict(green)).toBe('green');
-    expect(verdict([])).toBe('pending');
+  it('solo verde si los dos workflows han pasado en main, para ese commit', () => {
+    expect(verdict(green, SHA)).toBe('green');
+    expect(verdict([], SHA)).toBe('pending');
     for (let i = 0; i < green.length; i++) {
-      expect(verdict(green.filter((_, k) => k !== i))).toBe('pending');
       const other = (over: object) => green.map((r, k) => (k === i ? { ...r, ...over } : r));
-      expect(verdict(other({ conclusion: null }))).toBe('pending');
-      expect(verdict(other({ conclusion: 'skipped' }))).toBe('pending');
-      expect(verdict(other({ conclusion: 'failure' }))).toBe('red');
-      expect(verdict(other({ app: { slug: 'otra-app' } }))).toBe('pending');
+      const say = (over: object) => verdict(other(over), SHA);
+      expect(
+        verdict(
+          green.filter((_, k) => k !== i),
+          SHA,
+        ),
+      ).toBe('pending');
+      expect(say({ status: 'in_progress', conclusion: null })).toBe('pending');
+      expect(say({ conclusion: 'failure' })).toBe('red');
+      expect(say({ conclusion: 'cancelled' })).toBe('red');
+      expect(say({ conclusion: 'skipped' })).toBe('red');
+      // Lo que ha pasado en un PR, en otra rama o en otro commit no vale.
+      expect(say({ event: 'pull_request' })).toBe('pending');
+      expect(say({ head_branch: 'otra' })).toBe('pending');
+      expect(say({ head_sha: 'b'.repeat(40) })).toBe('pending');
+      expect(say({ path: '.github/workflows/otro.yml' })).toBe('pending');
     }
-    const extra = { ...green[0]!, name: 'Otra', conclusion: 'failure' };
-    expect(verdict([...green, extra])).toBe('red');
   });
 
-  it('un commit sin la firma de GitHub no entra, aunque su CI esté en verde', async () => {
-    const reply = (verified: unknown) =>
-      ((url: string) =>
-        Promise.resolve(
-          Response.json(
-            url.endsWith('/check-runs?per_page=100')
-              ? { check_runs: green }
-              : { commit: { verification: { verified } } },
-          ),
-        )) as unknown as typeof fetch;
-    expect(await askGitHub('a/b', 'c', reply(true))).toBe('green');
-    expect(await askGitHub('a/b', 'c', reply(false))).toBe('red');
-    expect(await askGitHub('a/b', 'c', reply(undefined))).toBe('red');
+  it('el commit tiene que ser main según GitHub, y fusionado y firmado allí', async () => {
+    const tip = (over: object = {}) => ({
+      sha: SHA,
+      committer: { login: 'web-flow' },
+      commit: { verification: { verified: true } },
+      ...over,
+    });
+    const asked: string[] = [];
+    const reply = (commit: object) =>
+      ((url: string) => {
+        asked.push(url);
+        const runs = url.includes('/actions/runs?');
+        return Promise.resolve(Response.json(runs ? { workflow_runs: green } : { commit }));
+      }) as unknown as typeof fetch;
+    expect(await askGitHub('a/b', SHA, reply(tip()))).toBe('green');
+    expect(asked[0]).toBe('https://api.github.com/repos/a/b/branches/main');
+    expect(asked[1]).toContain(`head_sha=${SHA}&event=push&branch=main`);
+    expect(await askGitHub('a/b', SHA, reply(tip({ sha: 'b'.repeat(40) })))).toBe('pending');
+    expect(await askGitHub('a/b', SHA, reply(tip({ committer: { login: 'otro' } })))).toBe('red');
+    expect(await askGitHub('a/b', SHA, reply(tip({ committer: null })))).toBe('red');
+    expect(await askGitHub('a/b', SHA, reply(tip({ commit: {} })))).toBe('red');
+    expect(await askGitHub('a/b', SHA, reply({}))).toBe('pending');
     const down = (() => Promise.resolve(new Response('', { status: 500 }))) as typeof fetch;
-    await expect(askGitHub('a/b', 'c', down)).rejects.toThrow('500');
+    await expect(askGitHub('a/b', SHA, down)).rejects.toThrow('500');
   });
 
   it('solo se habla con un repositorio de GitHub', () => {
@@ -121,9 +164,13 @@ describe('actualización, con repositorios de git de verdad', () => {
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
 
-  /** Un origen con un commit, su copia y lo que se ejecuta en ella. */
+  /** Un origen, la copia del servicio y lo que se ejecuta en ella. */
   function stage(fail: (command: string) => boolean = () => false) {
-    const [origin, copy] = [join(dir, 'origen'), join(dir, 'copia')];
+    const [origin, copy, state] = ['origen', 'copia', 'estado'].map((x) => join(dir, x)) as [
+      string,
+      string,
+      string,
+    ];
     mkdirSync(origin);
     git(origin, 'init', '-q', '-b', 'main');
     const commit = (name: string) => {
@@ -134,58 +181,87 @@ describe('actualización, con repositorios de git de verdad', () => {
       return git(origin, 'rev-parse', 'HEAD');
     };
     commit('uno');
-    git(dir, 'clone', '-q', origin, copy);
+    mkdirSync(copy);
+    git(copy, 'init', '-q');
+    git(copy, 'remote', 'add', 'origin', origin);
     const ran: string[] = [];
     const exec: Run = (command, args) => {
       if (command === 'git') {
-        if (args[0] === 'remote') return Promise.resolve('https://github.com/a/b.git');
-        return Promise.resolve(git(copy, ...args));
+        try {
+          return Promise.resolve(git(copy, ...args));
+        } catch (error) {
+          return Promise.reject(error instanceof Error ? error : new Error('git'));
+        }
       }
       const what = command === 'pnpm' ? String(args[0]) : String(args[0]).split('/').pop()!;
       ran.push(what);
       return fail(what) ? Promise.reject(new Error(`${what} ha fallado`)) : Promise.resolve('');
     };
-    const approved = new Approved(join(dir, 'estado'));
-    const page = join(dir, 'ada.myzum.yaml');
-    writeFileSync(page, 'x');
-    approved.add(page);
+    const published = new Shelf('publicado', state);
+    published.set([{ name: 'ada.myzum.yaml', yaml: Buffer.from('x'), pdf: null }]);
     const asked: string[] = [];
-    let ci: 'green' | 'pending' | 'red' = 'green';
+    let ci: Verdict = 'green';
+    let clock = 0;
     const go = () =>
       update({
-        approved,
+        repo: 'a/b',
+        published,
         exec,
-        state: join(dir, 'estado'),
+        state,
+        now: () => clock,
         ask: (_repo, sha) => {
           asked.push(sha);
           return Promise.resolve(ci);
         },
       });
     const head = () => git(copy, 'rev-parse', 'HEAD');
-    return { commit, copy, ran, asked, go, head, ci: (next: typeof ci) => (ci = next) };
+    return {
+      origin,
+      copy,
+      commit,
+      ran,
+      asked,
+      go,
+      head,
+      ci: (next: Verdict) => (ci = next),
+      later: (minutes: number) => (clock += minutes * 60_000),
+    };
   }
+  const STEPS = ['install', 'build:web', 'build.ts', 'deploy.ts'];
 
-  it('trae lo nuevo, lo instala y publica; y después no hace nada', async () => {
+  it('la primera vez lo prepara todo; después, solo lo nuevo; y si no hay nada, nada', async () => {
     const s = stage();
+    const first = git(s.origin, 'rev-parse', 'HEAD');
+    expect(await s.go()).toEqual({ did: 'updated', commit: first, published: true });
+    expect(s.ran).toEqual(['install', 'assets:build', ...STEPS.slice(1)]);
+    expect(await s.go()).toEqual({ did: 'nothing' });
+    s.ran.length = 0;
     const next = s.commit('dos');
     expect(await s.go()).toEqual({ did: 'updated', commit: next, published: true });
     expect(s.head()).toBe(next);
-    expect(s.asked).toEqual([next]);
-    expect(s.ran).toEqual(['install', 'build:web', 'build.ts', 'deploy.ts']);
-    expect(await s.go()).toEqual({ did: 'nothing' });
-    expect(s.ran).toHaveLength(4);
-  });
-
-  it('vuelve a preparar los modelos solo si han cambiado', async () => {
-    const s = stage();
+    expect(s.ran).toEqual(STEPS);
     s.commit('packages/engine/presets/x.json');
     await s.go();
     expect(s.ran).toContain('assets:build');
   });
 
+  it('una etiqueta llamada "main" no cuela código sin fusionar', async () => {
+    const s = stage();
+    const good = git(s.origin, 'rev-parse', 'HEAD');
+    git(s.origin, 'switch', '-qc', 'pr');
+    const evil = s.commit('malo');
+    git(s.origin, 'switch', '-q', 'main');
+    git(s.origin, 'tag', 'main', evil);
+    await s.go();
+    expect(s.asked).toEqual([good]);
+    expect(s.head()).toBe(good);
+  });
+
   it('sin la CI en verde no se ejecuta ni una línea nueva', async () => {
     const s = stage();
+    await s.go();
     const before = s.head();
+    s.ran.length = 0;
     s.commit('dos');
     for (const [answer, did] of [
       ['pending', 'waiting'],
@@ -198,29 +274,47 @@ describe('actualización, con repositorios de git de verdad', () => {
     expect(s.ran).toEqual([]);
   });
 
-  it('no toca una copia en otra rama, con cambios o con commits propios', async () => {
+  it('si alguien reescribe main, no se sigue', async () => {
     const s = stage();
-    s.commit('dos');
-    writeFileSync(join(s.copy, 'uno'), 'mío');
+    await s.go();
+    const before = s.head();
+    git(s.origin, 'commit', '-q', '--amend', '-m', 'otra historia');
     expect(await s.go()).toMatchObject({ did: 'stopped' });
-    git(s.copy, 'commit', '-qam', 'mío');
-    const mine = s.head();
-    expect(await s.go()).toMatchObject({ did: 'failed' });
-    expect(s.head()).toBe(mine);
-    git(s.copy, 'switch', '-qc', 'otra');
-    expect(await s.go()).toMatchObject({ did: 'stopped' });
-    expect(s.ran).toEqual([]);
+    expect(s.head()).toBe(before);
   });
 
-  it('si falla al publicar lo intenta tres veces, y con otra versión vuelve a empezar', async () => {
-    let broken = true;
+  it('un cambio a medias en su copia no estorba: es solo suya', async () => {
+    const s = stage();
+    await s.go();
+    writeFileSync(join(s.copy, 'uno'), 'roto');
+    const next = s.commit('uno');
+    expect(await s.go()).toMatchObject({ did: 'updated', commit: next });
+    expect(git(s.copy, 'status', '--porcelain')).toBe('');
+  });
+
+  it('tras un fallo espera cada vez más, rehace los modelos y no lo da por bueno', async () => {
+    let broken = false;
     const s = stage((what) => broken && what === 'deploy.ts');
+    await s.go();
+    broken = true;
     s.commit('dos');
-    for (let i = 0; i < 3; i++) expect(await s.go()).toMatchObject({ did: 'failed' });
-    expect(await s.go()).toMatchObject({ did: 'stopped' });
-    expect(s.ran.filter((x) => x === 'deploy.ts')).toHaveLength(3);
+    await expect(s.go()).rejects.toThrow('deploy.ts');
+    expect(await s.go()).toMatchObject({ did: 'waiting' });
+    s.later(6);
+    s.ran.length = 0;
+    await expect(s.go()).rejects.toThrow('deploy.ts');
+    expect(s.ran).toContain('assets:build');
+    s.later(6);
+    expect(await s.go()).toMatchObject({ did: 'waiting' });
+    s.later(5);
     broken = false;
-    const next = s.commit('tres');
+    expect(await s.go()).toMatchObject({ did: 'updated' });
+    // Una versión nueva no espera por los fallos de la anterior.
+    broken = true;
+    s.commit('tres');
+    await expect(s.go()).rejects.toThrow();
+    broken = false;
+    const next = s.commit('cuatro');
     expect(await s.go()).toMatchObject({ did: 'updated', commit: next });
   });
 });

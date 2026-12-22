@@ -25,6 +25,7 @@ export interface EditStrings {
     title: string;
     hint: string;
     contacts: string;
+    pdf: Record<'none' | 'read' | 'blind', string>;
     go: string;
     cancel: string;
     working: string;
@@ -161,13 +162,19 @@ const es: EditStrings = {
   undo: 'Deshacer',
   see: 'Ver mi ciudad',
   leave: 'Hay cambios sin guardar.',
-  localNote: 'Guardado en tu equipo. Pulsa Publicar para que se vea en tu web.',
+  localNote: 'Guardado en tu equipo. Falta publicarlo para que se vea en tu web.',
   publish: {
     button: 'Publicar',
     title: '¿Publicar esto en internet?',
     hint: 'Es todo lo que cualquiera podrá leer, también el texto de tu CV en PDF.',
     contacts:
       'Aquí hay un correo o un teléfono. Lo verá cualquiera y, una vez descargado, no se puede retirar.',
+    pdf: {
+      none: 'No lleva CV en PDF.',
+      read: 'Lleva tu CV en PDF, para leerlo y descargarlo.',
+      blind:
+        'Lleva tu CV en PDF, pero no se le puede leer el texto: revisa tú que no enseñe nada privado.',
+    },
     go: 'Publicar en internet',
     cancel: 'Todavía no',
     working: 'Publicando… tarda un minuto.',
@@ -348,13 +355,19 @@ const en: EditStrings = {
   undo: 'Undo',
   see: 'See my city',
   leave: 'You have unsaved changes.',
-  localNote: 'Saved on your computer. Press Publish to update your site.',
+  localNote: 'Saved on your computer. Publish it to update your site.',
   publish: {
     button: 'Publish',
     title: 'Publish this on the internet?',
     hint: 'This is everything anyone will be able to read, including the text of your PDF CV.',
     contacts:
       'There is an email or a phone number here. Anyone will see it and, once downloaded, it cannot be taken back.',
+    pdf: {
+      none: 'There is no PDF CV.',
+      read: 'It includes your PDF CV, to read and download.',
+      blind:
+        'It includes your PDF CV, but its text cannot be read: check yourself that it shows nothing private.',
+    },
     go: 'Publish on the internet',
     cancel: 'Not yet',
     working: 'Publishing… this takes a minute.',

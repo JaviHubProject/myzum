@@ -106,33 +106,50 @@ export async function deleteAccount(user: User, get: typeof fetch = fetch): Prom
   }
 }
 
-/** Lo que se va a publicar y cómo va. */
-export interface Outgoing {
-  revision: number;
-  state: 'idle' | 'working' | 'failed';
-  /** Ya está publicado tal cual. */
+/** Todo lo que se va a poder leer si se publica lo guardado. */
+export interface Offer {
+  /** Esta oferta, y ninguna otra, es la que se publica al aceptar. */
+  id: string;
+  /** Ya está en internet tal cual. */
   current: boolean;
   text: string[];
   contacts: boolean;
+  /** Si lleva un PDF, y si se le puede leer el texto. */
+  pdf: 'none' | 'read' | 'blind';
 }
 
-export async function loadOutgoing(get: typeof fetch = fetch): Promise<Outgoing | null> {
+/** Null si no hay conexión; con `why`, si lo guardado no se puede publicar. */
+export async function loadOffer(
+  user: User,
+  get: typeof fetch = fetch,
+): Promise<Offer | { why: string } | null> {
   try {
-    const res = await get('/api/my/publish', { headers: { Accept: 'application/json' } });
-    return res.ok ? ((await res.json()) as Outgoing) : null;
+    const res = await send(user, '/api/my/publish/offer', { method: 'POST' }, get);
+    return res.ok || res.status === 400 ? ((await res.json()) as Offer | { why: string }) : null;
   } catch {
     return null;
   }
 }
 
-/** Publica la versión que se ha enseñado, y ninguna otra. */
+/** Cómo va la publicación, o null si ahora mismo no contesta. */
+export async function publishState(
+  get: typeof fetch = fetch,
+): Promise<'idle' | 'working' | 'failed' | null> {
+  try {
+    const res = await get('/api/my/publish', { headers: { Accept: 'application/json' } });
+    return res.ok ? ((await res.json()) as { state: 'idle' | 'working' | 'failed' }).state : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function publish(
   user: User,
-  revision: number,
+  offer: Offer,
   get: typeof fetch = fetch,
 ): Promise<boolean> {
   try {
-    const init = { method: 'POST', headers: { 'If-Match': `"${revision}"` } };
+    const init = { method: 'POST', headers: { 'If-Match': `"${offer.id}"` } };
     return (await send(user, '/api/my/publish', init, get)).status === 202;
   } catch {
     return false;

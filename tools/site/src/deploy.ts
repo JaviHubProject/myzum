@@ -16,7 +16,7 @@ import { parseArgs } from 'node:util';
 import { pageSlug } from '@myzum/shared';
 import { isSafeHost } from '../../../apps/worker/src/security/host.ts';
 import { hostFrom } from './pages.ts';
-import { Approved } from './release.ts';
+import { builtPages, Shelf } from './release.ts';
 
 const WORKER = fileURLToPath(new URL('../../../apps/worker/', import.meta.url));
 const SITE = fileURLToPath(new URL('../../../apps/web/.site.json', import.meta.url));
@@ -36,10 +36,9 @@ const stop = (why: string): never => {
   process.exit(1);
 };
 
-const { home, files } = JSON.parse(readFileSync(SITE, 'utf8')) as {
-  home?: unknown;
-  files?: string[];
-};
+const { home } = JSON.parse(readFileSync(SITE, 'utf8')) as { home?: unknown };
+// Lo que se construyó, antes de preguntar nada: es lo que quedará apuntado como publicado.
+const pages = builtPages().pages();
 const slug = pageSlug.safeParse(home);
 if (!slug.success) stop('Falta la portada: ejecuta antes `pnpm site:build`.');
 const slugText = slug.success ? slug.data : '';
@@ -55,6 +54,7 @@ function deploy(host: string, extra: string[] = []): string {
     {
       cwd: WORKER,
       encoding: 'utf8',
+      timeout: 5 * 60_000,
       // Hay que leer lo que imprime, así que Wrangler no puede preguntar nada.
       stdio: ['ignore', 'pipe', 'inherit'],
       env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
@@ -110,11 +110,8 @@ else {
     );
   }
   writeFileSync(HOST, `${host}\n`);
-  // Quien ha dicho que sí a esto lo ha dado por bueno: las próximas mejoras de Myzum saldrán con lo
-  // mismo, aunque después se empiece a cambiar otra cosa (ADR 0033).
-  const approved = new Approved();
-  const own = (files ?? []).filter((f) => !f.startsWith(approved.dir));
-  if (own.length) approved.set(own);
+  // Desde aquí, las mejoras de Myzum volverán a salir con esto mismo (ADR 0033).
+  new Shelf('publicado').set(pages);
   const url = `https://${host}/`;
   // Cloudflare tarda unos segundos en repartir la versión nueva.
   for (let i = 0; i < 20; i++) {

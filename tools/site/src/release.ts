@@ -1,13 +1,12 @@
 /**
- * Publicar sin comandos (ADR 0033). Lo que su dueño ha dado por bueno se guarda aparte, y de ahí
- * salen todas las publicaciones: una mejora de Myzum nunca saca a internet un cambio a medias.
+ * Publicar sin comandos (ADR 0033). Lo que hay en internet se guarda aparte, tal como salió, y de
+ * ahí parten las siguientes publicaciones: una mejora de Myzum nunca saca un cambio a medias.
  */
 import { spawn } from 'node:child_process';
 import {
-  chmodSync,
-  copyFileSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -15,23 +14,43 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { documentOf } from './document.ts';
 
-export const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+/** La copia del código desde la que se está ejecutando esto. */
+export const ROOT = resolve(fileURLToPath(new URL('../../../', import.meta.url)));
+/**
+ * De este usuario y fuera de cualquier copia del código. Fija a propósito: el servicio y los
+ * comandos sueltos tienen que mirar en el mismo sitio.
+ */
+export const STATE = join(homedir(), '.local/state/myzum');
+/** La copia del código que solo toca el servicio. */
+export const OWN_CODE = join(STATE, 'codigo');
 
-/** Fuera del repo: solo de este equipo y de su usuario. */
-export const stateDir = (): string =>
-  join(process.env['XDG_STATE_HOME'] || join(homedir(), '.local/state'), 'myzum');
+/** Una página y su PDF, en bytes: lo que se enseña es lo que se publica. */
+export interface Page {
+  name: string;
+  yaml: Buffer;
+  pdf: Buffer | null;
+}
 
-export class Approved {
+export function readPage(file: string): Page {
+  const pdf = documentOf(file);
+  return {
+    name: basename(file),
+    yaml: readFileSync(file),
+    pdf: existsSync(pdf) ? readFileSync(pdf) : null,
+  };
+}
+
+/** Una carpeta con páginas. Se cambia entera de una vez: nunca queda a medio escribir. */
+export class Shelf {
   readonly dir: string;
-  constructor(state = stateDir()) {
-    this.dir = join(state, 'publicado');
+  constructor(name: string, state = STATE) {
+    this.dir = join(state, name);
   }
 
-  /** Los archivos dados por buenos, o ninguno si aún no se ha publicado nada. */
   files(): string[] {
     if (!existsSync(this.dir)) return [];
     return readdirSync(this.dir)
@@ -39,69 +58,90 @@ export class Approved {
       .sort()
       .map((f) => join(this.dir, f));
   }
-
-  /** Copia una página y su PDF. Si ya no tiene PDF, el de antes también se quita. */
-  add(file: string): void {
-    mkdirSync(this.dir, { recursive: true, mode: 0o700 });
-    const put = (from: string) => {
-      const to = join(this.dir, basename(from));
-      if (!existsSync(from)) return rmSync(to, { force: true });
-      copyFileSync(from, `${to}.tmp`);
-      chmodSync(`${to}.tmp`, 0o600);
-      renameSync(`${to}.tmp`, to);
-    };
-    put(documentOf(file));
-    put(file);
+  pages(): Page[] {
+    return this.files().map(readPage);
   }
 
-  /** Deja exactamente estas páginas: las que ya no están dejan de publicarse. */
-  set(files: readonly string[]): void {
-    for (const old of this.files()) {
-      if (files.some((f) => basename(f) === basename(old))) continue;
-      rmSync(old);
-      rmSync(documentOf(old), { force: true });
+  set(pages: readonly Page[]): void {
+    const up = join(this.dir, '..');
+    mkdirSync(up, { recursive: true, mode: 0o700 });
+    const next = mkdtempSync(join(up, '.nuevo-'));
+    for (const { name, yaml, pdf } of pages) {
+      writeFileSync(join(next, name), yaml, { mode: 0o600 });
+      if (pdf) writeFileSync(join(next, documentOf(name)), pdf, { mode: 0o600 });
     }
-    for (const file of files) this.add(file);
+    rmSync(this.dir, { recursive: true, force: true });
+    renameSync(next, this.dir);
   }
+  clear(): void {
+    rmSync(this.dir, { recursive: true, force: true });
+  }
+}
 
-  /** Lo que se está editando es lo mismo que hay publicado. */
-  matches(file: string): boolean {
-    const same = (a: string, b: string) =>
-      existsSync(a) === existsSync(b) &&
-      (!existsSync(a) || readFileSync(a).equals(readFileSync(b)));
-    const own = join(this.dir, basename(file));
-    return existsSync(own) && same(file, own) && same(documentOf(file), documentOf(own));
-  }
+/** Lo que hay construido en esta copia del código, listo para subir. */
+export const builtPages = () => new Shelf('paginas', join(ROOT, 'apps/web/.site-pages'));
+
+/** Las mismas páginas, byte a byte. */
+export function samePage(a: Page | undefined, b: Page | undefined): boolean {
+  if (!a || !b) return false;
+  const pdf = a.pdf === null || b.pdf === null ? a.pdf === b.pdf : a.pdf.equals(b.pdf);
+  return a.name === b.name && a.yaml.equals(b.yaml) && pdf;
 }
 
 /** Ejecuta algo y devuelve lo que imprime. Falla si acaba mal o tarda demasiado. */
 export type Run = (command: string, args: readonly string[], minutes?: number) => Promise<string>;
 
-export const run: Run = (command, args, minutes = 10) =>
-  new Promise((done, fail) => {
-    // Sin shell y sin entrada: ni se interpreta nada ni se puede quedar esperando una respuesta.
-    const child = spawn(command, args, {
-      cwd: ROOT,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: minutes * 60_000,
-      env: { ...process.env, CI: 'true', GIT_TERMINAL_PROMPT: '0', WRANGLER_SEND_METRICS: 'false' },
+export const runIn =
+  (cwd: string): Run =>
+  (command, args, minutes = 10) =>
+    new Promise((done, fail) => {
+      // Sin shell y sin entrada: ni se interpreta nada ni se puede quedar esperando una respuesta.
+      const child = spawn(command, args, {
+        cwd,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        // Con grupo propio: al cortarlo caen también los procesos que haya abierto.
+        detached: true,
+        env: {
+          ...process.env,
+          CI: 'true',
+          GIT_TERMINAL_PROMPT: '0',
+          WRANGLER_SEND_METRICS: 'false',
+        },
+      });
+      let out = '';
+      let late = false;
+      const keep = (d: Buffer) => (out = (out + d.toString()).slice(-200_000));
+      child.stdout.on('data', keep);
+      child.stderr.on('data', keep);
+      const name = `${basename(command)} ${args.map((a) => basename(a)).join(' ')}`;
+      const timer = setTimeout(() => {
+        late = true;
+        try {
+          if (child.pid) process.kill(-child.pid, 'SIGKILL');
+        } catch {
+          // Ya había terminado.
+        }
+        fail(new Error(`${name} ha tardado demasiado`));
+      }, minutes * 60_000);
+      child.on('error', (error) => {
+        clearTimeout(timer);
+        fail(error);
+      });
+      child.on('close', (code) => {
+        clearTimeout(timer);
+        if (late) return;
+        if (code === 0) return done(out);
+        fail(new Error(`${name} ha fallado:\n${out.trim().split('\n').slice(-6).join('\n')}`));
+      });
     });
-    let out = '';
-    const keep = (d: Buffer) => (out = (out + d.toString()).slice(-200_000));
-    child.stdout.on('data', keep);
-    child.stderr.on('data', keep);
-    child.on('error', fail);
-    child.on('close', (code) => {
-      if (code === 0) return done(out);
-      const last = out.trim().split('\n').slice(-6).join('\n');
-      fail(new Error(`${command} ${args.join(' ')} ha fallado:\n${last}`));
-    });
-  });
 
-const tool = (name: string) => join(ROOT, 'tools/site/src', name);
+const tool = (name: string) => join('tools/site/src', name);
 
-/** Construye y sube lo dado por bueno. Falso si no hay nada que publicar. */
-export async function release(files: readonly string[], exec: Run = run): Promise<boolean> {
+/**
+ * Construye y sube unas páginas con el código de `exec`. `deploy.ts` apunta lo publicado solo si ha
+ * salido bien. Falso si no hay nada que publicar.
+ */
+export async function release(files: readonly string[], exec: Run): Promise<boolean> {
   if (!files.length) return false;
   await exec(process.execPath, [tool('build.ts'), ...files]);
   await exec(process.execPath, [tool('deploy.ts'), '--yes']);
@@ -111,7 +151,7 @@ export async function release(files: readonly string[], exec: Run = run): Promis
 /** Un dato suelto que tiene que sobrevivir a los reinicios. */
 export class Note {
   readonly #file: string;
-  constructor(name: string, state = stateDir()) {
+  constructor(name: string, state = STATE) {
     this.#file = join(state, name);
   }
   read(): string {

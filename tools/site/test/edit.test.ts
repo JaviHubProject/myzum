@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createEditor } from '../src/edit-app.ts';
 import { MAX_BODY, serverOf } from '../src/edit-server.ts';
+import type { Page } from '../src/release.ts';
 
 const DEMO = readFileSync(
   fileURLToPath(new URL('../../../examples/demo.myzum.yaml', import.meta.url)),
@@ -170,39 +171,61 @@ describe('editor en tu equipo', () => {
     expect((await call('/api/my/publish')).status).toBe(404);
   });
 
-  it('enseña todo lo que saldrá y publica esa versión, no otra', async () => {
-    let starts = 0;
+  it('publica los bytes que se han enseñado, aunque el archivo cambie después', async () => {
+    const out: Page[] = [];
     let state: 'idle' | 'working' = 'idle';
-    writeFileSync(file, DEMO.replace(/^( +)name: .*/m, '$1name: Llámame al 600 123 456'));
+    const shown = DEMO.replace(/^( +)name: .*/m, '$1name: Llámame al 600 123 456');
+    writeFileSync(file, shown);
     editor = createEditor(file, dist, {
       state: () => state,
       current: () => false,
-      start: () => {
-        starts++;
+      start: (page) => {
+        out.push(page);
         state = 'working';
       },
     });
-    const what = await json<{ revision: number; text: string[]; contacts: boolean }>(
-      '/api/my/publish',
-    );
-    expect(what.contacts).toBe(true);
-    expect(what.text.join('\n')).toContain('600 123 456');
-    const post = async (headers: Record<string, string>) =>
-      (await call('/api/my/publish', { method: 'POST', headers })).status;
     const token = await csrf();
-    const good = { Origin: ORIGIN, 'X-Myzum-CSRF': token, 'If-Match': `"${what.revision}"` };
-    expect(await post({ ...good, Origin: 'http://malo.example' })).toBe(403);
-    expect(await post({ ...good, 'X-Myzum-CSRF': 'x' })).toBe(403);
-    expect(await post({ ...good, 'If-Match': '"1"' })).toBe(409);
-    // Cambiar solo el PDF también obliga a volver a enseñarlo.
-    writeFileSync(join(dir, 'ada.cv.pdf'), 'otro');
-    expect(await post(good)).toBe(409);
+    const post = (path: string, headers: Record<string, string> = {}) =>
+      call(path, {
+        method: 'POST',
+        headers: { Origin: ORIGIN, 'X-Myzum-CSRF': token, ...headers },
+      });
+    const publish = async (id: string, headers: Record<string, string> = {}) =>
+      (await post('/api/my/publish', { 'If-Match': `"${id}"`, ...headers })).status;
+
+    expect(await publish('')).toBe(409);
+    const res = await post('/api/my/publish/offer');
+    const offer = (await res.json()) as {
+      id: string;
+      text: string[];
+      contacts: boolean;
+      pdf: string;
+    };
+    expect(offer).toMatchObject({ contacts: true, pdf: 'none' });
+    expect(offer.text.join('\n')).toContain('600 123 456');
+
+    expect(await publish(offer.id, { Origin: 'http://malo.example' })).toBe(403);
+    expect(await publish(offer.id, { 'X-Myzum-CSRF': 'x' })).toBe(403);
+    expect(await publish('otra')).toBe(409);
+    expect(out).toEqual([]);
+
+    // Entre enseñar y aceptar cambian los dos archivos: sale lo enseñado.
+    writeFileSync(file, DEMO.replace(/^( +)name: .*/m, '$1name: Un borrador'));
+    writeFileSync(join(dir, 'ada.cv.pdf'), 'otro PDF');
+    expect(await publish(offer.id)).toBe(202);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.yaml.toString()).toBe(shown);
+    expect(out[0]!.pdf).toBeNull();
+    // Mientras se publica, no se acepta otra; y una oferta vale una sola vez.
+    expect(await publish(offer.id)).toBe(409);
+    state = 'idle';
+    expect(await publish(offer.id)).toBe(409);
+    expect(out).toHaveLength(1);
+    // Un PDF que no vale no se ofrece: se dice por qué.
+    const bad = await post('/api/my/publish/offer');
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toMatchObject({ why: 'el PDF no es un PDF' });
     rmSync(join(dir, 'ada.cv.pdf'));
-    expect(starts).toBe(0);
-    expect(await post(good)).toBe(202);
-    // Un doble clic no publica dos veces.
-    expect(await post(good)).toBe(202);
-    expect(starts).toBe(1);
   });
 
   it('la vista de visita usa la proyección pública', async () => {

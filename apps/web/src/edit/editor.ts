@@ -6,8 +6,8 @@ import type { LiveView } from '../cards-view.ts';
 import { h, saveFile } from '../dom.ts';
 import { STRINGS } from '../i18n.ts';
 import { applyTheme, palette } from '../theme.ts';
-import { deleteAccount, loadOutgoing, publish, saveDraft, sendCv } from './api.ts';
-import type { CvInfo, Issue, Loaded } from './api.ts';
+import { deleteAccount, loadOffer, publish, publishState, saveDraft, sendCv } from './api.ts';
+import type { CvInfo, Issue, Loaded, Offer } from './api.ts';
 import { arrange, History, previewOf, starter } from './draft.ts';
 import type { Draft } from './draft.ts';
 import { button, Form } from './fields.ts';
@@ -205,14 +205,16 @@ export function editorView(o: EditorOptions): LiveView {
   /** Enseña todo lo que se va a poder leer y, solo si se acepta, lo publica. */
   async function show(): Promise<void> {
     if (dirty && !(await store())) return;
-    const what = await loadOutgoing();
+    const what = await loadOffer(o.user);
     if (!what) return say(s.publish.failed);
-    if (what.current && what.state === 'idle') return say(s.publish.same);
+    if ('why' in what) return say(`${s.publish.failed} (${what.why})`);
+    if (what.current) return say(s.publish.same);
     const box = h(
       'dialog',
       { class: 'edit-publish', 'aria-labelledby': 'publicar-titulo' },
       h('h2', { id: 'publicar-titulo' }, s.publish.title),
       h('p', { class: 'hint' }, s.publish.hint),
+      h('p', {}, s.publish.pdf[what.pdf]),
       what.contacts ? h('p', { class: 'warn' }, s.publish.contacts) : null,
       h('ul', { class: 'outgoing' }, ...what.text.map((line) => h('li', {}, line))),
       h(
@@ -222,7 +224,7 @@ export function editorView(o: EditorOptions): LiveView {
           s.publish.go,
           () => {
             box.close();
-            void launch(what.revision);
+            void launch(what);
           },
           'save',
         ),
@@ -237,7 +239,7 @@ export function editorView(o: EditorOptions): LiveView {
     box.showModal();
   }
 
-  async function launch(shown: number): Promise<void> {
+  async function launch(shown: Offer): Promise<void> {
     publishing = true;
     dress();
     say(s.publish.working);
@@ -246,7 +248,7 @@ export function editorView(o: EditorOptions): LiveView {
     for (let tries = 0; state === 'working' && tries < 200; tries++) {
       await new Promise((next) => setTimeout(next, 2000));
       if (closed) return;
-      state = (await loadOutgoing())?.state ?? 'working';
+      state = (await publishState()) ?? 'working';
     }
     publishing = false;
     say(state === 'idle' ? s.publish.done : s.publish.failed);
