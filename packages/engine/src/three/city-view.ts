@@ -69,6 +69,7 @@ export function openCity(o: CityOptions): CityView {
 
   const target = new Vector3();
   let time = 0;
+  let beat = false;
   let idle = 0;
   /** Torre abierta o abriéndose, y cuánto lo está. */
   let main = -1;
@@ -94,6 +95,7 @@ export function openCity(o: CityOptions): CityView {
       const step = o.calm ? 1 : dt / 1.5;
       opened = goal > opened ? Math.min(goal, opened + step) : Math.max(goal, opened - step);
       city.open(main, opened);
+      stage.shade();
       stage.dirty = true;
       if (office) office.model.group.visible = opened > 0.1;
       if (opened === 0) close();
@@ -110,7 +112,10 @@ export function openCity(o: CityOptions): CityView {
     stage.camera.near = Math.max(0.5, distance - span * 1.6 - 60);
     stage.camera.updateProjectionMatrix();
     const at = city.towers[main]?.parcel;
-    if (office && at) office.face(position, at.x, at.z);
+    if (!office || !at) return;
+    office.face(position, at.x, at.z);
+    // Los agentes se mueven, pero a su sombra le basta con la mitad de fotogramas.
+    if (o.calm || (beat = !beat)) stage.shade();
   };
   stage.onFrame = () => {
     onOfficeFrame?.();
