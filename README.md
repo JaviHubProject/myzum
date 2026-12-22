@@ -134,6 +134,14 @@ node tools/site/src/edit.ts        # y abre http://localhost:8788
 Solo escucha en el equipo donde lo lanzas. Desde otro, antes: `ssh -L 8788:127.0.0.1:8788
 usuario@equipo` (ADR 0032).
 
+Para no volver a usar comandos, déjalo como servicio: el editor siempre abierto, con un botón
+**Publicar** que te enseña antes todo lo que saldrá, y las mejoras de Myzum puestas solas en tu web
+cuando han pasado la CI ([ADR 0033](docs/adr/0033-actualizacion-automatica.md)). Una sola vez:
+
+```bash
+node tools/site/src/auto.ts --install     # con tu usuario; te dice la orden que falta, como root
+```
+
 Para que el proyector enseñe tu CV, deja el PDF como `local/mi-portfolio.cv.pdf` (necesita
 `poppler-utils`). Será público: si lleva tu correo o tu teléfono, `site:deploy` te avisa.
 

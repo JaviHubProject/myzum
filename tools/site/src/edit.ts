@@ -4,13 +4,12 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../../dev-seed/src/seed.ts';
 import { createEditor, HOST } from './edit-app.ts';
 import { serverOf } from './edit-server.ts';
 import { printable } from './pages.ts';
+import { ROOT } from './release.ts';
 
-const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const DIST = join(ROOT, 'apps/web/dist');
 const stop = (why: string): never => {
   console.error(`✖ ${why}`);
@@ -29,7 +28,6 @@ const loaded = loadConfig(readFileSync(file, 'utf8'));
 if (!loaded.ok) stop(`${basename(file)}:\n    ${loaded.issues.map(printable).join('\n    ')}`);
 
 const editor = createEditor(file, DIST);
-
 const server = serverOf(editor.fetch);
 const port = Number(HOST.split(':')[1]);
 server.on('error', (e: NodeJS.ErrnoException) =>

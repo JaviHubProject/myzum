@@ -20,6 +20,19 @@ export interface EditStrings {
   see: string;
   leave: string;
   localNote: string;
+  publish: {
+    button: string;
+    title: string;
+    hint: string;
+    contacts: string;
+    pdf: Record<'none' | 'read' | 'blind', string>;
+    go: string;
+    cancel: string;
+    working: string;
+    done: string;
+    failed: string;
+    same: string;
+  };
   fail: Record<'invalid' | 'slug_unavailable' | 'stale' | 'signed_out' | 'error', string>;
   reload: string;
   loadFailed: string;
@@ -149,7 +162,26 @@ const es: EditStrings = {
   undo: 'Deshacer',
   see: 'Ver mi ciudad',
   leave: 'Hay cambios sin guardar.',
-  localNote: 'Guardado en tu equipo. Para que se vea en tu web, ejecuta pnpm site:deploy.',
+  localNote: 'Guardado en tu equipo. Falta publicarlo para que se vea en tu web.',
+  publish: {
+    button: 'Publicar',
+    title: '¿Publicar esto en internet?',
+    hint: 'Es todo lo que cualquiera podrá leer, también el texto de tu CV en PDF.',
+    contacts:
+      'Aquí hay un correo o un teléfono. Lo verá cualquiera y, una vez descargado, no se puede retirar.',
+    pdf: {
+      none: 'No lleva CV en PDF.',
+      read: 'Lleva tu CV en PDF, para leerlo y descargarlo.',
+      blind:
+        'Lleva tu CV en PDF, pero no se le puede leer el texto: revisa tú que no enseñe nada privado.',
+    },
+    go: 'Publicar en internet',
+    cancel: 'Todavía no',
+    working: 'Publicando… tarda un minuto.',
+    done: 'Publicado. Ya se ve en tu web.',
+    failed: 'No se ha podido confirmar la publicación. Prueba otra vez.',
+    same: 'Tu web ya está al día.',
+  },
   fail: {
     invalid: 'Hay algo que corregir antes de guardar.',
     slug_unavailable: 'Esa dirección ya está cogida. Prueba con otra.',
@@ -323,7 +355,26 @@ const en: EditStrings = {
   undo: 'Undo',
   see: 'See my city',
   leave: 'You have unsaved changes.',
-  localNote: 'Saved on your computer. To update your site, run pnpm site:deploy.',
+  localNote: 'Saved on your computer. Publish it to update your site.',
+  publish: {
+    button: 'Publish',
+    title: 'Publish this on the internet?',
+    hint: 'This is everything anyone will be able to read, including the text of your PDF CV.',
+    contacts:
+      'There is an email or a phone number here. Anyone will see it and, once downloaded, it cannot be taken back.',
+    pdf: {
+      none: 'There is no PDF CV.',
+      read: 'It includes your PDF CV, to read and download.',
+      blind:
+        'It includes your PDF CV, but its text cannot be read: check yourself that it shows nothing private.',
+    },
+    go: 'Publish on the internet',
+    cancel: 'Not yet',
+    working: 'Publishing… this takes a minute.',
+    done: 'Published. Your site is up to date.',
+    failed: 'The publication could not be confirmed. Try again.',
+    same: 'Your site is already up to date.',
+  },
   fail: {
     invalid: 'Something needs fixing before you can save.',
     slug_unavailable: 'That address is taken. Try another one.',

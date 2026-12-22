@@ -14,13 +14,16 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
+import { contactsIn } from '@myzum/shared';
 import { createBase, NO_STORE } from '../../../apps/worker/src/base.ts';
 import type { BaseEnv } from '../../../apps/worker/src/base.ts';
 import { parseConfigInput } from '../../../apps/worker/src/page/config-input.ts';
 import { loadConfig, toYaml } from '../../dev-seed/src/seed.ts';
 import { documentOf, drawPages, MAX_PDF_BYTES, readDocument } from './document.ts';
 import type { Document } from './document.ts';
-import { buildPage } from './pages.ts';
+import { buildPage, printable, publicText } from './pages.ts';
+import { readPage } from './release.ts';
+import type { Page } from './release.ts';
 
 export const HOST = 'localhost:8788';
 const ORIGIN = `http://${HOST}`;
@@ -88,8 +91,40 @@ function openCv(pdf: string): Cv | { why: string } | null {
   }
 }
 
+/** Quien publica lo que se edita. Sin él, el editor solo guarda. */
+export interface Publisher {
+  /** Cómo va lo último que se pidió. */
+  state: () => 'idle' | 'working' | 'failed';
+  /** Esta página, tal cual, es la que hay en internet. */
+  current: (page: Page) => boolean;
+  start: (page: Page) => void;
+}
+
+/** Lo que se va a poder leer en internet si se publica una página. */
+function outgoing({
+  name,
+  yaml,
+  pdf,
+}: Page): { text: string[]; pdf: 'none' | 'read' | 'blind' } | { why: string } {
+  const built = buildPage(yaml.toString('utf8'));
+  if (!built.ok) return { why: 'la página guardada no es válida' };
+  const text = publicText(built.page);
+  if (!pdf) return { text, pdf: 'none' };
+  const dir = mkdtempSync(join(tmpdir(), 'myzum-editor-'));
+  try {
+    const file = join(dir, documentOf(name));
+    writeFileSync(file, pdf, { mode: 0o600 });
+    const doc = readDocument(file, join(dir, 'copia.pdf'));
+    if (!doc.ok) return { why: `el PDF ${doc.why}` };
+    const inside = doc.text.split(/[\n\f]/).filter((line) => line.trim());
+    return { text: [...text, ...inside], pdf: inside.length ? 'read' : 'blind' };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** `file` es el `.myzum.yaml` que se edita; `dist`, la web compilada. */
-export function createEditor(file: string, dist: string) {
+export function createEditor(file: string, dist: string, publisher?: Publisher) {
   const env = { ASSETS: assetsOf(dist), ALLOWED_HOSTS: HOST };
   const csrf = randomBytes(32).toString('hex');
   const pdf = documentOf(file);
@@ -135,7 +170,8 @@ export function createEditor(file: string, dist: string) {
   app.get('/api/me', (c) => {
     const { loaded } = read();
     const user = loaded.ok ? { login: loaded.ownerLogin, csrf, slug: loaded.slug } : null;
-    return c.json({ canSignIn: false, user, local: true }, 200, NO_STORE);
+    const publish = publisher !== undefined;
+    return c.json({ canSignIn: false, user, local: true, publish }, 200, NO_STORE);
   });
   app.get('/api/my/page', (c) => {
     const { revision, loaded } = read();
@@ -159,6 +195,38 @@ export function createEditor(file: string, dist: string) {
     copyFileSync(file, `${file}.anterior`);
     renameSync(beside(file, yaml), file);
     return c.json({ revision: revisionOf(yaml) }, 200, NO_STORE);
+  });
+
+  /** Lo último que se ha enseñado, en bytes. Es lo único que se puede publicar. */
+  let offer: { id: string; page: Page } | null = null;
+  app.get('/api/my/publish', (c) => {
+    if (!publisher) return c.notFound();
+    return c.json({ state: publisher.state() }, 200, NO_STORE);
+  });
+  app.post('/api/my/publish/offer', (c) => {
+    if (!publisher) return c.notFound();
+    const page = readPage(file);
+    const out = outgoing(page);
+    offer = 'why' in out ? null : { id: randomBytes(16).toString('hex'), page };
+    if ('why' in out || !offer) {
+      const why = 'why' in out ? printable(out.why) : '';
+      return c.json({ error: 'invalid', why }, 400, NO_STORE);
+    }
+    const text = out.text.map(printable).filter((line) => line.trim());
+    const contacts = text.some((line) => contactsIn(line).length > 0);
+    const current = publisher.current(page);
+    return c.json({ id: offer.id, current, text, contacts, pdf: out.pdf }, 200, NO_STORE);
+  });
+  app.post('/api/my/publish', (c) => {
+    if (!publisher) return c.notFound();
+    if (publisher.state() === 'working') return c.json({ error: 'busy' }, 409, NO_STORE);
+    if (!offer || c.req.header('If-Match') !== `"${offer.id}"`) {
+      return c.json({ error: 'stale' }, 409, NO_STORE);
+    }
+    const { page } = offer;
+    offer = null;
+    publisher.start(page);
+    return c.json({ state: 'working' }, 202, NO_STORE);
   });
 
   app.put('/api/my/cv', async (c) => {
