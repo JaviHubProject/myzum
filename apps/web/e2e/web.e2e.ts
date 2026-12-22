@@ -248,6 +248,45 @@ describe('visita', () => {
     }
   });
 
+  it('una página que no existe lo dice', async () => {
+    const page = await visit(`${ORIGIN}/p/no-existe`);
+    await page.waitForSelector('main.notice');
+    expect(await text(page, 'main.notice')).toContain('Aquí no hay ninguna página');
+  });
+
+  it.each([
+    ['móvil', 360, 740],
+    ['móvil apaisado', 667, 375],
+    ['tableta', 820, 1100],
+  ])('en %s nada se sale de la pantalla y todo se puede pulsar', async (_name, width, height) => {
+    const page = await visit(DEMO, { viewport: { width, height }, hasTouch: true });
+    for (const view of ['Tarjetas', 'Texto', 'Ciudad']) {
+      await page.click(`.top >> text=${view}`);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(wide, view).toBeLessThanOrEqual(width);
+    }
+    await page.waitForSelector('.city.ready');
+    await page.click('.enter');
+    await page.click('.back'); // falla si algo lo tapa
+  });
+
+  it('el navegador bloquea de verdad un sumidero de HTML', async () => {
+    const page = await visit(DEMO);
+    const blocked = await page.evaluate(() => {
+      try {
+        // Por reflexión: ESLint prohíbe escribirlo, y es justo lo que se comprueba.
+        return !Reflect.set(document.body, 'innerHTML', '<b>x</b>');
+      } catch {
+        return true;
+      }
+    });
+    expect(blocked).toBe(true);
+    // Esta violación es la que se busca: se retira de la lista de problemas.
+    const [mine] = open;
+    await expect.poll(() => mine?.problems.length).toBe(1);
+    expect(mine?.problems.pop()).toMatch(/^CSP: require-trusted-types-for/);
+  });
+
   /** El editor con la página de ejemplo. La API de verdad se prueba en `apps/worker`. */
   async function editor(options: BrowserContextOptions = {}) {
     const demo = loadConfig(readFileSync(EXAMPLE, 'utf8'));
@@ -360,45 +399,6 @@ describe('visita', () => {
     const page = await visit(`${ORIGIN}/editar`);
     await page.waitForSelector('.home');
     expect(new URL(page.url()).pathname).toBe('/');
-  });
-
-  it('una página que no existe lo dice', async () => {
-    const page = await visit(`${ORIGIN}/p/no-existe`);
-    await page.waitForSelector('main.notice');
-    expect(await text(page, 'main.notice')).toContain('Aquí no hay ninguna página');
-  });
-
-  it.each([
-    ['móvil', 360, 740],
-    ['móvil apaisado', 667, 375],
-    ['tableta', 820, 1100],
-  ])('en %s nada se sale de la pantalla y todo se puede pulsar', async (_name, width, height) => {
-    const page = await visit(DEMO, { viewport: { width, height }, hasTouch: true });
-    for (const view of ['Tarjetas', 'Texto', 'Ciudad']) {
-      await page.click(`.top >> text=${view}`);
-      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
-      expect(wide, view).toBeLessThanOrEqual(width);
-    }
-    await page.waitForSelector('.city.ready');
-    await page.click('.enter');
-    await page.click('.back'); // falla si algo lo tapa
-  });
-
-  it('el navegador bloquea de verdad un sumidero de HTML', async () => {
-    const page = await visit(DEMO);
-    const blocked = await page.evaluate(() => {
-      try {
-        // Por reflexión: ESLint prohíbe escribirlo, y es justo lo que se comprueba.
-        return !Reflect.set(document.body, 'innerHTML', '<b>x</b>');
-      } catch {
-        return true;
-      }
-    });
-    expect(blocked).toBe(true);
-    // Esta violación es la que se busca: se retira de la lista de problemas.
-    const [mine] = open;
-    await expect.poll(() => mine?.problems.length).toBe(1);
-    expect(mine?.problems.pop()).toMatch(/^CSP: require-trusted-types-for/);
   });
 });
 
