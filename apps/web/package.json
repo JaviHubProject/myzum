@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "@myzum/engine": "workspace:*",
-    "@myzum/shared": "workspace:*"
+    "@myzum/shared": "workspace:*",
+    "@myzum/simulator": "workspace:*"
   },
   "devDependencies": {
     "playwright-core": "1.66.0",

@@ -221,6 +221,9 @@ importers:
       '@myzum/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@myzum/simulator':
+        specifier: workspace:*
+        version: link:../../packages/simulator
     devDependencies:
       playwright-core:
         specifier: 1.66.0
@@ -274,7 +277,14 @@ importers:
         specifier: 4.11.0
         version: 4.11.0
 
-  packages/simulator: {}
+  packages/simulator:
+    dependencies:
+      '@myzum/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@myzum/shared':
+        specifier: workspace:*
+        version: link:../shared
 
   tools/assets:
     dependencies:
