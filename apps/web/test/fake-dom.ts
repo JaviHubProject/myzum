@@ -6,7 +6,12 @@
 export class FakeElement {
   attrs: Record<string, string> = {};
   children: (FakeElement | string)[] = [];
-  listeners: Record<string, () => void> = {};
+  /** Sitio en pantalla, para probar los toques. */
+  box = { left: 0, right: 0, top: 0, bottom: 0 };
+  getBoundingClientRect() {
+    return this.box;
+  }
+  listeners: Record<string, (event: unknown) => void> = {};
   readonly tag: string;
   constructor(tag: string) {
     this.tag = tag;
@@ -17,8 +22,14 @@ export class FakeElement {
   append(...items: (FakeElement | string)[]) {
     this.children.push(...items);
   }
-  addEventListener(type: string, fn: () => void) {
+  replaceChildren(...items: (FakeElement | string)[]) {
+    this.children = items;
+  }
+  addEventListener(type: string, fn: (event: unknown) => void) {
     this.listeners[type] = fn;
+  }
+  fire(type: string, event: unknown = {}) {
+    this.listeners[type]?.(event);
   }
   all(match: (el: FakeElement) => boolean): FakeElement[] {
     const inner = this.children.flatMap((c) => (typeof c === 'string' ? [] : c.all(match)));

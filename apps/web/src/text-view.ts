@@ -57,22 +57,15 @@ function projectSection(project: PublicProject, locale: Locale): HTMLElement {
  * Modo texto: la página entera como documento, sin 3D ni WebGL. Es la versión accesible y
  * la que queda si lo demás falla, así que cuenta todo lo que cuentan las otras vistas.
  */
-export function textView(data: PublicPage, locale: Locale, onLocale: () => void): HTMLElement {
+export function textView(data: PublicPage, locale: Locale): HTMLElement {
   const s = STRINGS[locale];
   const { page, projects } = data;
-  const toggle = h(
-    'button',
-    { type: 'button', class: 'lang', lang: locale === 'es' ? 'en' : 'es' },
-    s.otherLanguage,
-  );
-  toggle.addEventListener('click', onLocale);
-
   return h(
     'div',
     { class: 'page' },
     h('a', { class: 'skip', href: '#proyectos' }, s.skip),
     h(
-      'header',
+      'div',
       { class: 'intro' },
       h('h1', langAttr(page.title, locale), textIn(page.title, locale)),
       page.tagline
@@ -93,8 +86,7 @@ export function textView(data: PublicPage, locale: Locale, onLocale: () => void)
             ),
           )
         : null,
-      h('p', { class: 'mode' }, `${s.pageOf(page.displayName)}. ${s.mode[data.mode]}`),
-      toggle,
+      h('p', { class: 'owner' }, s.pageOf(page.displayName)),
     ),
     h(
       'main',

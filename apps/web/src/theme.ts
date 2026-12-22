@@ -43,6 +43,9 @@ export interface Palette {
   ink: string;
   accent: string;
   onAccent: string;
+  /** Tarjeta con el tono de la página, aclarado, y su tinta. */
+  tint: string;
+  onTint: string;
 }
 
 /**
@@ -56,7 +59,15 @@ export function palette(theme: PublicPage['page']['theme']): Palette {
   if (worstContrast(bestInk(from, to), from, to) < MIN_CONTRAST) to = from;
   const ink = bestInk(from, to);
   const accent = HEX.test(theme.accent) ? theme.accent : ink;
-  return { from, to, ink, accent, onAccent: bestInk(accent, accent) };
+  const tint = `#${rgb(from)
+    .map((v) =>
+      Math.round(v + (255 - v) * 0.28)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+  const onAccent = bestInk(accent, accent);
+  return { from, to, ink, accent, onAccent, tint, onTint: bestInk(tint, tint) };
 }
 
 export function applyTheme(style: CSSStyleDeclaration, p: Palette): void {
@@ -65,4 +76,6 @@ export function applyTheme(style: CSSStyleDeclaration, p: Palette): void {
   style.setProperty('--ink', p.ink);
   style.setProperty('--accent', p.accent);
   style.setProperty('--on-accent', p.onAccent);
+  style.setProperty('--tint', p.tint);
+  style.setProperty('--on-tint', p.onTint);
 }
