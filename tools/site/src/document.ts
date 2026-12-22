@@ -1,6 +1,8 @@
 /** El CV en PDF que acompaña a una página: `local/<nombre>.cv.pdf` junto a su `.myzum.yaml`. */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { CV_PAGES, contactsIn } from '@myzum/shared';
 import { flatPdf, type Page, type Word } from './flat-pdf.ts';
 
@@ -68,27 +70,39 @@ export function wordsOf(html: string): Omit<Page, 'jpeg'>[] {
  * enseñárselo a su dueño antes de publicar.
  */
 export function readDocument(path: string, copy: string): Document {
-  if (statSync(path).size > MAX_PDF_BYTES) return { ok: false, why: 'pesa más de 3 MB' };
-  if (readFileSync(path).subarray(0, 5).toString('latin1') !== '%PDF-') {
+  // Se lee una sola vez: lo que se comprueba y lo que se publica son los mismos bytes.
+  const bytes = readFileSync(path);
+  if (bytes.length > MAX_PDF_BYTES) return { ok: false, why: 'pesa más de 3 MB' };
+  if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') {
     return { ok: false, why: 'no es un PDF' };
   }
   if (!hasPoppler()) {
     return { ok: false, why: 'falta Poppler: `apt install poppler-utils`, como root' };
   }
-  const verdict = judge(poppler('pdfinfo', [path]) ?? '');
-  if ('why' in verdict) return { ok: false, why: verdict.why };
+  // Fuera de la web: el original no debe quedar nunca donde se publica.
+  const dir = mkdtempSync(join(tmpdir(), 'myzum-cv-'));
+  try {
+    const original = join(dir, 'original.pdf');
+    writeFileSync(original, bytes, { mode: 0o600 });
+    return flatten(original, copy, dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
+function flatten(original: string, copy: string, dir: string): Document {
+  const verdict = judge(poppler('pdfinfo', [original]) ?? '');
+  if ('why' in verdict) return { ok: false, why: verdict.why };
   // Sin texto legible no se sabe qué se publica: se para, no se supone que está vacío.
-  const boxes = poppler('pdftotext', ['-bbox', '-cropbox', path, '-']);
+  const boxes = poppler('pdftotext', ['-bbox', '-cropbox', original, '-']);
   const layout = boxes === null ? [] : wordsOf(boxes);
   if (layout.length !== verdict.pages) return { ok: false, why: 'no se puede leer su texto' };
   const pages: Page[] = [];
   for (const [i, page] of layout.entries()) {
-    const target = `${copy}.${i + 1}`;
-    const drawn = draw(path, i + 1, ['-jpeg', '-jpegopt', 'quality=88'], 1654, target);
+    const target = join(dir, String(i + 1));
+    const drawn = draw(original, i + 1, ['-jpeg', '-jpegopt', 'quality=90'], 1654, target);
     if (!drawn) return { ok: false, why: 'no se puede copiar' };
     pages.push({ ...page, jpeg: readFileSync(`${target}.jpg`) });
-    rmSync(`${target}.jpg`);
   }
   writeFileSync(copy, flatPdf(pages));
   const text = poppler('pdftotext', ['-layout', copy, '-']);

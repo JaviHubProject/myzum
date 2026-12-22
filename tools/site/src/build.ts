@@ -53,7 +53,7 @@ for (const file of files) {
     if (doc && !doc.ok) stop(`${basename(pdf)}: ${doc.why}.`);
     if (doc?.ok) {
       built.page.page.cvFile = { pages: doc.pages };
-      const drawn = drawPages(pdf, doc.pages, (n) => join(PAGES, `${slug}.cv-${n}.png`));
+      const drawn = drawPages(copy, doc.pages, (n) => join(PAGES, `${slug}.cv-${n}.png`));
       if (!drawn) stop(`${basename(pdf)}: no se han podido pintar sus páginas.`);
     }
     writeFileSync(join(PAGES, `${slug}.json`), JSON.stringify(built.page));
