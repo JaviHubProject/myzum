@@ -4,7 +4,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { animationFor } from '../core/agent.ts';
 import type { Agent } from '../core/agent.ts';
 import type { Kit } from './kit.ts';
-import { LOOKS } from './kit.ts';
+import { characterOf, LOOKS } from './kit.ts';
 import { CELL } from './office.ts';
 
 const SCALE = 0.82;
@@ -27,9 +27,9 @@ export class Actor {
   #seated = 1;
 
   constructor(agent: Agent, kit: Kit) {
-    const look = LOOKS[agent.def.role];
-    const source = kit.characters.get(look.character);
-    if (!source) throw new Error(`falta el personaje ${look.character}`);
+    const character = characterOf(agent.def);
+    const source = kit.characters.get(character);
+    if (!source) throw new Error(`falta el personaje ${character}`);
     this.agent = agent;
     this.object = clone(source.scene);
     this.object.scale.setScalar(SCALE);
@@ -43,7 +43,7 @@ export class Actor {
     });
     this.#mixer = new AnimationMixer(this.object);
     for (const clip of source.clips) this.#actions.set(clip.name, this.#mixer.clipAction(clip));
-    this.#wear(look.accessory, kit);
+    this.#wear(LOOKS[agent.def.role].accessory, kit);
     this.#place(1);
     this.#play();
     // Cada uno empieza en un punto distinto de su animación: si no, se mueven a coro.

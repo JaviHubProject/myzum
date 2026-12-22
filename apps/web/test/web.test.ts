@@ -230,6 +230,14 @@ describe('palette', () => {
     }
   });
 
+  it('al atardecer y de día, el cielo es el suyo y también se lee en blanco', () => {
+    for (const time of ['dusk', 'day'] as const) {
+      const { night } = palette({ ...THEME, bgFrom: '#ffffff', time });
+      expect(worstContrast('#ffffff', night, night), time).toBeGreaterThan(MIN_CONTRAST);
+      expect(palette({ ...THEME, time }).night).toBe(night);
+    }
+  });
+
   it('respeta el tema si ya se lee', () => {
     expect(palette(THEME)).toMatchObject({ from: '#3b1a66', to: '#0f0819', ink: '#ffffff' });
   });

@@ -26,6 +26,7 @@ page:
     bgTo: '#0f0819' # por defecto #0f0819
     accent: '#ffd24a' # por defecto #ffd24a
     font: outfit # enum cerrado: solo "outfit"
+    time: night # opcional: night | dusk | day. La hora en la ciudad
 
 visitors:
   defaultMode: safe # full | safe | sim (por defecto safe)
@@ -67,6 +68,7 @@ projects: # 0-50 proyectos; ids únicos
       - id: ramon
         role: devops
         name: Ramón
+        look: worker # opcional: woman-1 | woman-2 | man-1 | man-2 | worker | robot (si falta, según su papel)
         room: ci
     sources: # 0-5 orígenes (por defecto ninguno)
       - connector: github
@@ -100,6 +102,10 @@ projects: # 0-50 proyectos; ids únicos
       en: Tide tables for every harbour, offline too.
     links: [{ kind: code, url: 'https://github.com/ada-demo/mareas' }]
     stack: [Python, Docker]
+    tower: # opcional; lo que falte lo pone Myzum
+      shape: antenna # spire | prow | antenna | terrace | sail | pineapple
+      color: '#9fc0f5' # fachada, solo #rrggbb
+      trim: '#ffd24a' # remates: azotea y alero
     order: 2
     preset: web-app
 

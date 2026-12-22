@@ -40,13 +40,16 @@ export function worstContrast(ink: string, from: string, to: string): number {
 const bestInk = (from: string, to: string): string =>
   worstContrast(LIGHT, from, to) >= worstContrast(DARK, from, to) ? LIGHT : DARK;
 
+/** De noche, el cielo es el tono de la página. A otras horas, el suyo. */
+const SKY: Record<string, string | null> = { night: null, dusk: '#5d3a66', day: '#2c6496' };
+
 export interface Palette {
   from: string;
   to: string;
   ink: string;
   accent: string;
   onAccent: string;
-  /** Cielo de la ciudad: el tono de la página, siempre de noche, para que se lea en blanco. */
+  /** Cielo de la ciudad, siempre lo bastante oscuro para que se lea en blanco. */
   night: string;
   /** Tarjeta con el tono de la página, aclarado, y su tinta. */
   tint: string;
@@ -68,7 +71,8 @@ export function palette(theme: PublicPage['page']['theme']): Palette {
   const onAccent = bestInk(accent, accent);
   // Cuanto más claro es el fondo elegido, más se oscurece: el máximo queda en 46 de 255.
   const top = Math.max(1, ...rgb(from));
-  const night = hex(rgb(from).map((v) => (v * Math.min(top, 46)) / top));
+  const night =
+    SKY[theme.time ?? 'night'] ?? hex(rgb(from).map((v) => (v * Math.min(top, 46)) / top));
   return { from, to, ink, accent, onAccent, night, tint, onTint: bestInk(tint, tint) };
 }
 

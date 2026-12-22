@@ -27,4 +27,5 @@ sustituidas por la nueva.
 | [0024](0024-threejs-para-lobby-y-oficinas.md)                    | Lobby con dos vistas y Three.js para la ciudad y las oficinas (0018 a 0023, reservados) |
 | [0025](0025-html-por-el-worker-y-assets-directos.md)             | El HTML sale del Worker, con la CSP; `/assets/*`, directo y gratis                      |
 | [0026](0026-enlaces-y-tecnologias.md)                            | Enlaces externos y tecnologías: solo https, tipos cerrados y texto puesto por Myzum     |
+| [0029](0029-aspecto-de-lista-cerrada.md)                         | Aspecto de torres, ciudad y agentes: listas cerradas y colores, nunca archivos          |
 | [0027](0027-sitio-personal-sin-base-de-datos.md)                 | Sitio personal: páginas ya proyectadas, sin D1, Durable Objects ni escrituras           |

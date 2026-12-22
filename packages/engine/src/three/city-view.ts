@@ -1,6 +1,7 @@
+import type { CityTime, TowerLook } from '@myzum/shared';
 import { Color, Fog, Raycaster, Vector2, Vector3 } from 'three';
 import { layoutDistrict } from '../core/district.ts';
-import { City, DECK, LIGHTS } from './city.ts';
+import { City, DAYLIGHT, DECK, LIGHTS } from './city.ts';
 import { controls } from './controls.ts';
 import type { OfficeOptions, OfficeView } from './controls.ts';
 import { loadKit } from './kit.ts';
@@ -11,9 +12,9 @@ import { disposeTree, Stage } from './stage.ts';
 import type { Insets, ScreenPoint } from './stage.ts';
 
 export interface CityOptions {
-  /** Cuántas torres hay. */
-  count: number;
-  theme: { accent: string; sky: string };
+  /** Una torre por proyecto, con el aspecto que haya elegido su dueño. */
+  towers: readonly TowerLook[];
+  theme: { accent: string; sky: string; time: CityTime };
   /** El visitante pide menos movimiento: nada se mueve solo. */
   calm: boolean;
   onFrame: () => void;
@@ -40,7 +41,7 @@ export interface CityView {
 
 /** Monta la ciudad. Falla si no hay WebGL. */
 export function openCity(o: CityOptions): CityView {
-  const district = layoutDistrict(o.count);
+  const district = layoutDistrict(o.towers.length);
   const { half } = district;
   const reach = Math.hypot(half.x, half.z);
   const wide = half.x * 2 + 26;
@@ -62,7 +63,12 @@ export function openCity(o: CityOptions): CityView {
   scene.fog = fog;
   scene.background = sky;
 
-  const city = new City(renderer, district, { accent: o.theme.accent, sky: o.theme.sky });
+  const city = new City(renderer, district, {
+    accent: o.theme.accent,
+    looks: o.towers,
+    time: o.theme.time,
+  });
+  stage.daylight(DAYLIGHT[o.theme.time]);
   scene.add(city.group);
   const sunlit = () => stage.light(0, 0, 0, Math.min(150, reach + 24));
   sunlit();
@@ -156,7 +162,9 @@ export function openCity(o: CityOptions): CityView {
       orbit.zoom(factor);
     },
     select: (index) => {
-      city.towers.forEach((t, i) => (t.glow.emissiveIntensity = i === index ? 1.7 : 0.95));
+      city.towers.forEach(
+        (t, i) => (t.glow.emissiveIntensity = city.glow * (i === index ? 1.6 : 1)),
+      );
       stage.dirty = true;
       if (main >= 0) return;
       const t = index === null ? undefined : city.towers[index];
@@ -180,10 +188,7 @@ export function openCity(o: CityOptions): CityView {
       const tower = city.towers[index];
       if (!tower) throw new Error('esa torre no existe');
       const { preset } = options.layout;
-      const kit = await loadKit(
-        options.assets,
-        preset.agents.map((a) => a.role),
-      );
+      const kit = await loadKit(options.assets, preset.agents);
       // Si aún se estaba cerrando otra, se cierra del todo antes de abrir esta.
       if (main >= 0) {
         city.open(main, 0);

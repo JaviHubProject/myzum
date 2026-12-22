@@ -1,4 +1,4 @@
-import type { AgentRole, LocalizedText, PresetId, RoomKind } from '@myzum/shared';
+import type { AgentLook, AgentRole, LocalizedText, PresetId, RoomKind } from '@myzum/shared';
 import { Grid } from './grid.ts';
 import type { Cell, CellRect } from './grid.ts';
 import type { Rng } from './rng.ts';
@@ -56,6 +56,8 @@ export interface AgentDef {
   role: AgentRole;
   name: string;
   seat: string;
+  /** Personaje elegido por el dueño. */
+  look?: AgentLook | undefined;
 }
 
 export interface PresetDef {

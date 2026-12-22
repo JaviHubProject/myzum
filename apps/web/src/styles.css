@@ -742,7 +742,7 @@ main#proyectos {
   box-shadow: none;
 }
 
-/* En la ciudad siempre es de noche, sea cual sea el tema: los textos van en claro. */
+/* El cielo de la ciudad es siempre lo bastante oscuro para leer en claro (theme.ts). */
 .night {
   --ink: #ffffff;
   color: var(--ink);
@@ -1120,6 +1120,20 @@ main#proyectos {
     grid-row: 2;
     margin: 0;
     border-radius: 1.3rem 1.3rem 0 0;
+  }
+}
+
+/* Ventana baja: la ficha no puede llegar hasta el título de la página. */
+@media (max-height: 46rem) {
+  .city .chosen > p:not(.state) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .city .tip {
+    display: none;
   }
 }
 

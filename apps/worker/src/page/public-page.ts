@@ -31,12 +31,25 @@ export function projectPublicPage(cfg: PageConfig): PublicPage | null {
       summary: text(p.summary),
       ...(p.links && { links: p.links.map((l) => ({ kind: l.kind, url: l.url })) }),
       ...(p.stack && { stack: [...p.stack] }),
+      ...(p.tower && {
+        tower: {
+          ...(p.tower.shape && { shape: p.tower.shape }),
+          ...(p.tower.color && { color: p.tower.color }),
+          ...(p.tower.trim && { trim: p.tower.trim }),
+        },
+      }),
       preset: p.preset,
       ...(p.rooms && {
         rooms: p.rooms.map((r) => ({ id: r.id, kind: r.kind, name: text(r.name) })),
       }),
       ...(p.agents && {
-        agents: p.agents.map((a) => ({ id: a.id, role: a.role, name: a.name, room: a.room })),
+        agents: p.agents.map((a) => ({
+          id: a.id,
+          role: a.role,
+          name: a.name,
+          room: a.room,
+          ...(a.look && { look: a.look }),
+        })),
       }),
     }));
   const result = publicPage.safeParse({
@@ -53,6 +66,7 @@ export function projectPublicPage(cfg: PageConfig): PublicPage | null {
         bgTo: page.theme.bgTo,
         accent: page.theme.accent,
         font: page.theme.font,
+        ...(page.theme.time && { time: page.theme.time }),
       },
       defaultMode: cfg.visitors.defaultMode,
     },

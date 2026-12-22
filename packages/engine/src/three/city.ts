@@ -23,12 +23,13 @@ import {
   Vector3,
 } from 'three';
 import type { Object3D, Texture, WebGLRenderer } from 'three';
+import type { CityTime, TowerLook } from '@myzum/shared';
 import type { District, Parcel } from '../core/district.ts';
 import { createRng } from '../core/rng.ts';
 import type { Rng } from '../core/rng.ts';
 import { Builder } from './builder.ts';
 import { NEUTRAL, slab } from './office.ts';
-import { DESIGNS, facadeTextures, flat, shade, shaft, tree } from './towers.ts';
+import { designOf, facadeTextures, flat, shade, shaft, tree } from './towers.ts';
 import type { Facade } from './towers.ts';
 
 /** Cota de la planta en la que está la oficina, y del agua. */
@@ -119,9 +120,53 @@ function ripples(): CanvasTexture {
 
 export interface CityOptions {
   accent: string;
-  /** Color del fondo a lo lejos. */
-  sky: string;
+  /** Aspecto de cada torre, en el orden de las parcelas. */
+  looks: readonly TowerLook[];
+  time: CityTime;
 }
+
+interface Daylight {
+  sun: string;
+  power: number;
+  /** Luz de relleno. */
+  fill: number;
+  /** Brillo de las ventanas; de día, de la fachada entera. */
+  glow: number;
+  water: string;
+  stone: string;
+  /** Edificios sin nombre. */
+  skyline: string;
+}
+/** Luz y colores de cada hora. */
+export const DAYLIGHT: Record<CityTime, Daylight> = {
+  night: {
+    sun: '#fff1dc',
+    power: 2.5,
+    fill: 1.75,
+    glow: 0.95,
+    water: '#1d2a72',
+    stone: '#6b6590',
+    skyline: '#8f8cc4',
+  },
+  dusk: {
+    sun: '#ff9a5c',
+    power: 3.4,
+    fill: 1.35,
+    glow: 0.8,
+    water: '#2d2a63',
+    stone: '#75638c',
+    skyline: '#a486b8',
+  },
+  day: {
+    sun: '#fff6e4',
+    power: 3.2,
+    fill: 2.5,
+    glow: 0.45,
+    water: '#2a6c9c',
+    stone: '#8d95b0',
+    skyline: '#c3cbe8',
+  },
+};
 
 /** El distrito: muelles, canales y una torre por proyecto. */
 export class City {
@@ -136,12 +181,19 @@ export class City {
   });
   readonly #facades: Record<Facade, [Texture, Texture]>;
   readonly #boats: { mesh: Object3D; z: number; reach: number; speed: number; at: number }[] = [];
+  /** Cuánto brillan las ventanas a esta hora. */
+  readonly glow: number;
+  readonly #light: Daylight;
+  readonly #sunny: boolean;
   #people: InstancedMesh | null = null;
   #walkers: { z: number; reach: number; at: number; speed: number }[] = [];
 
   constructor(renderer: WebGLRenderer, district: District, o: CityOptions) {
     // Semilla fija: la ciudad es la misma en cada visita.
     const rng = createRng(11);
+    this.#light = DAYLIGHT[o.time];
+    this.glow = this.#light.glow;
+    this.#sunny = o.time === 'day';
     this.#env = skyLight(renderer);
     this.#facades = {
       grid: facadeTextures('grid', rng),
@@ -154,9 +206,10 @@ export class City {
   }
 
   #tower(parcel: Parcel, index: number, o: CityOptions, rng: Rng): Tower {
-    const design = DESIGNS[index % DESIGNS.length] ?? DESIGNS[0];
-    if (!design) throw new Error('sin diseños de torre');
-    const lap = Math.floor(index / DESIGNS.length);
+    const { design, lap } = designOf(o.looks, index);
+    const look = o.looks[index] ?? {};
+    const trim = look.trim ?? o.accent;
+    const tint = look.color ?? shade(design.tint, lap * 0.09);
     const extra = lap === 0 ? 0 : ((lap * 5 + index * 3) % 7) - 3;
     const sections = design.sections.map((s) => ({
       ...s,
@@ -171,10 +224,11 @@ export class City {
     const cut = new Plane(new Vector3(0, -1, 0), height);
     const glow = new MeshStandardMaterial({
       map,
-      emissiveMap,
-      emissive: '#ffffff',
-      emissiveIntensity: 0.95,
-      color: shade(design.tint, lap * 0.09),
+      // De noche brillan las ventanas; de día, las luces apagadas y la fachada al sol.
+      emissiveMap: this.#sunny ? map : emissiveMap,
+      emissive: this.#sunny ? tint : '#ffffff',
+      emissiveIntensity: this.glow,
+      color: tint,
       roughness: 0.24,
       metalness: 0.32,
       envMap: this.#env,
@@ -197,7 +251,7 @@ export class City {
     add(new Mesh(lobby, new MeshBasicMaterial({ color: '#e8c48f' })), 0, false);
     const canopy = new Builder('#ffffff');
     canopy.geometry(flat(wider(1.08)), '#f3efff', 0, 2.7, 0);
-    canopy.geometry(shaft([{ outline: wider(1.08), from: 0, to: 0.3 }]), o.accent, 0, 2.4, 0);
+    canopy.geometry(shaft([{ outline: wider(1.08), from: 0, to: 0.3 }]), trim, 0, 2.4, 0);
     add(canopy.mesh(this.#solid));
     const stone = new MeshStandardMaterial({ color: '#d9d3e6', roughness: 0.9 });
     const deck = add(new Mesh(flat(first.outline), stone), DECK - 0.36);
@@ -215,8 +269,8 @@ export class City {
     const ledge = lidMaterial.clone();
     ledge.clippingPlanes = [cut];
     for (const s of sections.slice(0, -1)) add(new Mesh(flat(s.outline), ledge), s.to);
-    const hat = new Builder(o.accent);
-    design.crown(hat, o.accent, rng);
+    const hat = new Builder(trim);
+    design.crown(hat, trim, rng);
     const roof = hat.mesh(this.#solid);
     crown.add(roof);
     const rim = last.outline.map(([x, z]): [number, number] => [x * 1.015, z * 1.015]);
@@ -234,7 +288,7 @@ export class City {
   }
 
   #ground(district: District, o: CityOptions, rng: Rng): void {
-    const stone = new MeshStandardMaterial({ color: '#6b6590', roughness: 0.95 });
+    const stone = new MeshStandardMaterial({ color: this.#light.stone, roughness: 0.95 });
     const edge = new MeshStandardMaterial({ color: '#a49cc4', roughness: 0.9 });
     const b = new Builder(o.accent);
     const place = (mesh: Mesh, x: number, y: number, z: number) => {
@@ -284,7 +338,7 @@ export class City {
 
     // Medio lienzo es agua: con un material sencillo se ve casi igual y cuesta mucho menos.
     const water = new MeshPhongMaterial({
-      color: '#1d2a72',
+      color: this.#light.water,
       specular: '#8f7ab8',
       shininess: 34,
       normalMap: this.#waves,
@@ -324,7 +378,7 @@ export class City {
       roofs.box(w - 0.1, 0.3, d - 0.1, '#6d699a', x, height + 0.1, z);
       roofs.box(w * 0.4, 1, d * 0.4, '#7f7bb0', x, height + 0.6, z);
     };
-    const land = new MeshStandardMaterial({ color: '#6b6590', roughness: 0.95 });
+    const land = new MeshStandardMaterial({ color: this.#light.stone, roughness: 0.95 });
     const shore = (x: number, z: number, w: number, d: number) => {
       const mesh = new Mesh(slab(w, d, 3, 3), land);
       mesh.position.set(x, -0.1, z);
@@ -351,10 +405,10 @@ export class City {
       const [map, emissiveMap] = this.#facades[style];
       const material = new MeshStandardMaterial({
         map,
-        emissiveMap,
-        emissive: '#ffffff',
-        emissiveIntensity: 0.5,
-        color: '#8f8cc4',
+        emissiveMap: this.#sunny ? map : emissiveMap,
+        emissive: this.#sunny ? this.#light.skyline : '#ffffff',
+        emissiveIntensity: this.glow * 0.53,
+        color: this.#light.skyline,
         roughness: 0.35,
         metalness: 0.4,
         envMap: this.#env,

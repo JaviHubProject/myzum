@@ -51,6 +51,7 @@ export class Stage {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(10, 1, 1, 400);
   readonly sun = new DirectionalLight('#fff1dc', 2.5);
+  readonly #sky = new HemisphereLight('#fff6ec', '#7a6a8c', 1.75);
   readonly orbit: Orbit;
   /** Hay que volver a dibujar aunque la cámara esté quieta. */
   dirty = true;
@@ -88,8 +89,16 @@ export class Stage {
     this.sun.castShadow = this.#pace.level.shadows;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0005;
-    this.scene.add(new HemisphereLight('#fff6ec', '#7a6a8c', 1.75), this.sun, this.sun.target);
+    this.scene.add(this.#sky, this.sun, this.sun.target);
     this.light(0, 0, 0, 8.5);
+  }
+
+  /** Color y fuerza del sol, y luz de relleno. */
+  daylight({ sun, power, fill }: { sun: string; power: number; fill: number }): void {
+    this.sun.color.set(sun);
+    this.sun.intensity = power;
+    this.#sky.intensity = fill;
+    this.dirty = true;
   }
 
   /** El sol cubre un cuadrado de lado `2 · reach`: cuanto menor, más nítidas las sombras. */

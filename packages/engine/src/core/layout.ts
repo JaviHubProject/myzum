@@ -1,4 +1,4 @@
-import type { AgentRole, LocalizedText, RoomKind } from '@myzum/shared';
+import type { AgentLook, AgentRole, LocalizedText, RoomKind } from '@myzum/shared';
 import type { AgentDef, PresetDef, RoomDef } from './preset.ts';
 
 /** Una sala tal y como la cuenta el proyecto: con su nombre y con quién trabaja en ella. */
@@ -6,7 +6,12 @@ export interface OfficeRoom {
   id: string;
   kind: RoomKind;
   name: LocalizedText;
-  agents: readonly { id: string; name: string; role: AgentRole }[];
+  agents: readonly {
+    id: string;
+    name: string;
+    role: AgentRole;
+    look?: AgentLook | undefined;
+  }[];
 }
 
 export interface OfficeLayout {
@@ -51,7 +56,7 @@ export function layoutOffice(preset: PresetDef, rooms: readonly OfficeRoom[]): O
     const seat = preset.seats.find((s) => !taken.has(s.id) && inRoom(s.room));
     if (!seat) return false;
     taken.add(seat.id);
-    agents.push({ id: who.id, role: who.role, name: who.name, seat: seat.id });
+    agents.push({ id: who.id, role: who.role, name: who.name, seat: seat.id, look: who.look });
     return true;
   };
   const standing: OfficeRoom['agents'][number][] = [];

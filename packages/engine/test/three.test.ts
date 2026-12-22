@@ -1,9 +1,9 @@
-import { AGENT_ROLES } from '@myzum/shared';
+import { AGENT_ROLES, agentLook } from '@myzum/shared';
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import assets from '../presets/web-app.assets.json' with { type: 'json' };
 import { Builder } from '../src/three/builder.ts';
-import { flatten, LOOKS } from '../src/three/kit.ts';
+import { characterOf, CHARACTERS, flatten, LOOKS } from '../src/three/kit.ts';
 import { HOME, Orbit } from '../src/three/orbit.ts';
 
 describe('modelos', () => {
@@ -11,6 +11,15 @@ describe('modelos', () => {
     for (const role of AGENT_ROLES) {
       expect(assets.characters.models, role).toContain(LOOKS[role].character);
     }
+  });
+
+  it('cada aspecto que admite la config es un personaje que el pipeline compila', () => {
+    for (const look of agentLook.options) {
+      expect(assets.characters.models, look).toContain(CHARACTERS[look]);
+      expect(characterOf({ role: 'backend', look })).toBe(CHARACTERS[look]);
+    }
+    expect(new Set(Object.values(CHARACTERS)).size).toBe(agentLook.options.length);
+    expect(characterOf({ role: 'backend' })).toBe(LOOKS.backend.character);
   });
 
   it('funde un mueble girado y escalado, apoyado en el suelo y centrado', () => {

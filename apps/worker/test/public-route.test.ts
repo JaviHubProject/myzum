@@ -46,7 +46,7 @@ const canaryConfig = (slug: string) => ({
     title: { es: 'Proyectos de Ada', en: "Ada's projects" },
     tagline: { es: 'Hola' },
     links: [{ kind: 'linkedin', url: 'https://www.linkedin.com/in/ada' }],
-    theme: { accent: '#00ff88' },
+    theme: { accent: '#00ff88', time: 'dusk' },
   },
   visitors: { defaultMode: 'full', reception: { enabledIn: { sim: true }, showNames: true } },
   projects: [
@@ -83,10 +83,11 @@ const canaryConfig = (slug: string) => ({
       summary: { es: 'Va primero.', en: 'Goes first.' },
       links: [{ kind: 'site', url: 'https://tienda.example' }],
       stack: ['TypeScript', 'D1'],
+      tower: { shape: 'sail', color: '#336699', trim: '#ffffff' },
       order: 1,
       preset: 'web-app',
       rooms: [{ id: 'front', kind: 'frontend', name: { es: 'Front' } }],
-      agents: [{ id: 'ana', role: 'frontend', name: 'Ana', room: 'front' }],
+      agents: [{ id: 'ana', role: 'frontend', name: 'Ana', room: 'front', look: 'robot' }],
       sources: [
         {
           connector: 'github',
@@ -167,7 +168,13 @@ describe('GET /api/p/:slug', () => {
         title: { es: 'Proyectos de Ada', en: "Ada's projects" },
         tagline: { es: 'Hola' },
         links: [{ kind: 'linkedin', url: 'https://www.linkedin.com/in/ada' }],
-        theme: { bgFrom: '#3b1a66', bgTo: '#0f0819', accent: '#00ff88', font: 'outfit' },
+        theme: {
+          bgFrom: '#3b1a66',
+          bgTo: '#0f0819',
+          accent: '#00ff88',
+          font: 'outfit',
+          time: 'dusk',
+        },
         defaultMode: 'full',
       },
       projects: [
@@ -177,9 +184,10 @@ describe('GET /api/p/:slug', () => {
           summary: { es: 'Va primero.', en: 'Goes first.' },
           links: [{ kind: 'site', url: 'https://tienda.example' }],
           stack: ['TypeScript', 'D1'],
+          tower: { shape: 'sail', color: '#336699', trim: '#ffffff' },
           preset: 'web-app',
           rooms: [{ id: 'front', kind: 'frontend', name: { es: 'Front' } }],
-          agents: [{ id: 'ana', role: 'frontend', name: 'Ana', room: 'front' }],
+          agents: [{ id: 'ana', role: 'frontend', name: 'Ana', room: 'front', look: 'robot' }],
         },
         { id: 'segundo', name: 'Segundo', summary: { es: 'Va segundo.' }, preset: 'api' },
       ],
