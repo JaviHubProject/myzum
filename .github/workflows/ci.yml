@@ -32,6 +32,9 @@ jobs:
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test
+      # Navegador de verdad con la CSP de producción: usa el Chrome que ya trae el runner, sin
+      # descargar ninguno.
+      - run: pnpm test:e2e
       - run: pnpm assets:check
       # Trojan Source (CVE-2021-42574) y pareja wrangler/workers-types.
       - run: pnpm repo:check

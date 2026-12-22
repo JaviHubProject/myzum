@@ -9,6 +9,8 @@ export default defineConfig({
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
     reportCompressedSize: false,
+    // Three.js pesa eso; el tope de verdad, comprimido, está en test/build.test.ts.
+    chunkSizeWarningLimit: 800,
   },
   test: { name: 'web', include: ['test/**/*.test.ts'] },
 });

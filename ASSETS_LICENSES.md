@@ -23,6 +23,7 @@ repo. Ver [docs/assets.md](docs/assets.md).
 | `apps/web/public/assets/kenney/*/characters/**`  | Mini Characters 2.0 (optimizado)                          | Kenney (www.kenney.nl)     | CC0-1.0                    | https://kenney.nl/assets/mini-characters |
 | `apps/web/public/assets/kenney/*/accessories/**` | Mini Characters 2.0, accesorios (optimizado)              | Kenney (www.kenney.nl)     | CC0-1.0                    | https://kenney.nl/assets/mini-characters |
 | `apps/web/src/fonts/outfit-latin.woff2`          | Outfit variable (recortada a latín y WOFF2)               | The Outfit Project Authors | OFL-1.1                    | https://github.com/Outfitio/Outfit-Fonts |
+| `docs/img/**`                                    | Capturas de Myzum con datos de ejemplo                    | Javier Conde               | MIT                        | Generadas en este repositorio            |
 
 <!-- assets:end -->
 

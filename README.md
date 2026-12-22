@@ -6,11 +6,8 @@
 
 **Myzum (my zoom): haz zoom en tu trabajo y enseña cómo funcionan tus proyectos por dentro, en directo, en modo seguro o en simulación.**
 
-[![CI](https://img.shields.io/badge/CI-pendiente-lightgrey)](.github/workflows/ci.yml)
-[![OpenSSF Scorecard](https://img.shields.io/badge/OpenSSF%20Scorecard-pendiente-lightgrey)](.github/workflows/scorecard.yml)
+[![CI](https://github.com/JaviHubProject/myzum/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JaviHubProject/myzum/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
-
-> Los badges reales de CI y Scorecard se activarán cuando exista el repositorio público.
 
 Myzum es una plataforma open source donde cada persona tiene su portfolio como un **hub
 interactivo** en una URL propia. Cada proyecto es una **oficina 3D isométrica** con agentes
@@ -18,7 +15,11 @@ que trabajan, van a por café y **reaccionan en tiempo real** a lo que pasa en e
 builds, despliegues, alertas de seguridad. Quien abre el enlace solo puede mirar; editar es
 cosa del dueño.
 
-> 📸 _Captura pendiente: llegará con el hub y la primera oficina (MVP, hito M4)._
+![La ciudad: seis torres junto al agua, una por proyecto, con el nombre encima y un botón para entrar](docs/img/ciudad.webp)
+
+![Dentro de una torre: la oficina del proyecto, con los agentes en sus salas y el panel lateral](docs/img/oficina.webp)
+
+_Datos de ejemplo. Los muebles y los personajes son de [Kenney](https://kenney.nl) (CC0)._
 
 ## Estado
 
@@ -85,6 +86,7 @@ Requisitos: Node.js ≥ 24 y pnpm 12.29 (`npm i -g pnpm@12.29.0`).
 ```bash
 pnpm install --frozen-lockfile
 pnpm check          # lint + formato + tipos + tests + licencias de assets
+pnpm test:e2e       # la web en un Chrome de verdad, con la CSP de producción
 ```
 
 Modelos 3D (opcional en la Fase 0, imprescindible para las oficinas): coloca los zips de
