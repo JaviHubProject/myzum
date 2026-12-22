@@ -20,6 +20,10 @@ const CANARIES = [
   'CANARY_HIDDEN_SUMMARY',
   'canary-hidden-link',
   'CANARY_HIDDEN_STACK',
+  '#c0ffe1', // color de la torre de un proyecto oculto
+  'canary-private-7f3e', // id de proyecto de un repo privado sin permiso
+  'CANARY_PRIVATE_NAME',
+  'CANARY_PRIVATE_SUMMARY',
 ];
 const FORBIDDEN_KEYS = [
   'pageId',
@@ -64,6 +68,7 @@ const canaryConfig = (slug: string) => ({
       summary: { es: 'CANARY_HIDDEN_SUMMARY' },
       links: [{ kind: 'code', url: 'https://github.com/ada/canary-hidden-link' }],
       stack: ['CANARY_HIDDEN_STACK'],
+      tower: { color: '#c0ffe1' },
       order: 0,
       visibility: 'hidden',
       preset: 'web-app',

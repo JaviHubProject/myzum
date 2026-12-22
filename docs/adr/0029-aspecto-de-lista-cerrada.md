@@ -31,6 +31,8 @@ puerta nueva.
 ## Consecuencias
 
 - Los colores los elige una persona: una torre puede quedar fea, pero no ilegible.
+- Los campos son nuevos dentro de la versión 1 de la config. Si se guardan y después se vuelve a un
+  Worker anterior, ese Worker no los conoce y la página da 404 hasta volver a subir de versión.
 - Añadir una forma o un personaje es código, no contenido.
 
 ## Cómo se comprueba
