@@ -42,6 +42,10 @@ describe('detalle según el equipo', () => {
     ]);
   });
 
+  it('una pestaña casi dormida no es un equipo lento', () => {
+    expect(draw(new Pace(), () => 1500)).toEqual([0]);
+  });
+
   it('lo aprendido vale para la siguiente escena, y nunca se sale de la tabla', () => {
     expect(new Pace(3).level).toEqual(LEVELS[3]);
     expect(new Pace(99).index).toBe(LEVELS.length - 1);
