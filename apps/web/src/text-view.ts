@@ -37,10 +37,11 @@ function roomRow(room: RoomView, locale: Locale): HTMLElement {
 function projectSection(project: PublicProject, locale: Locale): HTMLElement {
   const rooms = officeOf(project);
   const id = anchorOf(project.id);
+  const titleId = `titulo-${project.id}`;
   return h(
     'article',
-    { id, class: 'project', tabindex: '-1', 'aria-labelledby': `${id}-t` },
-    h('h2', { id: `${id}-t` }, project.name),
+    { id, class: 'project', tabindex: '-1', 'aria-labelledby': titleId },
+    h('h2', { id: titleId }, project.name),
     h(
       'p',
       { class: 'summary', ...langAttr(project.summary, locale) },

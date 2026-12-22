@@ -42,11 +42,18 @@ describe('h()', () => {
     (name) => expect(() => h('a', { [name]: 'x' })).toThrow('atributo'),
   );
 
-  // eslint-disable-next-line no-script-url -- es justo lo que tiene que rechazar
-  it.each(['javascript:alert(1)', 'https://evil.test', '//evil.test', '/\\evil.test', ' /x', ''])(
-    'rechaza el enlace %j',
-    (href) => expect(() => h('a', { href })).toThrow('enlace'),
-  );
+  it.each([
+    // eslint-disable-next-line no-script-url -- es justo lo que tiene que rechazar
+    'javascript:alert(1)',
+    'https://evil.test',
+    '//evil.test',
+    '/\\evil.test',
+    ' /x',
+    '',
+    '/\t/evil.test',
+    '/\n/evil.test',
+    '/x\r',
+  ])('rechaza el enlace %j', (href) => expect(() => h('a', { href })).toThrow('enlace'));
 
   it.each(['script', 'SCRIPT', 'iframe', 'style', 'base'])('rechaza <%s>', (tag) => {
     expect(() => h(tag as 'p')).toThrow('etiqueta');
@@ -136,12 +143,14 @@ describe('modo texto', () => {
   });
 
   it('todos los enlaces llevan a un id que existe, aunque el id imite uno de la web', () => {
-    const el = render(pageWith([project({ id: 'proyectos' }), project({ id: 'app' })]));
+    const el = render(
+      pageWith(['proyectos', 'app', 'app-t', 'app-titulo'].map((id) => project({ id }))),
+    );
     const ids = el.all((e) => 'id' in e.attrs).map((e) => e.attrs['id']);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).not.toContain('app');
     const links = el.all((e) => e.tag === 'a').map((e) => e.attrs['href']?.slice(1));
-    expect(links).toHaveLength(3);
+    expect(links).toHaveLength(5);
     for (const l of links) expect(ids).toContain(l);
   });
 

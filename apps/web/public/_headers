@@ -7,6 +7,7 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
 
-# Nombres con hash del contenido: se pueden guardar para siempre.
+# Nombres con hash del contenido. Un día y no para siempre: Cloudflare pone estas cabeceras
+# también en los 404, y un navegador recordaría durante un año que falta un archivo.
 /assets/app/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=86400

@@ -23,8 +23,9 @@ puede hacer ninguna de las dos cosas.
 - `/assets/*` son archivos públicos, iguales para todos y sin datos de nadie. Llevan sus
   cabeceras en `apps/web/public/_headers`, con `default-src 'none'` por si alguien abre uno
   como documento.
-- Los archivos con hash en el nombre van en `/assets/app/` y se guardan para siempre. El
-  HTML se revalida en cada visita (`no-cache`).
+- Los archivos con hash en el nombre van en `/assets/app/` y se guardan un día, no para
+  siempre: Cloudflare pone las mismas cabeceras en los 404, y un navegador recordaría durante
+  un año que falta un archivo. El HTML se revalida en cada visita (`no-cache`).
 
 ## Alternativas consideradas
 
@@ -41,9 +42,11 @@ puede hacer ninguna de las dos cosas.
 - Cada visita cuesta dos peticiones del Worker. El tope gratuito queda en unas 50.000
   visitas al día.
 - **Si se agota la cuota diaria, las visitas nuevas no cargan** hasta las 00:00 UTC. Antes
-  se contaba con que la web cargase igual, aunque sin datos.
+  se contaba con que la web cargase igual, aunque sin datos. Ese error lo genera Cloudflare,
+  sin nuestra CSP y sin datos de Myzum.
 - `/assets/*` responde en cualquier host que apunte al Worker, aunque no esté en la lista
-  blanca. Son los mismos archivos que hay en el repositorio.
+  blanca. Son los mismos archivos que hay en el repositorio. Es una excepción a los ADR 0010
+  ("todas las respuestas") y 0014.
 - Una página que no existe responde 200 con el HTML y es el navegador quien dice que no hay
   nada.
 
@@ -51,5 +54,5 @@ puede hacer ninguna de las dos cosas.
 
 - `apps/worker/test/shell.test.ts`: CSP completa, respuesta idéntica exista o no la página,
   sin tocar D1 ni Durable Objects, y sin cabeceras heredadas.
-- `apps/web/test/build.test.ts`: fuera de `/assets/` solo hay `index.html` y `_headers`; sin
-  código en línea, sin sumideros de HTML y sin peticiones a otros dominios.
+- `apps/web/test/build.test.ts`: fuera de `/assets/` solo hay `index.html` y `_headers`; con sus
+  cabeceras; sin código en línea, sin sumideros de HTML y sin peticiones a otros dominios.

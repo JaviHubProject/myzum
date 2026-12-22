@@ -20,10 +20,29 @@ describe('web compilada', () => {
 
   it('Cloudflare solo sirve sin pasar por el Worker lo que hay en /assets/', () => {
     // Si el HTML saliera directo, saldría sin CSP y sin la lista blanca de Host (ADR 0025).
-    const config = readFileSync(join(DIST, '../../worker/wrangler.jsonc'), 'utf8');
-    expect(config).toContain('"run_worker_first": ["/*", "!/assets/*"]');
-    expect(config).toContain('"html_handling": "none"');
-    expect(config).toContain('"not_found_handling": "none"');
+    const jsonc = readFileSync(join(DIST, '../../worker/wrangler.jsonc'), 'utf8');
+    const json = jsonc.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1');
+    expect((JSON.parse(json) as { assets: unknown }).assets).toEqual({
+      directory: '../web/dist',
+      binding: 'ASSETS',
+      html_handling: 'none',
+      not_found_handling: 'none',
+      run_worker_first: ['/*', '!/assets/*'],
+    });
+  });
+
+  it('/assets/ lleva sus propias cabeceras y nunca una caché eterna', () => {
+    const headers = text(/^_headers$/)[0]!.bytes.toString();
+    const [, block = ''] = /^\/assets\/\*\n((?: {2}.+\n)+)/m.exec(headers) ?? [];
+    expect(block.trim().split(/\n */)).toEqual([
+      "Content-Security-Policy: default-src 'none'; frame-ancestors 'none'",
+      'Cross-Origin-Resource-Policy: same-origin',
+      'Referrer-Policy: no-referrer',
+      'X-Content-Type-Options: nosniff',
+      'X-Frame-Options: DENY',
+    ]);
+    // También se aplican a los 404: un año de caché dejaría rota la web tras un despliegue.
+    expect(headers).not.toContain('immutable');
   });
 
   it('el HTML cumple la CSP: sin scripts, estilos ni manejadores en línea', () => {
@@ -32,6 +51,10 @@ describe('web compilada', () => {
     const scripts = html.match(/<script[^>]*>[^<]*/g) ?? [];
     expect(scripts).toHaveLength(1);
     expect(scripts[0]).toMatch(/src="\/assets\/app\/[^"]+">$/);
+  });
+
+  it('publica la licencia de la fuente junto a ella (OFL-1.1)', () => {
+    expect(text(/^assets\/fonts\/OFL\.txt$/)[0]!.bytes.toString()).toContain('Outfit Project');
   });
 
   it('no usa sumideros de HTML, ni eval, ni pide nada a otro dominio', () => {

@@ -11,8 +11,11 @@ export type Attrs = Record<string, string | null>;
 
 const TAGS = /^(?:script|style|link|meta|base|iframe|object|embed|template)$/i;
 const ATTR = /^(?:id|class|href|lang|type|title|role|tabindex|for|aria-[a-z]+)$/;
-/** Solo enlaces internos: una ruta propia (nunca `//otro-host`) o un ancla. */
-const INTERNAL = /^(?:#|\/(?![/\\]))/;
+/**
+ * Solo enlaces internos: una ruta propia (nunca `//otro-host`) o un ancla. Sin espacios ni
+ * controles: el navegador quita tabuladores y saltos, y `/<tab>/otro-host` saldría fuera.
+ */
+const INTERNAL = /^(?:#|\/(?![/\\]))[\x21-\x7e]*$/;
 
 export function h<K extends SafeTag>(
   tag: K,
