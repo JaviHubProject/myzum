@@ -17,7 +17,6 @@ import {
   SRGBColorSpace,
   TorusGeometry,
 } from 'three';
-import type { Vector3 } from 'three';
 import type { OfficeLayout } from '../core/layout.ts';
 import type { FurnitureDef, ProceduralDef } from '../core/preset.ts';
 import { Builder } from './builder.ts';
@@ -32,8 +31,10 @@ const BIGGER: Record<string, number> = { bear: 1.4, plantSmall1: 3.2, plantSmall
 
 export interface OfficeModel {
   group: Group;
-  /** Oculta las paredes que tapan la vista desde donde está la cámara. */
-  face: (camera: Vector3) => void;
+  /** Grupo con el origen en la esquina de la rejilla: aquí van los agentes. */
+  inside: Group;
+  /** Oculta las paredes que tapan la vista. La cámara, respecto al centro de la oficina. */
+  face: (cameraX: number, cameraZ: number) => void;
   /** Parpadeo de los racks. */
   tick: (time: number) => void;
 }
@@ -59,7 +60,7 @@ function tiles(color: string, w: number, d: number): MeshStandardMaterial {
 }
 
 /** Losa con las esquinas redondeadas sobre la que se apoya la oficina. */
-function slab(w: number, d: number, r: number, h: number): ExtrudeGeometry {
+export function slab(w: number, d: number, r: number, h: number): ExtrudeGeometry {
   const [x, y] = [-w / 2, -d / 2];
   const s = new Shape();
   s.moveTo(x + r, y);
@@ -277,8 +278,9 @@ export function buildOffice(
   let next = 0;
   return {
     group,
-    face: (camera) => {
-      for (const w of walls) w.mesh.visible = camera.x * w.nx + camera.z * w.nz < 0;
+    inside: inner,
+    face: (x, z) => {
+      for (const w of walls) w.mesh.visible = x * w.nx + z * w.nz < 0;
     },
     tick: (time) => {
       if (time < next || !led.instanceColor) return;

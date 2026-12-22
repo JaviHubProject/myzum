@@ -16,14 +16,14 @@ usuarios son parte del producto, que además sirve de portfolio DevSecOps del au
 
 **Estado real del código:** hay backend y contratos, pero todavía no hay interfaz.
 
-| Pieza                | Estado                                                                                                                                                     |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/shared`    | Hecho (M1 y M3 PR 1): config versionada v1 con migraciones, eventos, ids, modos, snapshot por modo, visitante y mensajes WS                                |
-| `packages/engine`    | `core/` (M1): rejilla, A\*, PRNG con semilla, FSM de agentes, reacciones, reparto de salas y el preset web-app. `three/` (M4a): la oficina en 3D           |
-| `apps/worker`        | Hecho M2: Hono, cabeceras y CSP, lista blanca de Host, índice D1, `PageDO` con SQLite, `GET /api/p/:slug` y punto de entrada de desarrollo para la siembra |
-| `apps/web`           | M4a, PRs 1 a 3: página pública, vista de tarjetas, oficina en 3D y modo texto. Sin ciudad todavía                                                          |
-| `packages/simulator` | **Vacío** (`export {}`)                                                                                                                                    |
-| `tools/`             | `assets` (descarga verificada, build y licencias), `dev-seed` (siembra local) y `repo-checks` (Trojan Source y pareja `wrangler`/`workers-types`)          |
+| Pieza                | Estado                                                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/shared`    | Hecho (M1 y M3 PR 1): config versionada v1 con migraciones, eventos, ids, modos, snapshot por modo, visitante y mensajes WS                                    |
+| `packages/engine`    | `core/` (M1): rejilla, A\*, PRNG con semilla, FSM de agentes, reacciones, reparto de salas y el preset web-app. `three/` (M4a): la ciudad y las oficinas en 3D |
+| `apps/worker`        | Hecho M2: Hono, cabeceras y CSP, lista blanca de Host, índice D1, `PageDO` con SQLite, `GET /api/p/:slug` y punto de entrada de desarrollo para la siembra     |
+| `apps/web`           | M4a, PRs 1 a 4: página pública, ciudad, tarjetas, oficina en 3D y modo texto                                                                                   |
+| `packages/simulator` | **Vacío** (`export {}`)                                                                                                                                        |
+| `tools/`             | `assets` (descarga verificada, build y licencias), `dev-seed` (siembra local) y `repo-checks` (Trojan Source y pareja `wrangler`/`workers-types`)              |
 
 Unas 2.500 líneas de TypeScript de producto. Hitos: Fase 0, M1 y M2 cerrados; M3 en curso
 con #21 y #22 fusionados y en pausa por la adopción.

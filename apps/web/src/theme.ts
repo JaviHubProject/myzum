@@ -10,6 +10,9 @@ export const MIN_CONTRAST = 4.5;
 
 const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as never;
 
+const hex = (c: readonly number[]) =>
+  `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+
 function luminance(c: Rgb): number {
   const [r, g, b] = c.map((v) => {
     const s = v / 255;
@@ -43,6 +46,8 @@ export interface Palette {
   ink: string;
   accent: string;
   onAccent: string;
+  /** Cielo de la ciudad: el tono de la página, siempre de noche, para que se lea en blanco. */
+  night: string;
   /** Tarjeta con el tono de la página, aclarado, y su tinta. */
   tint: string;
   onTint: string;
@@ -59,15 +64,12 @@ export function palette(theme: PublicPage['page']['theme']): Palette {
   if (worstContrast(bestInk(from, to), from, to) < MIN_CONTRAST) to = from;
   const ink = bestInk(from, to);
   const accent = HEX.test(theme.accent) ? theme.accent : ink;
-  const tint = `#${rgb(from)
-    .map((v) =>
-      Math.round(v + (255 - v) * 0.28)
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('')}`;
+  const tint = hex(rgb(from).map((v) => v + (255 - v) * 0.28));
   const onAccent = bestInk(accent, accent);
-  return { from, to, ink, accent, onAccent, tint, onTint: bestInk(tint, tint) };
+  // Cuanto más claro es el fondo elegido, más se oscurece: el máximo queda en 46 de 255.
+  const top = Math.max(1, ...rgb(from));
+  const night = hex(rgb(from).map((v) => (v * Math.min(top, 46)) / top));
+  return { from, to, ink, accent, onAccent, night, tint, onTint: bestInk(tint, tint) };
 }
 
 export function applyTheme(style: CSSStyleDeclaration, p: Palette): void {

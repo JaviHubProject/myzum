@@ -4,7 +4,7 @@ import { h } from './dom.ts';
 import { STRINGS } from './i18n.ts';
 import { allowedModes } from './modes.ts';
 
-export const VIEWS = ['cards', 'text'] as const;
+export const VIEWS = ['city', 'cards', 'text'] as const;
 export type View = (typeof VIEWS)[number];
 
 /** Botones de los que solo uno está pulsado. */

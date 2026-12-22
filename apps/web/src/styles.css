@@ -323,7 +323,7 @@ main#proyectos {
 }
 
 /* Vista de tarjetas: ocupa la pantalla entera y no se desplaza. */
-#app:has(.lobby, .office) {
+#app:has(.lobby, .office, .city) {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -332,14 +332,14 @@ main#proyectos {
   overflow: hidden;
 }
 
-#app:has(.lobby, .office) .top {
+#app:has(.lobby, .office, .city) .top {
   position: absolute;
   inset: 0 0 auto;
   z-index: 2;
   pointer-events: none;
 }
 
-#app:has(.lobby, .office) .top > * {
+#app:has(.lobby, .office, .city) .top > * {
   pointer-events: auto;
 }
 
@@ -556,8 +556,98 @@ main#proyectos {
   box-shadow: none;
 }
 
+/* En la ciudad siempre es de noche, sea cual sea el tema: los textos van en claro. */
+.night {
+  --ink: #ffffff;
+  color: var(--ink);
+}
+
+/* Ciudad: el dibujo ocupa todo y lo demás flota encima. */
+.city {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-height: 0;
+  padding: 0 0 1.2rem;
+  pointer-events: none;
+}
+
+.city > * {
+  position: relative;
+  z-index: 1;
+}
+
+.city > .scene {
+  position: absolute;
+  z-index: 0;
+  pointer-events: auto;
+}
+
+.scene.over {
+  cursor: pointer;
+}
+
+.city .lobby-title {
+  position: absolute;
+  top: 4.6rem;
+  left: 1.4rem;
+  max-width: min(26rem, 60vw);
+  padding: 0;
+  font-size: clamp(1.4rem, 2.4vw, 2rem);
+  text-align: left;
+}
+
+.city .lobby-title,
+.city .tip,
+.chosen {
+  text-shadow:
+    0 0 14px #0b0918,
+    0 0 4px #0b0918;
+}
+
+.chosen {
+  max-width: 24rem;
+  margin: 0 1.4rem;
+}
+
+.chosen h2 {
+  font-size: clamp(2.2rem, 5vw, 3.8rem);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.chosen p {
+  margin: 0.8rem 0 1.1rem;
+}
+
+.enter {
+  min-height: 3.2rem;
+  padding: 0 1.7rem;
+  border-color: transparent;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--on-accent);
+  text-shadow: none;
+  background: var(--accent);
+  pointer-events: auto;
+}
+
+.city .tip {
+  padding: 0 1.4rem;
+}
+
+.city .names {
+  align-self: center;
+  pointer-events: auto;
+}
+
 /* Oficina: el dibujo a la izquierda y todo lo que cuenta, en el panel. */
 .office {
+  position: relative;
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 1fr) 22.4rem;
@@ -565,7 +655,8 @@ main#proyectos {
 }
 
 .scene {
-  position: relative;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
   touch-action: none;
   user-select: none;
@@ -614,7 +705,8 @@ main#proyectos {
   pointer-events: none;
 }
 
-.office:not(.ready) .labels {
+.office:not(.ready) .labels,
+.city:not(.ready) .labels {
   visibility: hidden;
 }
 
@@ -657,6 +749,8 @@ main#proyectos {
 }
 
 .panel {
+  position: relative;
+  grid-column: -2;
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
@@ -768,6 +862,20 @@ main#proyectos {
     padding: 0.6rem;
   }
 
+  .top .seg button {
+    padding: 0 0.7rem;
+    font-size: 0.9rem;
+  }
+
+  .brand {
+    padding-right: 0;
+    font-size: 1.15rem;
+  }
+
+  .lang {
+    padding: 0 0.8rem;
+  }
+
   .visit {
     grid-column: 1 / -1;
     justify-self: stretch;
@@ -788,6 +896,22 @@ main#proyectos {
     padding-top: 11.6rem;
   }
 
+  .city .lobby-title {
+    top: 11.6rem;
+  }
+
+  .chosen p {
+    display: -webkit-box;
+    margin: 0.5rem 0 0.8rem;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .city .tip {
+    display: none;
+  }
+
   .office {
     grid-template-rows: minmax(0, 1fr) minmax(0, 38%);
     grid-template-columns: minmax(0, 1fr);
@@ -795,6 +919,7 @@ main#proyectos {
   }
 
   .panel {
+    grid-row: 2;
     margin: 0;
     border-radius: 1.3rem 1.3rem 0 0;
   }
@@ -802,6 +927,23 @@ main#proyectos {
 
 /* Móvil apaisado: lo primero que cede el sitio es lo que ya se lee en otro lado. */
 @media (max-height: 34rem) and (orientation: landscape) {
+  .top {
+    grid-template-columns: auto auto 1fr;
+  }
+
+  .brand {
+    display: none;
+  }
+
+  .visit {
+    grid-column: auto;
+    justify-self: end;
+  }
+
+  .city .lobby-title {
+    display: none;
+  }
+
   .lobby {
     padding: 4rem 0 0.5rem;
   }
@@ -813,13 +955,15 @@ main#proyectos {
   }
 
   .panel {
+    grid-row: 1;
     margin: 4.4rem 0.6rem 0.6rem 0;
     border-radius: 1.3rem;
   }
 
   .lobby-title,
   .tip,
-  #app:has(.lobby, .office) .note {
+  .city .chosen p,
+  #app:has(.lobby, .office, .city) .note {
     display: none;
   }
 }

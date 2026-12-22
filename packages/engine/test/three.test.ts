@@ -78,7 +78,7 @@ describe('cámara', () => {
     o.drag(200, 0);
     const { azimuth } = o.goal;
     o.focus(4, 4, 4);
-    o.home();
+    o.reset();
     expect(o.goal).toMatchObject({ azimuth, x: 0, z: 0, span: HOME.span });
   });
 });
