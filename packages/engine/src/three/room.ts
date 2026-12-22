@@ -1,8 +1,10 @@
 import type { Vector3 } from 'three';
-import { createAgent, stepAgent } from '../core/agent.ts';
+import { assign, createAgent, stepAgent } from '../core/agent.ts';
 import type { Agent, World } from '../core/agent.ts';
 import type { OfficeLayout } from '../core/layout.ts';
 import { buildGrid } from '../core/preset.ts';
+import { react } from '../core/reactions.ts';
+import type { OfficeSignal } from '../core/reactions.ts';
 import { createRng } from '../core/rng.ts';
 import { Actor } from './actor.ts';
 import type { Kit } from './kit.ts';
@@ -33,13 +35,38 @@ export class LiveOffice {
     this.#half = { x: (preset.size.w * CELL) / 2, z: (preset.size.h * CELL) / 2 };
   }
 
+  /** Reacciona a una señal. Devuelve quién la protagoniza, para ponerle el bocadillo. */
+  signal(signal: OfficeSignal): string | null {
+    const { grid, preset } = this.#world;
+    const { orders, effects } = react(signal, preset, grid);
+    for (const effect of effects) this.model.apply(effect);
+    let lead: string | null = null;
+    for (const order of orders) {
+      const agent = this.agents.find((a) => a.def.id === order.agentId);
+      if (agent && assign(agent, order.tasks, order.priority)) lead ??= agent.def.id;
+    }
+    return lead ?? orders[0]?.agentId ?? this.agents[0]?.def.id ?? null;
+  }
+
+  /** Vuelve al reposo: sin alarmas ni builds en marcha. */
+  calm(): void {
+    this.model.apply({ type: 'alarm', on: false });
+    this.model.apply({ type: 'belt', running: false });
+    this.model.apply({ type: 'racks', state: 'ok' });
+  }
+
+  /** Sin animaciones: deja la escena ya en su estado final. */
+  settle(): void {
+    this.model.tick((this.#time += 1), 10);
+  }
+
   step(dt: number): void {
     this.#time += dt;
     for (const a of this.#actors) {
       stepAgent(a.agent, dt, this.#world);
       a.update(dt, this.#time);
     }
-    this.model.tick(this.#time);
+    this.model.tick(this.#time, dt);
   }
 
   face(camera: Vector3, x = 0, z = 0): void {

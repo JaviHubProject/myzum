@@ -160,6 +160,24 @@ describe('visita', () => {
     expect(await page.locator('.visit button').allInnerTexts()).toEqual(['Seguro', 'Simulación']);
   });
 
+  it('en simulación la oficina reacciona, y siempre avisa de que es inventado', async () => {
+    const page = await visit(DEMO);
+    await page.waitForSelector('.city.ready');
+    await page.click('.enter');
+    await page.waitForSelector('.office.ready');
+    expect(await page.locator('.sim').isVisible()).toBe(false);
+    await page.click('.visit >> text=Simulación');
+    expect(await text(page, '.sim .badge')).toBe('Inventada');
+    await page.click('.actions >> text=Lanzar una alerta');
+    await page.waitForSelector('.feed >> text=Alerta de seguridad');
+    expect(await text(page, '.panel .state')).toBe('Con problemas');
+    await page.waitForSelector('.bubble >> text=Dependencia vulnerable');
+    // Al salir de la simulación no queda nada.
+    await page.click('.visit >> text=Seguro');
+    expect(await page.locator('.sim').isVisible()).toBe(false);
+    expect(await page.locator('.panel .state').innerText()).toBe('');
+  });
+
   it('una página que no existe lo dice', async () => {
     const page = await visit(`${ORIGIN}/p/no-existe`);
     await page.waitForSelector('main.notice');

@@ -1,9 +1,10 @@
-import type { OfficeLayout } from '@myzum/engine';
 import type { OfficeOptions as SceneOptions, OfficeView, ScreenPoint } from '@myzum/engine/three';
 import type { Locale, PublicProject } from '@myzum/shared';
+import type { OfficeLayout, OfficeSignal } from '@myzum/engine';
+import type { Activity } from './activity.ts';
 import type { LiveView } from './cards-view.ts';
 import { h } from './dom.ts';
-import { linkList, stackList } from './extras.ts';
+import { linkList, paintHealth, stackList } from './extras.ts';
 import { moveScene } from './gestures.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 import { officeOf } from './office.ts';
@@ -22,6 +23,7 @@ export function crowded(points: readonly (ScreenPoint | null)[]): boolean {
 export interface OfficeOptions {
   locale: Locale;
   calm: boolean;
+  activity: Activity;
   theme: { accent: string; base: string };
   /** A dónde lleva el botón de volver. */
   from: 'city' | 'cards';
@@ -50,6 +52,10 @@ export function officeView(
   let observer: ResizeObserver | null = null;
   const gestures = new AbortController();
 
+  const bubble = h('span', { class: 'bubble' });
+  let speaker: string | null = null;
+  let quiet: ReturnType<typeof setTimeout> | undefined;
+
   // Etiquetas sobre el dibujo. Repiten el panel, así que se ocultan a los lectores.
   const people = preset.agents.map((a) => {
     const el = h('button', { type: 'button', class: 'tag', tabindex: '-1' }, a.name);
@@ -64,6 +70,7 @@ export function officeView(
     { class: 'labels', 'aria-hidden': 'true' },
     ...signs.map((l) => l.el),
     ...people.map((l) => l.el),
+    bubble,
   );
 
   const status = h('p', { class: 'status', role: 'status' }, s.office.loading);
@@ -105,6 +112,24 @@ export function officeView(
     );
   });
 
+  // Simulación: provocar cosas y ver qué ha pasado. Siempre con el aviso de que es inventado.
+  const actions = (['ship', 'broken', 'alert', 'release'] as const).map((scenario) => {
+    const b = h('button', { type: 'button' }, s.sim.actions[scenario]);
+    b.addEventListener('click', () => o.activity.play(project.id, scenario));
+    return b;
+  });
+  const feed = h('ol', { class: 'feed', role: 'log', 'aria-label': s.sim.title });
+  const health = h('p', { class: 'state' });
+  const sim = h(
+    'section',
+    { class: 'sim', 'aria-label': s.sim.title },
+    h('h2', {}, s.sim.provoke),
+    h('div', { class: 'actions' }, ...actions),
+    h('h2', {}, s.sim.title, h('span', { class: 'badge' }, s.sim.badge)),
+    feed,
+  );
+  const ambient = h('p', { class: 'ambient' }, s.office.ambient);
+
   const summaryLang = langOf(project.summary, o.locale);
   const panel = h(
     'div',
@@ -116,13 +141,15 @@ export function officeView(
       { lang: summaryLang === o.locale ? null : summaryLang },
       textIn(project.summary, o.locale),
     ),
+    health,
     stackList(project.stack, o.locale),
     linkList(project.links, project.name, o.locale),
+    sim,
     doing,
     h('ul', { class: 'places', role: 'list' }, ...rooms),
     whole,
-    h('p', { class: 'ambient' }, s.office.ambient),
-    h('p', { class: 'ambient' }, s.office.tip),
+    ambient,
+    h('p', { class: 'ambient hint' }, s.office.tip),
   );
   const el = h('main', { class: 'office' }, scene, panel);
 
@@ -143,6 +170,51 @@ export function officeView(
     doing.replaceChildren(text);
   }
 
+  /** Pinta la actividad de este proyecto, o la quita si no hay simulación. */
+  function refresh(): void {
+    const { on } = o.activity;
+    el.classList.toggle('simulated', on);
+    paintHealth(health, project.id, o.activity, o.locale);
+    const entries = o.activity.log(project.id).slice(0, 5);
+    feed.replaceChildren(
+      ...(entries.length
+        ? entries.map((e) => {
+            const time = new Date(e.at).toLocaleTimeString(o.locale, {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+            });
+            const key = `${e.category}.${e.outcome}`;
+            return h('li', { class: `is-${e.outcome}` }, `${time}  ${s.sim.log[key] ?? key}`);
+          })
+        : [h('li', {}, s.sim.empty)]),
+    );
+    if (!on) {
+      office?.calm();
+      hush();
+    }
+  }
+
+  function hush(): void {
+    speaker = null;
+    bubble.replaceChildren();
+    bubble.style.visibility = 'hidden';
+  }
+
+  function onSignal(projectId: string, signal: OfficeSignal | null): void {
+    if (projectId !== project.id) return;
+    refresh();
+    if (!signal) return office?.calm();
+    const lead = office?.signal(signal) ?? null;
+    const words = s.sim.say[`${signal.category}.${signal.outcome}`];
+    if (lead === null || !words) return;
+    speaker = lead;
+    bubble.replaceChildren(words);
+    clearTimeout(quiet);
+    quiet = setTimeout(hush, 4500);
+  }
+  let unlisten: () => void = () => undefined;
+
   const place = (label: HTMLElement, at: ScreenPoint | null, lift: string) => {
     label.style.visibility = at ? 'visible' : 'hidden';
     if (at) label.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, ${lift})`;
@@ -153,6 +225,7 @@ export function officeView(
     signs.forEach((l, i) => place(l.el, points[i] ?? null, '-50%'));
     labels.classList.toggle('crowded', crowded(points));
     for (const l of people) place(l.el, office.agentPoint(l.id), '-100%');
+    if (speaker !== null) place(bubble, office.agentPoint(speaker), 'calc(-100% - 2.1rem)');
     describe();
   }
 
@@ -193,6 +266,15 @@ export function officeView(
     el.classList.add('ready');
     if (agent !== null) pickAgent(agent);
     view.start();
+    // Se entra con el proyecto como esté: en marcha o con algo roto.
+    const [last] = o.activity.log(project.id);
+    if (o.activity.on && last) {
+      onSignal(project.id, {
+        projectId: project.id,
+        category: last.category,
+        outcome: last.outcome,
+      });
+    }
   }
 
   function fail(): void {
@@ -205,9 +287,16 @@ export function officeView(
 
   return {
     el,
-    start: () => void open().catch(fail),
+    refresh,
+    start: () => {
+      refresh();
+      unlisten = o.activity.listen(onSignal);
+      open().catch(fail);
+    },
     stop: () => {
       closed = true;
+      unlisten();
+      clearTimeout(quiet);
       gestures.abort();
       observer?.disconnect();
       office?.dispose();

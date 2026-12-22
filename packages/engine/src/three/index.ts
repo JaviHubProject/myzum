@@ -24,7 +24,7 @@ export async function openOffice(o: OfficeOptions): Promise<OfficeView> {
     const office = new LiveOffice(o.layout, kit, o.theme, o.seed);
     stage.scene.add(office.model.group);
     stage.light(0, 0, 0, (o.layout.preset.size.w * CELL) / 2 + 3.5);
-    const { follow, ...view } = controls(stage, office, { x: 0, y: 0, z: 0 });
+    const { follow, ...view } = controls(stage, office, { x: 0, y: 0, z: 0 }, o.calm);
     stage.onStep = (dt) => {
       if (!o.calm) {
         office.step(dt);

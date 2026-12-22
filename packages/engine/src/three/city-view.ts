@@ -1,6 +1,6 @@
 import { Color, Fog, Raycaster, Vector2, Vector3 } from 'three';
 import { layoutDistrict } from '../core/district.ts';
-import { City, DECK } from './city.ts';
+import { City, DECK, LIGHTS } from './city.ts';
 import { controls } from './controls.ts';
 import type { OfficeOptions, OfficeView } from './controls.ts';
 import { loadKit } from './kit.ts';
@@ -26,6 +26,8 @@ export interface CityView {
   zoom: (factor: number) => void;
   /** Destaca una torre y arrima la cámara hacia ella; `null` lo deshace. */
   select: (index: number | null) => void;
+  /** Enciende el filo de una torre: verde, ámbar o rojo. */
+  light: (index: number, state: keyof typeof LIGHTS) => void;
   /** Torre que hay en un punto del lienzo, o -1. */
   pick: (x: number, y: number) => number;
   /** Punto sobre la azotea de una torre. */
@@ -156,6 +158,10 @@ export function openCity(o: CityOptions): CityView {
       orbit.goal.x = (t?.parcel.x ?? 0) * 0.3;
       orbit.goal.z = (t?.parcel.z ?? 0) * 0.3;
     },
+    light: (index, state) => {
+      city.towers[index]?.strip.color.set(LIGHTS[state]);
+      stage.dirty = true;
+    },
     pick: (x, y) => {
       const { clientWidth: w, clientHeight: h } = renderer.domElement;
       ray.setFromCamera(new Vector2((x / w) * 2 - 1, 1 - (y / h) * 2), stage.camera);
@@ -189,7 +195,7 @@ export function openCity(o: CityOptions): CityView {
       goal = 1;
       stage.light(x, DECK, z, 9);
       orbit.settle({ ...HOME, x, y: DECK + 0.2, z }, OFFICE_LIMITS);
-      const { follow: chase, ...view } = controls(stage, live, { x, y: DECK, z });
+      const { follow: chase, ...view } = controls(stage, live, { x, y: DECK, z }, o.calm);
       follow = chase;
       onOfficeFrame = options.onFrame;
       // Hasta que la torre se abre no hay nada que señalar.

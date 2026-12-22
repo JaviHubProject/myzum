@@ -1,4 +1,5 @@
 import type { Locale, PublicPage, PublicProject } from '@myzum/shared';
+import type { Activity } from './activity.ts';
 import { h, outside } from './dom.ts';
 import { STRINGS } from './i18n.ts';
 
@@ -38,4 +39,19 @@ export function stackList(stack: PublicProject['stack'], locale: Locale): HTMLEl
     { class: 'stack', role: 'list', 'aria-label': STRINGS[locale].stack },
     ...stack.map((t) => h('li', {}, t)),
   );
+}
+
+/** Punto de color y texto con cómo va un proyecto. Fuera de la simulación, vacío. */
+export function paintHealth(
+  el: HTMLElement | undefined,
+  projectId: string,
+  activity: Activity,
+  locale: Locale,
+): void {
+  if (!el) return;
+  const health = activity.on ? activity.health(projectId) : null;
+  const text = health ? STRINGS[locale].sim.health[health] : '';
+  if (el.textContent === text) return;
+  el.className = health ? `state is-${health}` : 'state';
+  el.replaceChildren(text);
 }

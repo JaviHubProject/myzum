@@ -19,6 +19,7 @@ import {
 } from 'three';
 import type { OfficeLayout } from '../core/layout.ts';
 import type { FurnitureDef, ProceduralDef } from '../core/preset.ts';
+import type { Effect } from '../core/reactions.ts';
 import { Builder } from './builder.ts';
 import type { Kit } from './kit.ts';
 
@@ -26,6 +27,8 @@ import type { Kit } from './kit.ts';
 export const CELL = 0.5;
 const WALL = 0.6; // altura de los tabiques con su cristal
 const GREEN = '#4ade80';
+const AMBER = '#ffc53d';
+const RED = '#ff3650';
 /** Modelos que Kenney hizo para una mesa y aquí van en el suelo. */
 const BIGGER: Record<string, number> = { bear: 1.4, plantSmall1: 3.2, plantSmall2: 3.2 };
 
@@ -35,8 +38,10 @@ export interface OfficeModel {
   inside: Group;
   /** Oculta las paredes que tapan la vista. La cámara, respecto al centro de la oficina. */
   face: (cameraX: number, cameraZ: number) => void;
-  /** Parpadeo de los racks. */
-  tick: (time: number) => void;
+  /** Avanza parpadeos, cinta y alarma. */
+  tick: (time: number, dt: number) => void;
+  /** Aplica un efecto de `react()`. */
+  apply: (effect: Effect) => void;
 }
 
 /** Baldosas: dos tonos muy próximos, para que el suelo tenga escala sin distraer. */
@@ -118,24 +123,31 @@ export function buildOffice(
   );
   base.position.y = -0.01;
   base.receiveShadow = true;
-  const strip = new Mesh(
-    slab(W + 0.78, D + 0.78, 0.53, 0.07),
-    new MeshBasicMaterial({ color: GREEN }),
-  );
+  const rim = new MeshBasicMaterial({ color: GREEN });
+  const strip = new Mesh(slab(W + 0.78, D + 0.78, 0.53, 0.07), rim);
   strip.position.y = -0.17;
   group.add(base, strip);
 
   // Suelos: uno neutro para los pasos y uno por sala.
   const floor = (color: string, x: number, z: number, w: number, d: number, y: number) => {
-    const m = new Mesh(new PlaneGeometry(w * CELL, d * CELL), tiles(color, w, d));
+    const material = tiles(color, w, d);
+    const m = new Mesh(new PlaneGeometry(w * CELL, d * CELL), material);
     m.rotation.x = -Math.PI / 2;
     m.receiveShadow = true;
     add(m, (x + w / 2) * CELL, y, (z + d / 2) * CELL);
+    return material;
   };
   floor('#d9d2c8', 0, 0, preset.size.w, preset.size.h, 0.002);
+  /** Suelos que se tiñen de rojo con una alerta. */
+  const alarmed: MeshStandardMaterial[] = [];
   for (const r of preset.rooms) {
     const { x, z, w, d } = r.rect;
-    floor(empty.has(r.id) ? '#c4beb8' : r.color, x, z, w, d, 0.006);
+    const material = floor(empty.has(r.id) ? '#c4beb8' : r.color, x, z, w, d, 0.006);
+    if (r.kind === 'security') {
+      material.emissive.set('#c2001f');
+      material.emissiveIntensity = 0;
+      alarmed.push(material);
+    }
   }
 
   // Muebles. Lo que va encima de otro se apoya en su altura.
@@ -168,6 +180,13 @@ export function buildOffice(
   }
 
   // Objetos hechos por código.
+  const lights: MeshBasicMaterial[] = [];
+  const lamp = new MeshStandardMaterial({ color: '#b3283c', emissive: RED, emissiveIntensity: 0 });
+  let parcel: { box: Mesh; from: number; to: number } | null = null as null | {
+    box: Mesh;
+    from: number;
+    to: number;
+  };
   const lamps: Record<ProceduralDef['kind'], (p: ProceduralDef, x: number, z: number) => void> = {
     rack: (p, x, z) => {
       const rot = (p.rot * Math.PI) / 2;
@@ -192,12 +211,18 @@ export function buildOffice(
       for (let k = 0; k < 5; k++) {
         const lx = x - w / 2 + (w / 5) * (k + 0.5);
         b.box(0.03, 0.5, 0.03, '#e9e2d8', lx, 0.25, z + 0.24);
-        const light = new Mesh(
-          new SphereGeometry(0.06, 14, 10),
-          new MeshBasicMaterial({ color: GREEN }),
-        );
-        add(light, lx, 0.54, z + 0.24);
+        const light = new MeshBasicMaterial({ color: GREEN });
+        lights.push(light);
+        add(new Mesh(new SphereGeometry(0.06, 14, 10), light), lx, 0.54, z + 0.24);
       }
+      const box = new Mesh(
+        new BoxGeometry(0.22, 0.2, 0.22),
+        new MeshStandardMaterial({ color: '#d9a066', roughness: 0.8 }),
+      );
+      box.castShadow = true;
+      box.visible = false;
+      add(box, x, 0.28, z);
+      parcel = { box, from: x - w / 2 + 0.12, to: x + w / 2 - 0.12 };
     },
     vault: (p, x, z) => {
       const rot = (p.rot * Math.PI) / 2;
@@ -210,7 +235,7 @@ export function buildOffice(
     },
     beacon: (_p, x, z) => {
       b.box(0.05, 0.9, 0.05, '#f1ece4', x, 0.45, z);
-      b.geometry(new CylinderGeometry(0.11, 0.13, 0.2, 16), '#b3283c', x, 1, z);
+      add(new Mesh(new CylinderGeometry(0.11, 0.13, 0.2, 16), lamp), x, 1, z);
     },
   };
   for (const p of preset.procedural) {
@@ -276,18 +301,52 @@ export function buildOffice(
   inner.add(led);
 
   let next = 0;
+  let racks: Extract<Effect, { type: 'racks' }>['state'] = 'ok';
+  let running = false;
+  let alarm = false;
+  /** Etapa por la que va la cinta: 0 a 5. */
+  let stage = 0;
+  const [green, amber, red] = [new Color(GREEN), new Color(AMBER), new Color(RED)];
   return {
     group,
     inside: inner,
     face: (x, z) => {
       for (const w of walls) w.mesh.visible = x * w.nx + z * w.nz < 0;
     },
-    tick: (time) => {
+    apply: (effect) => {
+      if (effect.type === 'alarm') alarm = effect.on;
+      else if (effect.type === 'racks') racks = effect.state;
+      else {
+        if (effect.running && !running) stage = 0;
+        running = effect.running;
+      }
+    },
+    tick: (time, dt) => {
+      const pulse = (Math.sin(time * 7) + 1) / 2;
+      const broken = racks === 'fail';
+      if (running) stage = Math.min(4.6, stage + dt * 0.75);
+      else if (!broken) stage = 5;
+      lights.forEach((light, i) => {
+        if (stage > i + 1) light.color.copy(green);
+        else if (stage <= i) light.color.copy(off);
+        else light.color.copy(broken ? red : amber).multiplyScalar(broken ? 1 : 0.5 + pulse / 2);
+      });
+      if (parcel) {
+        parcel.box.visible = running || broken;
+        const goal = parcel.from + ((parcel.to - parcel.from) * Math.min(5, stage + 0.4)) / 5;
+        parcel.box.position.x = goal;
+      }
+      rim.color.copy(alarm || broken ? red : running ? amber : green);
+      if (alarm || broken) rim.color.multiplyScalar(0.55 + 0.45 * pulse);
+      lamp.emissiveIntensity = alarm ? 1 + 3 * pulse : 0;
+      for (const m of alarmed) m.emissiveIntensity = alarm ? 0.15 + 0.45 * pulse : 0;
       if (time < next || !led.instanceColor) return;
       next = time + 0.18;
       leds.forEach((_, i) => {
         const r = Math.random();
-        if (r < 0.25) led.setColorAt(i, r < 0.02 ? busy : r < 0.06 ? off : on);
+        if (r > 0.3) return;
+        const hot = broken ? r < 0.2 : racks === 'busy' ? r < 0.12 : r < 0.02;
+        led.setColorAt(i, hot ? (broken ? red : busy) : r > 0.25 ? off : on);
       });
       led.instanceColor.needsUpdate = true;
     },

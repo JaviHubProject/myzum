@@ -325,6 +325,126 @@ main#proyectos {
   white-space: nowrap;
 }
 
+/* Cómo va un proyecto en la simulación: punto de color y, siempre, el texto. */
+.state {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.95em;
+  font-weight: 600;
+}
+
+.state:empty {
+  display: none;
+}
+
+.state::before {
+  flex: none;
+  width: 0.75em;
+  height: 0.75em;
+  border: 1px solid #0006;
+  border-radius: 50%;
+  background: #4ade80;
+  content: '';
+}
+
+.state.is-running::before {
+  background: #ffc53d;
+}
+
+.state.is-fail::before {
+  background: #ff3650;
+}
+
+.bubble {
+  visibility: hidden;
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.9rem 0.9rem 0.9rem 0.2rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #17111f;
+  background: #fff;
+  box-shadow: 0 5px 14px #0004;
+}
+
+.sim {
+  display: none;
+  gap: 0.6rem;
+  align-self: stretch;
+}
+
+.simulated .sim {
+  display: grid;
+}
+
+.simulated .ambient:not(.hint) {
+  display: none;
+}
+
+.sim h2 {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.badge {
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: #17111f;
+  background: #ffc53d;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.panel .actions button {
+  min-height: 3rem;
+  padding: 0.4rem 0.8rem;
+  border: 0;
+  border-radius: 0.7rem;
+  line-height: 1.2;
+  text-align: left;
+  background: #ffffff1f;
+}
+
+.panel .actions button:hover {
+  background: var(--accent);
+}
+
+.feed {
+  margin: 0;
+  padding: 0;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+}
+
+.feed li {
+  padding: 0.35rem 0 0.35rem 0.7rem;
+  border-left: 4px solid #ffffff3d;
+}
+
+.feed .is-ok {
+  border-color: #4ade80;
+}
+
+.feed .is-running {
+  border-color: #ffc53d;
+}
+
+.feed .is-fail {
+  border-color: #ff3650;
+}
+
 /* Cabecera, igual en todas las vistas. */
 .top {
   display: grid;

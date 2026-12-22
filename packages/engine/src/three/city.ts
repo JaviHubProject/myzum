@@ -34,6 +34,8 @@ import type { Facade } from './towers.ts';
 export const DECK = 14;
 const WATER = -1.5;
 const GREEN = '#4ade80';
+/** Color del filo de cada torre según cómo va su proyecto. */
+export const LIGHTS = { ok: GREEN, running: '#ffc53d', fail: '#ff3650' } as const;
 
 const smooth = (v: number) => {
   const x = Math.min(1, Math.max(0, v));
@@ -54,6 +56,8 @@ export interface Tower {
   deck: Mesh;
   cut: Plane;
   glow: MeshStandardMaterial;
+  /** Filo de la azotea: el estado del proyecto. */
+  strip: MeshBasicMaterial;
 }
 
 /** Un cielo de atardecer en miniatura, solo para que el cristal tenga algo que reflejar. */
@@ -216,7 +220,8 @@ export class City {
     crown.add(roof);
     const rim = last.outline.map(([x, z]): [number, number] => [x * 1.015, z * 1.015]);
     const strip = shaft([{ outline: rim, from: -0.5, to: 0 }]);
-    crown.add(new Mesh(strip, new MeshBasicMaterial({ color: GREEN })));
+    const state = new MeshBasicMaterial({ color: GREEN });
+    crown.add(new Mesh(strip, state));
     crown.position.y = height;
     group.add(crown);
     this.group.add(group);
@@ -224,7 +229,7 @@ export class City {
     roof.geometry.computeBoundingBox();
     const half = Math.max(...first.outline.flat().map(Math.abs));
     const tip = height + (roof.geometry.boundingBox?.max.y ?? 0);
-    return { parcel, height, tip, half, group, crown, lids, deck, cut, glow };
+    return { parcel, height, tip, half, group, crown, lids, deck, cut, glow, strip: state };
   }
 
   #ground(district: District, o: CityOptions, rng: Rng): void {

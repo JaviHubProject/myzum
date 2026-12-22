@@ -1,6 +1,7 @@
 import type { PublicPage, VisitorMode } from '@myzum/shared';
 import { VISITOR_MODES } from '@myzum/shared';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { Activity } from '../src/activity.ts';
 import { cardsView } from '../src/cards-view.ts';
 import { headerView } from '../src/header.ts';
 import { allowedModes } from '../src/modes.ts';
@@ -28,7 +29,14 @@ const page = (n: number): PublicPage => ({
 });
 const cards = (n: number, calm = false, onEnter = vi.fn()) =>
   asFake(
-    cardsView(page(n), { locale: 'es', front: 0, calm, onFront: () => undefined, onEnter }).el,
+    cardsView(page(n), {
+      locale: 'es',
+      front: 0,
+      calm,
+      activity: new Activity([]),
+      onFront: () => undefined,
+      onEnter,
+    }).el,
   );
 const byClass = (el: FakeElement, name: string) =>
   el.all((e) => (e.attrs['class'] ?? '').split(' ').includes(name));
@@ -137,6 +145,7 @@ describe('vista de tarjetas', () => {
       locale: 'es',
       front: 0,
       calm: false,
+      activity: new Activity([]),
       onFront: () => undefined,
       onEnter: () => undefined,
     });

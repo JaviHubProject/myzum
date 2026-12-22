@@ -1,6 +1,7 @@
 import type { Locale, PublicPage, PublicProject } from '@myzum/shared';
+import type { Activity } from './activity.ts';
 import { h } from './dom.ts';
-import { linkList } from './extras.ts';
+import { linkList, paintHealth } from './extras.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 import { officeOf } from './office.ts';
 import { Ring } from './ring.ts';
@@ -15,6 +16,7 @@ export interface CardsOptions {
   front: number;
   /** El visitante pide menos movimiento: nada se anima solo. */
   calm: boolean;
+  activity: Activity;
   onFront: (index: number) => void;
   onEnter: (project: PublicProject) => void;
 }
@@ -24,9 +26,16 @@ export interface LiveView {
   el: HTMLElement;
   start: () => void;
   stop: () => void;
+  /** Se ha encendido o apagado la simulación. */
+  refresh?: () => void;
 }
 
-function card(project: PublicProject, index: number, locale: Locale): HTMLButtonElement {
+function card(
+  project: PublicProject,
+  index: number,
+  locale: Locale,
+  state: HTMLElement,
+): HTMLButtonElement {
   const s = STRINGS[locale];
   const rooms = officeOf(project);
   const agents = rooms.reduce((n, r) => n + r.agents.length, 0);
@@ -34,6 +43,7 @@ function card(project: PublicProject, index: number, locale: Locale): HTMLButton
   return h(
     'button',
     { type: 'button', class: `card ${FINISHES[index % FINISHES.length] ?? 'tint'}` },
+    state,
     h('span', { class: 'card-name' }, project.name),
     h(
       'span',
@@ -56,7 +66,14 @@ export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
   const s = STRINGS[o.locale];
   const { projects } = data;
   const ring = new Ring(projects.length, o.front);
-  const cards = projects.map((p, i) => card(p, i, o.locale));
+  const states = projects.map(() => h('span', { class: 'state' }));
+  const cards = projects.map((p, i) =>
+    card(p, i, o.locale, states[i] ?? h('span', { class: 'state' })),
+  );
+  /** Cómo va cada proyecto, solo en simulación. */
+  function refresh(): void {
+    projects.forEach((p, i) => paintHealth(states[i], p.id, o.activity, o.locale));
+  }
   const names = projects.map((p) => h('button', { type: 'button' }, p.name));
   const world = h('div', { class: 'world' }, ...cards);
   const stage = h('div', { class: 'stage', role: 'group', 'aria-label': s.projects }, world);
@@ -187,7 +204,10 @@ export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
     cards[next]?.focus({ preventScroll: true });
   });
 
+  let unlisten: () => void = () => undefined;
   function start(): void {
+    refresh();
+    unlisten = o.activity.listen(refresh);
     listeners = new AbortController();
     const { signal } = listeners;
     let x = 0;
@@ -236,11 +256,12 @@ export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
   }
 
   function stop(): void {
+    unlisten();
     listeners.abort();
     cancelAnimationFrame(frame);
   }
 
   return projects.length
-    ? { el, start, stop }
+    ? { el, start, stop, refresh }
     : { el, start: () => undefined, stop: () => undefined };
 }

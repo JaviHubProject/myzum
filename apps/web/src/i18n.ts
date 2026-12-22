@@ -7,6 +7,8 @@ import type {
   VisitorMode,
 } from '@myzum/shared';
 import type { AgentState } from '@myzum/engine';
+import type { Scenario } from '@myzum/simulator';
+import type { Health } from './activity.ts';
 import type { View } from './header.ts';
 
 interface Strings {
@@ -36,6 +38,18 @@ interface Strings {
     enter: string;
     loading: string;
     failed: string;
+  };
+  /** Actividad inventada del modo simulación. */
+  sim: {
+    title: string;
+    badge: string;
+    empty: string;
+    provoke: string;
+    actions: Record<Exclude<Scenario, 'flaky'>, string>;
+    health: Record<Health, string>;
+    /** Registro y bocadillos, por `categoría.resultado`. */
+    log: Record<string, string>;
+    say: Record<string, string>;
   };
   office: {
     scene: (project: string) => string;
@@ -94,6 +108,44 @@ export const STRINGS: Record<Locale, Strings> = {
       enter: 'Entrar',
       loading: 'Levantando la ciudad…',
       failed: 'Este navegador no puede mostrar la ciudad en 3D.',
+    },
+    sim: {
+      title: 'Actividad',
+      badge: 'Inventada',
+      empty: 'Todo tranquilo por ahora.',
+      provoke: 'Provoca algo',
+      actions: {
+        ship: 'Subir un cambio',
+        broken: 'Romper los tests',
+        alert: 'Lanzar una alerta',
+        release: 'Publicar una versión',
+      },
+      health: { ok: 'En verde', running: 'En marcha', fail: 'Con problemas' },
+      log: {
+        'build.running': 'Build en marcha',
+        'build.ok': 'Build terminado',
+        'build.fail': 'Build roto',
+        'test.running': 'Tests en marcha',
+        'test.ok': 'Tests en verde',
+        'test.fail': 'Tests en rojo',
+        'deploy.running': 'Despliegue en marcha',
+        'deploy.ok': 'Desplegado',
+        'deploy.fail': 'Despliegue fallido',
+        'release.ok': 'Versión publicada',
+        'security.fail': 'Alerta de seguridad',
+        'security.ok': 'Alerta cerrada',
+      },
+      say: {
+        'build.running': 'Compilo el cambio',
+        'test.running': 'Paso los tests',
+        'test.ok': 'Todo en verde',
+        'test.fail': 'Esto no pasa, lo miro',
+        'deploy.running': 'Lo subo a producción',
+        'deploy.ok': 'Ya está fuera',
+        'release.ok': '¡Versión nueva!',
+        'security.fail': 'Dependencia vulnerable',
+        'security.ok': 'Parcheado',
+      },
     },
     office: {
       scene: (project) => `Oficina de ${project} en 3D`,
@@ -177,6 +229,44 @@ export const STRINGS: Record<Locale, Strings> = {
       enter: 'Go in',
       loading: 'Raising the city…',
       failed: 'This browser cannot show the city in 3D.',
+    },
+    sim: {
+      title: 'Activity',
+      badge: 'Made up',
+      empty: 'All quiet for now.',
+      provoke: 'Make something happen',
+      actions: {
+        ship: 'Push a change',
+        broken: 'Break the tests',
+        alert: 'Raise an alert',
+        release: 'Publish a release',
+      },
+      health: { ok: 'All green', running: 'Running', fail: 'In trouble' },
+      log: {
+        'build.running': 'Build running',
+        'build.ok': 'Build finished',
+        'build.fail': 'Build broken',
+        'test.running': 'Tests running',
+        'test.ok': 'Tests green',
+        'test.fail': 'Tests red',
+        'deploy.running': 'Deploy running',
+        'deploy.ok': 'Deployed',
+        'deploy.fail': 'Deploy failed',
+        'release.ok': 'Release published',
+        'security.fail': 'Security alert',
+        'security.ok': 'Alert closed',
+      },
+      say: {
+        'build.running': 'Building the change',
+        'test.running': 'Running the tests',
+        'test.ok': 'All green',
+        'test.fail': 'This fails, on it',
+        'deploy.running': 'Shipping it',
+        'deploy.ok': 'It is live',
+        'release.ok': 'New release!',
+        'security.fail': 'Vulnerable dependency',
+        'security.ok': 'Patched',
+      },
     },
     office: {
       scene: (project) => `${project} office in 3D`,

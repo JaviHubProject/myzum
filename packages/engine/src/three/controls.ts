@@ -1,5 +1,6 @@
 import type { Agent } from '../core/agent.ts';
 import type { OfficeLayout } from '../core/layout.ts';
+import type { OfficeSignal } from '../core/reactions.ts';
 import type { LiveOffice, Theme } from './room.ts';
 import type { Insets, ScreenPoint, Stage } from './stage.ts';
 
@@ -28,6 +29,10 @@ export interface OfficeView {
   focus: (target?: { room: string } | { agent: string }) => void;
   roomPoint: (id: string) => ScreenPoint | null;
   agentPoint: (id: string) => ScreenPoint | null;
+  /** La oficina reacciona. Devuelve el agente que la protagoniza. */
+  signal: (signal: OfficeSignal) => string | null;
+  /** Fin de la actividad: todo en verde y en reposo. */
+  calm: () => void;
   start: () => void;
   dispose: () => void;
 }
@@ -37,6 +42,7 @@ export function controls(
   stage: Stage,
   office: LiveOffice,
   at: { x: number; y: number; z: number },
+  still: boolean,
 ): Omit<OfficeView, 'start' | 'dispose'> & { follow: () => void } {
   const { orbit } = stage;
   let followed: string | null = null;
@@ -46,6 +52,17 @@ export function controls(
   };
   return {
     follow,
+    signal: (signal) => {
+      stage.dirty = true;
+      const lead = office.signal(signal);
+      if (still) office.settle();
+      return lead;
+    },
+    calm: () => {
+      stage.dirty = true;
+      office.calm();
+      if (still) office.settle();
+    },
     canvas: stage.renderer.domElement,
     agents: office.agents,
     resize: (w, h, insets) => stage.resize(w, h, insets),

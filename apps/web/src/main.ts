@@ -1,5 +1,6 @@
 import type { OfficeLayout } from '@myzum/engine';
 import type { Locale, PublicPage, PublicProject, VisitorMode } from '@myzum/shared';
+import { Activity } from './activity.ts';
 import { loadPage, slugFromPath } from './api.ts';
 import { cardsView } from './cards-view.ts';
 import type { LiveView } from './cards-view.ts';
@@ -21,6 +22,8 @@ let locale: Locale = initialLocale();
 let page: PublicPage | null = null;
 let mode: VisitorMode = 'safe';
 let view: View = savedView();
+/** Actividad inventada: solo existe mientras se mira en modo simulación. */
+let activity = new Activity([]);
 let front = 0;
 /** Proyecto que se ha pedido ver en texto desde su oficina, sin cambiar la vista elegida. */
 let plain: string | null = null;
@@ -84,7 +87,12 @@ function render(): void {
     view: screen.kind === 'text' ? 'text' : inCity ? 'city' : 'cards',
     assigned: data.mode,
     mode,
-    onMode: (next) => (mode = next),
+    onMode: (next) => {
+      mode = next;
+      if (mode === 'sim') activity.start();
+      else activity.stop();
+      live?.refresh?.();
+    },
     onLocale: () => {
       locale = locale === 'es' ? 'en' : 'es';
       saveLocale(locale);
@@ -118,6 +126,7 @@ function render(): void {
     const next = officeView(project, plan, {
       locale,
       calm: calm.matches,
+      activity,
       theme: { accent, base: tint },
       from: city ? 'city' : 'cards',
       open: async (options) => {
@@ -149,11 +158,11 @@ function render(): void {
       flat = true;
       render();
     };
-    const next = cityView(data, host, { locale, front, onFront, onEnter, onFail });
+    const next = cityView(data, host, { locale, front, activity, onFront, onEnter, onFail });
     mount(title, next, header, next.el);
     return;
   }
-  const next = cardsView(data, { locale, front, calm: calm.matches, onFront, onEnter });
+  const next = cardsView(data, { locale, front, calm: calm.matches, activity, onFront, onEnter });
   mount(title, next, header, next.el);
 }
 
@@ -168,6 +177,8 @@ async function start(): Promise<void> {
   }
   page = result.page;
   mode = page.mode;
+  activity = new Activity(page.projects.map((p) => p.id));
+  if (mode === 'sim') activity.start();
   applyTheme(root.style, palette(page.page.theme));
   render();
 }
