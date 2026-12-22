@@ -107,8 +107,12 @@ async function save(c: Ctx, owner: Session, revision: number, config: Config): P
       return refuse(c, { error: 'stale' }, 409);
     }
     const result = await stub.putConfig(json, revision);
-    // Vuelta atrás, solo si la dirección sigue siendo la que ha puesto esta petición.
-    if (!result.ok) await renamePage(DB, owner.accountId, slug, page.slug).catch(() => false);
+    if (!result.ok) {
+      // Vuelta atrás, solo si la dirección sigue siendo la que ha puesto esta petición y nadie ha
+      // guardado ya con ella (un doble clic).
+      const kept = (await stub.getForOwner()).config?.page.slug === slug;
+      if (!kept) await renamePage(DB, owner.accountId, slug, page.slug).catch(() => false);
+    }
     return done(c, result);
   } catch (err) {
     if (err instanceof PageExistsError) return refuse(c, { error: 'stale' }, 409);

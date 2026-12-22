@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { accountId, pageId } from '@myzum/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { renamePage } from '../src/db/index.ts';
+import { createAccount, createPage, deleteAccount, renamePage } from '../src/db/index.ts';
+import { newPageId } from '../src/ids.ts';
 import { pageStub } from '../src/page/page-stub.ts';
 import { BASE, Browser, ours, person } from './browser.ts';
 import { validConfig } from './fixtures.ts';
@@ -218,12 +219,11 @@ describe('peticiones a la vez', () => {
   });
 
   it('un guardado en camino no revive una página borrada', async () => {
-    const id = pageId.parse(
-      await env.DB.prepare("SELECT id FROM pages WHERE slug = 'bea-tres'").first('id'),
-    );
-    const stub = pageStub(env, id);
+    // Una página suelta: la de Bea se queda como está.
+    const stub = pageStub(env, newPageId());
+    expect((await stub.putConfig(JSON.stringify(configFor('suelta')), 0)).ok).toBe(true);
     await stub.erase();
-    expect(await stub.putConfig(JSON.stringify(configFor('bea-tres')), 0)).toEqual({
+    expect(await stub.putConfig(JSON.stringify(configFor('suelta')), 0)).toEqual({
       ok: false,
       error: 'erased',
     });
@@ -277,6 +277,7 @@ describe('borrar la cuenta', () => {
   it('no deja nada, y no toca a los demás', async () => {
     const other = await person(41, 'ada');
     const kept = await load(bea);
+    expect(kept.config).not.toBeNull();
     const row = await env.DB.prepare("SELECT id FROM pages WHERE slug = 'ada-nueva'").first('id');
     const res = await ada.go('/api/my/account', { method: 'DELETE', headers: await ours(ada) });
     expect(res.status).toBe(204);
@@ -298,5 +299,12 @@ describe('borrar la cuenta', () => {
     expect(await load(bea)).toEqual(kept);
     // Volver a entrar es empezar de cero.
     expect(await load(await person(41, 'ada'))).toEqual({ revision: 0, config: null });
+  });
+
+  it('el índice dice qué página tenía en ese momento, por si nació mientras se borraba', async () => {
+    const account = await createAccount(env.DB, { githubUserId: 77, githubLogin: 'dana' }, 1);
+    const id = await createPage(env.DB, account, 'ciudad-dana', 1);
+    expect(await deleteAccount(env.DB, account)).toBe(id);
+    expect(await deleteAccount(env.DB, account)).toBeNull();
   });
 });
