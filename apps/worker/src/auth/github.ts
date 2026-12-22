@@ -1,0 +1,113 @@
+import { githubLogin } from '@myzum/shared';
+import { randomToken, sha256Base64url } from './tokens.ts';
+
+const AUTHORIZE = 'https://github.com/login/oauth/authorize';
+const TOKEN = 'https://github.com/login/oauth/access_token';
+const API = 'https://api.github.com';
+/** GitHub no puede dejar una petición colgada. */
+const TIMEOUT_MS = 8000;
+
+export interface GithubApp {
+  clientId: string;
+  clientSecret: string;
+}
+/** Lo único que Myzum sabe de alguien: su id numérico y su nombre de usuario. */
+export interface GithubUser {
+  id: number;
+  login: string;
+}
+
+/** Lo que tiene que sobrevivir al viaje de ida y vuelta a GitHub. */
+export interface Trip {
+  state: string;
+  verifier: string;
+}
+export const newTrip = (): Trip => ({ state: randomToken(), verifier: randomToken() });
+
+/** Dirección de GitHub a la que se manda a quien quiere entrar: con `state` y PKCE (T18). */
+export async function authorizeUrl(
+  app: GithubApp,
+  trip: Trip,
+  redirectUri: string,
+): Promise<string> {
+  const url = new URL(AUTHORIZE);
+  url.search = new URLSearchParams({
+    client_id: app.clientId,
+    redirect_uri: redirectUri,
+    state: trip.state,
+    code_challenge: await sha256Base64url(trip.verifier),
+    code_challenge_method: 'S256',
+  }).toString();
+  return url.href;
+}
+
+/** Un campo de un JSON ajeno, sin fiarse de su forma. */
+const field = (value: unknown, key: string): unknown =>
+  typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+
+/**
+ * Cambia el código por la identidad de quien entra. El token de GitHub se usa una vez, para
+ * leer `/user`, y se revoca: ni se guarda ni sale de aquí (T17). `null` si algo no cuadra;
+ * nunca se dice qué, ni se escribe en el registro.
+ */
+export async function identify(
+  app: GithubApp,
+  code: string,
+  verifier: string,
+  redirectUri: string,
+  send: typeof fetch,
+): Promise<{ user: GithubUser; revoke: () => Promise<void> } | null> {
+  const call = async (url: string, init: RequestInit): Promise<unknown> => {
+    const res = await send(url, {
+      ...init,
+      // Una redirección podría llevarse el secreto a otro sitio.
+      redirect: 'manual',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { Accept: 'application/json', 'User-Agent': 'myzum', ...init.headers },
+    });
+    return res.ok ? res.json() : null;
+  };
+
+  try {
+    const granted = await call(TOKEN, {
+      method: 'POST',
+      body: new URLSearchParams({
+        client_id: app.clientId,
+        client_secret: app.clientSecret,
+        code,
+        code_verifier: verifier,
+        redirect_uri: redirectUri,
+      }),
+    });
+    const token = field(granted, 'access_token');
+    if (typeof token !== 'string' || !/^[\w-]{1,255}$/.test(token)) return null;
+
+    const revoke = async (): Promise<void> => {
+      const basic = btoa(`${app.clientId}:${app.clientSecret}`);
+      await call(`${API}/applications/${encodeURIComponent(app.clientId)}/token`, {
+        method: 'DELETE',
+        headers: { Authorization: `Basic ${basic}` },
+        body: JSON.stringify({ access_token: token }),
+      }).catch(() => undefined);
+    };
+
+    const profile = await call(`${API}/user`, { headers: { Authorization: `Bearer ${token}` } });
+    const id = field(profile, 'id');
+    const login = githubLogin.safeParse(field(profile, 'login'));
+    // Una organización o un bot no son una persona.
+    const person = field(profile, 'type') === 'User';
+    if (
+      typeof id !== 'number' ||
+      !Number.isSafeInteger(id) ||
+      id <= 0 ||
+      !login.success ||
+      !person
+    ) {
+      await revoke();
+      return null;
+    }
+    return { user: { id, login: login.data }, revoke };
+  } catch {
+    return null;
+  }
+}

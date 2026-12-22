@@ -1,0 +1,133 @@
+import type { Context, Hono } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import type { CookieOptions } from 'hono/utils/cookie';
+import { NO_STORE, notFound } from '../app.ts';
+import type { Env, ErrorBody } from '../app.ts';
+import { accountForGithub, slugOfAccount } from '../db/index.ts';
+import { authorizeUrl, identify, newTrip } from './github.ts';
+import type { GithubApp } from './github.ts';
+import {
+  closeSession,
+  isOurs,
+  openSession,
+  readSession,
+  SESSION_COOKIE,
+  SESSION_MS,
+  TRIP_COOKIE,
+} from './session.ts';
+import type { Session } from './session.ts';
+import { sameText } from './tokens.ts';
+
+type App = Hono<{ Bindings: Env; Variables: { host: string } }>;
+type Ctx = Context<{ Bindings: Env; Variables: { host: string } }>;
+
+/** Cómo ha acabado un intento de entrar. Lista cerrada: es lo único que va en la dirección. */
+export type Outcome = 'invitacion' | 'error';
+/** Diez minutos para volver de GitHub. */
+const TRIP_SECONDS = 600;
+export const CSRF_HEADER = 'X-Myzum-CSRF';
+
+/** `__Host-` exige Secure, Path=/ y ningún Domain. En local, el navegador trata localhost igual. */
+const COOKIE = { httpOnly: true, secure: true, path: '/' } as const satisfies CookieOptions;
+/** Strict: nuestra web pide los datos desde nuestra web, así que no hace falta más. */
+const SESSION_OPTIONS = { ...COOKIE, sameSite: 'Strict', maxAge: SESSION_MS / 1000 } as const;
+/** Lax: a esta la trae de vuelta un enlace de GitHub. */
+const TRIP_OPTIONS = { ...COOKIE, sameSite: 'Lax', maxAge: TRIP_SECONDS } as const;
+
+/** Sin los dos datos de la GitHub App, entrar no existe en esta instancia. */
+function githubApp(env: Env): GithubApp | null {
+  const { GITHUB_CLIENT_ID: clientId, GITHUB_CLIENT_SECRET: clientSecret } = env;
+  return clientId && clientSecret ? { clientId, clientSecret } : null;
+}
+
+/** Personas invitadas, por id numérico de GitHub: el nombre de usuario puede cambiar de manos. */
+export function isInvited(env: Env, githubUserId: number): boolean {
+  return (env.INVITED_GITHUB_IDS ?? '').split(',').some((id) => id.trim() === String(githubUserId));
+}
+
+/** El host ya pasó la lista blanca (ADR 0014): nadie puede meter aquí otro sitio. */
+const originOf = (c: Ctx) => `${new URL(c.req.url).protocol}//${c.get('host')}`;
+
+/**
+ * Sesión de quien hace la petición, o null. Retirar la invitación cierra la puerta en la
+ * siguiente petición, sin esperar a que caduque la sesión.
+ */
+export async function sessionOf(c: Ctx): Promise<Session | null> {
+  const session = await readSession(c.env.DB, getCookie(c, SESSION_COOKIE), Date.now());
+  return session && isInvited(c.env, session.githubUserId) ? session : null;
+}
+
+/**
+ * Sesión para una ruta que cambia algo: además de estar dentro, la petición tiene que salir de
+ * nuestra web. Si no, la respuesta que hay que devolver.
+ */
+export async function ownerOf(c: Ctx): Promise<Session | Response> {
+  const session = await sessionOf(c);
+  if (!session) return c.json<ErrorBody>({ error: 'signed_out' }, 401, NO_STORE);
+  const ours = await isOurs(
+    session,
+    c.req.header('Origin'),
+    originOf(c),
+    c.req.header(CSRF_HEADER),
+  );
+  return ours ? session : c.json<ErrorBody>({ error: 'forbidden' }, 403, NO_STORE);
+}
+
+/** Entrar con GitHub, salir y saber quién eres (ADR 0028). */
+export function addAuthRoutes(app: App, send: typeof fetch): void {
+  app.get('/auth/login', async (c) => {
+    const github = githubApp(c.env);
+    if (!github) return notFound(c);
+    const trip = newTrip();
+    setCookie(c, TRIP_COOKIE, `${trip.state}.${trip.verifier}`, TRIP_OPTIONS);
+    c.header('Cache-Control', 'no-store');
+    return c.redirect(await authorizeUrl(github, trip, `${originOf(c)}/auth/callback`), 302);
+  });
+
+  app.get('/auth/callback', async (c) => {
+    const github = githubApp(c.env);
+    if (!github) return notFound(c);
+    // A una dirección fija: ningún parámetro decide a dónde se vuelve.
+    const back = (outcome?: Outcome) => {
+      c.header('Cache-Control', 'no-store');
+      return c.redirect(outcome ? `/?entrar=${outcome}` : '/', 302);
+    };
+    const [state = '', verifier = ''] = (getCookie(c, TRIP_COOKIE) ?? '').split('.');
+    // De un solo uso, salga bien o mal.
+    deleteCookie(c, TRIP_COOKIE, COOKIE);
+    const { code, state: returned } = c.req.query();
+    if (!state || !verifier || !code || !returned || !(await sameText(state, returned))) {
+      return back('error');
+    }
+    const found = await identify(github, code, verifier, `${originOf(c)}/auth/callback`, send);
+    if (!found) return back('error');
+    c.executionCtx.waitUntil(found.revoke());
+    // Quien no está invitado no deja rastro: ni cuenta ni sesión.
+    if (!isInvited(c.env, found.user.id)) return back('invitacion');
+
+    const now = Date.now();
+    const account = await accountForGithub(c.env.DB, found.user, now);
+    const token = await openSession(c.env.DB, account, getCookie(c, SESSION_COOKIE), now);
+    setCookie(c, SESSION_COOKIE, token, SESSION_OPTIONS);
+    return back();
+  });
+
+  app.post('/auth/logout', async (c) => {
+    const owner = await ownerOf(c);
+    if (owner instanceof Response) return owner;
+    await closeSession(c.env.DB, getCookie(c, SESSION_COOKIE) ?? '');
+    deleteCookie(c, SESSION_COOKIE, COOKIE);
+    return c.body(null, 204, NO_STORE);
+  });
+
+  // 200 también sin sesión: no estar dentro es lo normal, no un error.
+  app.get('/api/me', async (c) => {
+    const session = await sessionOf(c);
+    const user = session && {
+      login: session.login,
+      csrf: session.csrf,
+      slug: await slugOfAccount(c.env.DB, session.accountId),
+    };
+    return c.json({ canSignIn: githubApp(c.env) !== null, user }, 200, NO_STORE);
+  });
+}

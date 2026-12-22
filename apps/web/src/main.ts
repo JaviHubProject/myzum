@@ -1,11 +1,15 @@
 import type { OfficeLayout } from '@myzum/engine';
 import type { Locale, PublicPage, PublicProject, VisitorMode } from '@myzum/shared';
+import { loadMe, signOut } from './account.ts';
+import type { Me } from './account.ts';
 import { Activity } from './activity.ts';
 import { loadPage, slugFromPath } from './api.ts';
+import { BRAND } from './brand.ts';
 import { cardsView } from './cards-view.ts';
 import type { LiveView } from './cards-view.ts';
 import { CityHost, cityView } from './city.ts';
 import { headerView } from './header.ts';
+import { homeView } from './home-view.ts';
 import type { View } from './header.ts';
 import { initialLocale, saveLocale, STRINGS, textIn } from './i18n.ts';
 import { planOf } from './office.ts';
@@ -168,7 +172,47 @@ function render(): void {
   mount(title, next, header, next.el);
 }
 
+/** La portada: entrar o, si ya se está dentro, la cuenta. */
+async function home(): Promise<void> {
+  const me = await loadMe();
+  if (!me) {
+    mount(
+      STRINGS[locale].error.title,
+      null,
+      noticeView(locale, () => void home()),
+    );
+    return;
+  }
+  const outcome = new URLSearchParams(location.search).get('entrar');
+  // El aviso ya se ha leído: que no vuelva al recargar ni al compartir la dirección.
+  if (outcome) history.replaceState(null, '', '/');
+  const show = (state: Me, why: string | null) => {
+    const view = homeView({
+      locale,
+      me: state,
+      outcome: why,
+      onLocale: () => {
+        locale = locale === 'es' ? 'en' : 'es';
+        saveLocale(locale);
+        show(state, why);
+        document.querySelector<HTMLElement>('.lang')?.focus();
+      },
+      onSignOut: async (user) => {
+        const done = await signOut(user);
+        if (done) {
+          show({ ...state, user: null }, null);
+          document.querySelector<HTMLElement>('h1')?.focus();
+        }
+        return done;
+      },
+    });
+    mount(BRAND, null, view);
+  };
+  show(me, outcome);
+}
+
 async function start(): Promise<void> {
+  if (location.pathname === '/') return home();
   const slug = slugFromPath(location.pathname);
   const result = slug ? await loadPage(slug) : ({ ok: false, reason: 'missing' } as const);
   if (!result.ok) {

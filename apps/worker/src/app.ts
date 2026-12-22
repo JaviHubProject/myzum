@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { addAuthRoutes } from './auth/routes.ts';
 import { pageIdBySlug } from './db/index.ts';
 import { newRandomId } from './ids.ts';
 import { MAX_CONFIG_BYTES } from './page/config-input.ts';
@@ -21,16 +22,22 @@ export interface Env {
   ALLOWED_HOSTS?: string;
   /** Dominio propio: solo con él se envía HSTS (ADR 0010). */
   HSTS_HOST?: string;
+  /** GitHub App con la que se entra (ADR 0028). Sin las dos, no se puede entrar. */
+  GITHUB_CLIENT_ID?: string;
+  /** Secreto: solo con `wrangler secret put` o en `.dev.vars`. */
+  GITHUB_CLIENT_SECRET?: string;
+  /** Ids numéricos de GitHub de las personas invitadas, separados por comas. */
+  INVITED_GITHUB_IDS?: string;
 }
 
 /** Cuerpo de error genérico: nunca lleva mensaje, stack ni datos de la petición. */
 export interface ErrorBody {
-  error: 'not_found' | 'internal' | 'misdirected' | 'too_large';
+  error: 'not_found' | 'internal' | 'misdirected' | 'too_large' | 'signed_out' | 'forbidden';
   /** Identificador aleatorio para cruzar la respuesta con el log del servidor. */
   errorId?: string;
 }
 
-const NO_STORE = { 'Cache-Control': 'no-store' } as const;
+export const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 /**
  * Solo en el navegador del visitante, nunca en una caché compartida (ADR 0015): desde M3
@@ -46,6 +53,18 @@ const SHELL_HEADERS = {
 
 /** La respuesta 404 genérica: la misma para cualquier cosa que no exista o no se revele. */
 export const notFound = (c: Context) => c.json<ErrorBody>({ error: 'not_found' }, 404, NO_STORE);
+
+/**
+ * El primer HTML que exista. Respuesta nueva: de los estáticos solo se copia el cuerpo, ninguna
+ * cabecera.
+ */
+async function shell(env: BaseEnv, url: string, paths: readonly string[]): Promise<Response> {
+  for (const path of paths) {
+    const file = await env.ASSETS.fetch(new URL(path, url));
+    if (file.ok && file.body) return new Response(file.body, { headers: SHELL_HEADERS });
+  }
+  throw new Error('falta la web compilada');
+}
 
 /** Lo que necesita cualquier Myzum, tenga o no base de datos (ADR 0027). */
 export type BaseEnv = Pick<Env, 'ASSETS' | 'ALLOWED_HOSTS' | 'HSTS_HOST'>;
@@ -94,14 +113,7 @@ export function createBase<E extends BaseEnv>(
 
   // El HTML de cualquier página es el mismo y no lleva ningún dato: no consulta si el slug
   // existe, así que no puede revelarlo. Los datos los pide el navegador a /api/p/:slug.
-  // Respuesta nueva: de los estáticos solo se copia el cuerpo, ninguna cabecera.
-  app.get('/p/:slug', async (c) => {
-    for (const path of shells(c.req.param('slug'))) {
-      const shell = await c.env.ASSETS.fetch(new URL(path, c.req.url));
-      if (shell.ok && shell.body) return c.body(shell.body, 200, SHELL_HEADERS);
-    }
-    throw new Error('falta la web compilada');
-  });
+  app.get('/p/:slug', (c) => shell(c.env, c.req.url, shells(c.req.param('slug'))));
 
   app.notFound(notFound);
 
@@ -115,9 +127,16 @@ export function createBase<E extends BaseEnv>(
   return app;
 }
 
-/** La plataforma completa: páginas en Durable Objects, con su índice en D1. */
-export function createApp() {
+/**
+ * La plataforma completa: páginas en Durable Objects, con su índice en D1. `send` es con lo que
+ * se habla con GitHub.
+ */
+export function createApp(send: typeof fetch = (input, init) => fetch(input, init)) {
   const app = createBase<Env>();
+
+  // La portada: entrar y, cuando se está dentro, tu cuenta. El mismo HTML que el resto.
+  app.get('/', (c) => shell(c.env, c.req.url, ['/index.html']));
+  addAuthRoutes(app, send);
 
   // Página pública. Slug inexistente, reservado o inválido, página sin config o con una
   // config que ya no vale: la MISMA respuesta que cualquier ruta desconocida. Solo lee.
