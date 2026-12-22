@@ -97,7 +97,8 @@ if (!host) stop('No encuentro la dirección en la salida de Wrangler: repite con
 else {
   const real = hostFrom(deploy(host));
   // Otra cuenta u otro subdominio: el sitio nuevo está cerrado y el viejo sigue en internet.
-  if (!values.host && real && real !== host) {
+  // Con un dominio propio no se compara: Wrangler imprime siempre el de workers.dev.
+  if (host.endsWith('.workers.dev') && real && real !== host) {
     stop(
       `Has desplegado en ${real}, no en ${host}.\n` +
         `    · Para abrir el nuevo: \`pnpm site:deploy --host ${real}\`\n` +

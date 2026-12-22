@@ -44,7 +44,10 @@ const githubSource = z.strictObject({
   /** Id numérico del repo (estable aunque cambie de nombre). */
   repoId: z.number().int().positive(),
   repoVisibility: z.enum(['public', 'private']),
-  /** Mostrar el estado de un repo privado es opt-in y nunca expone su nombre ni código. */
+  /**
+   * Con un repo privado, el proyecto entero (nombre, resumen y enlaces) no se publica hasta poner
+   * esto a `true`. Nunca expone el nombre del repo ni su código.
+   */
   privateOptIn: z.boolean().default(false),
   /** Workflow que el dueño marca como "de release" (ADR 0007). */
   releaseWorkflow: safeText(100).optional(),
