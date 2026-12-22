@@ -21,6 +21,30 @@ page:
   links: # opcional; hasta 6, uno por tipo. Solo https://. El texto lo pone Myzum
     - { kind: github, url: 'https://github.com/ada-demo' } # github | gitlab | linkedin | web | blog | cv
     - { kind: linkedin, url: 'https://www.linkedin.com/in/ada-demo' }
+  cv: # opcional; lo enseña el proyector del centro. PÚBLICO: no escribas teléfono, dirección ni correo
+    headline: { es: Desarrollo seguro de aplicaciones, en: Secure application development }
+    about:
+      es: Hago software pequeño, con pruebas y sin sorpresas.
+      en: I build small software, tested and without surprises.
+    experience: # hasta 8; lo más reciente, primero
+      - role: { es: Desarrolladora, en: Developer }
+        place: Empresa Ficticia
+        from: '2022-10' # AAAA o AAAA-MM, entre comillas
+        # to: '2025' # si falta, es donde estás ahora
+        text:
+          {
+            es: Integración continua y revisión de seguridad.,
+            en: Continuous integration and security reviews.,
+          }
+      - role: { es: Prácticas, en: Internship }
+        place: Estudio Inventado
+        from: '2021'
+        to: '2022'
+    education: # hasta 6
+      - title: { es: Desarrollo de aplicaciones, en: Application development }
+        place: Instituto Ficticio
+        year: '2021'
+    skills: [TypeScript, Docker, GitHub Actions, OAuth] # hasta 24, de 1-30 caracteres
   theme: # opcional; todo por defecto
     bgFrom: '#3b1a66' # solo #rrggbb (por defecto #3b1a66)
     bgTo: '#0f0819' # por defecto #0f0819

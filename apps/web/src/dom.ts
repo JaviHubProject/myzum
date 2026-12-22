@@ -35,6 +35,25 @@ export function h<K extends SafeTag>(
   return el;
 }
 
+/** Una página del CV en imagen, o su PDF. Las direcciones salen del slug y de un número: de nada más. */
+export function cvUrl(slug: string, page?: number): string {
+  if (!/^[a-z0-9-]{3,32}$/.test(slug)) throw new Error('cvUrl(): slug no válido');
+  if (page === undefined) return `/cv/${slug}/cv.pdf`;
+  if (!Number.isInteger(page) || page < 1) throw new Error('cvUrl(): página no válida');
+  return `/cv/${slug}/${page}.png`;
+}
+
+/** Único sitio que crea una imagen: solo páginas del CV de esta misma web. */
+export function cvImage(slug: string, page: number, alt: string): HTMLImageElement {
+  const img = document.createElement('img');
+  // La ficha está cerrada hasta que alguien la abre: antes no se pide nada.
+  img.setAttribute('loading', 'lazy');
+  img.setAttribute('src', cvUrl(slug, page));
+  img.setAttribute('alt', alt);
+  img.setAttribute('decoding', 'async');
+  return img;
+}
+
 /**
  * Copia de `HTTPS_URL` (`@myzum/shared`), que no se importa para no traerse zod al navegador.
  * Un test comprueba que son la misma.

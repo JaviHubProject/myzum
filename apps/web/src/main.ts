@@ -8,6 +8,7 @@ import { BRAND } from './brand.ts';
 import { cardsView } from './cards-view.ts';
 import type { LiveView } from './cards-view.ts';
 import { CityHost, cityView } from './city.ts';
+import { holoPages } from './cv.ts';
 import { headerView } from './header.ts';
 import { homeView } from './home-view.ts';
 import type { View } from './header.ts';
@@ -84,6 +85,7 @@ function render(): void {
       projects: data.projects,
       activity,
       theme: { accent, sky: night, time: data.page.theme.time ?? 'night' },
+      cv: holoPages(data.page, locale),
       calm: calm.matches,
     });
   }
@@ -102,6 +104,9 @@ function render(): void {
     onLocale: () => {
       locale = locale === 'es' ? 'en' : 'es';
       saveLocale(locale);
+      // El holograma lleva texto: se monta otra ciudad en el nuevo idioma.
+      host?.dispose();
+      host = null;
       render();
       document.querySelector<HTMLElement>('.lang')?.focus();
     },

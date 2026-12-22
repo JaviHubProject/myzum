@@ -214,6 +214,25 @@ describe('visita', () => {
     expect(await text(page, '.home-status')).toContain('by invitation');
   });
 
+  it('el CV se abre desde la ciudad y desde las tarjetas, y se cierra con el teclado', async () => {
+    const page = await visit(DEMO);
+    await page.waitForSelector('.city.ready');
+    for (const view of ['Ciudad', 'Tarjetas']) {
+      await page.click(`.top .seg >> text=${view}`);
+      await page.click('.cv-open');
+      expect(await text(page, 'dialog[open]')).toContain('Empresa Ficticia');
+      await page.keyboard.press('Escape');
+      expect(await page.locator('dialog[open]').count()).toBe(0);
+      // Y con el ratón: el botón tiene que recibir el clic.
+      await page.click('.cv-open');
+      await page.click('.cv-close');
+      expect(await page.locator('dialog[open]').count()).toBe(0);
+    }
+    expect(await page.locator('.holo').count()).toBe(3);
+    await page.click('.top .seg >> text=Texto');
+    expect(await text(page, '.page .cv')).toContain('oct 2022 – hoy');
+  });
+
   it('una página que no existe lo dice', async () => {
     const page = await visit(`${ORIGIN}/p/no-existe`);
     await page.waitForSelector('main.notice');

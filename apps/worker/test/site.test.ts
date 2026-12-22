@@ -12,6 +12,9 @@ const ASSETS = {
     if (url.pathname === '/pages/ada-demo.json') {
       return new Response(PAGE, { headers: { 'X-Extra': '1', 'Cache-Control': 'public' } });
     }
+    if (/^\/pages\/ada-demo\.cv(?:\.pdf|-[12]\.png)$/.test(url.pathname)) {
+      return new Response('archivo', { headers: { 'Content-Type': 'text/html' } });
+    }
     return new Response('', { status: 404 });
   },
 } as unknown as Fetcher;
@@ -46,6 +49,29 @@ describe('sitio personal (ADR 0027)', () => {
 
   it('los archivos de páginas no se pueden pedir directamente', async () => {
     for (const path of ['/pages/ada-demo.json', '/pages/ada-demo.html']) {
+      expect((await get(path)).status, path).toBe(404);
+    }
+  });
+
+  it('el CV se descarga como PDF y sus páginas salen como imagen, digan lo que digan', async () => {
+    const pdf = await get('/cv/ada-demo/cv.pdf');
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get('Content-Type')).toBe('application/pdf');
+    expect(pdf.headers.get('Content-Disposition')).toBe('attachment; filename="cv-ada-demo.pdf"');
+    expect(pdf.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    const page = await get('/cv/ada-demo/2.png');
+    expect([page.status, page.headers.get('Content-Type')]).toEqual([200, 'image/png']);
+    for (const path of [
+      '/cv/ada-demo/3.png',
+      '/cv/ada-demo/9.png',
+      '/cv/ada-demo/1.svg',
+      '/cv/ada-demo/otro.pdf',
+      '/cv/ada-demo/..%2Fada-demo.json',
+      '/cv/..%2F..%2Findex.html/cv.pdf',
+      '/cv/otra/cv.pdf',
+      '/cv/ada-demo',
+      '/pages/ada-demo.cv.pdf',
+    ]) {
       expect((await get(path)).status, path).toBe(404);
     }
   });

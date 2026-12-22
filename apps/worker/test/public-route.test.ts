@@ -40,6 +40,27 @@ const FORBIDDEN_KEYS = [
   'visitors',
 ];
 
+/** CV con todos sus campos: sale entero, y nada más. */
+const CV = {
+  headline: { es: 'Desarrollo seguro', en: 'Secure development' },
+  about: { es: 'Hago software pequeño.' },
+  experience: [
+    {
+      role: { es: 'Desarrolladora' },
+      place: 'Empresa Ficticia',
+      from: '2022-10',
+      to: '2025',
+      text: { es: 'Integración continua.' },
+    },
+    { role: { es: 'Prácticas' }, place: 'Otra Ficticia', from: '2021' },
+  ],
+  education: [
+    { title: { es: 'Ingeniería' }, place: 'Universidad Ficticia', year: '2021' },
+    { title: { es: 'Curso' }, place: 'Academia Ficticia' },
+  ],
+  skills: ['TypeScript', 'Docker'],
+};
+
 /** Config con datos ficticios y canarios en todo lo que NO debe salir. */
 const canaryConfig = (slug: string) => ({
   version: 1,
@@ -50,6 +71,7 @@ const canaryConfig = (slug: string) => ({
     title: { es: 'Proyectos de Ada', en: "Ada's projects" },
     tagline: { es: 'Hola' },
     links: [{ kind: 'linkedin', url: 'https://www.linkedin.com/in/ada' }],
+    cv: CV,
     theme: { accent: '#00ff88', time: 'dusk' },
   },
   visitors: { defaultMode: 'full', reception: { enabledIn: { sim: true }, showNames: true } },
@@ -173,6 +195,7 @@ describe('GET /api/p/:slug', () => {
         title: { es: 'Proyectos de Ada', en: "Ada's projects" },
         tagline: { es: 'Hola' },
         links: [{ kind: 'linkedin', url: 'https://www.linkedin.com/in/ada' }],
+        cv: CV,
         theme: {
           bgFrom: '#3b1a66',
           bgTo: '#0f0819',

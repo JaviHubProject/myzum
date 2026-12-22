@@ -15,7 +15,7 @@ que trabajan, van a por café y **reaccionan en tiempo real** a lo que pasa en e
 builds, despliegues, alertas de seguridad. Quien abre el enlace solo puede mirar; editar es
 cosa del dueño.
 
-![La ciudad: seis torres junto al agua, una por proyecto, con el nombre encima y un botón para entrar](docs/img/ciudad.webp)
+![La ciudad: un anillo de torres, una por proyecto, alrededor de un proyector que enseña el CV](docs/img/ciudad.webp)
 
 ![Dentro de una torre: la oficina del proyecto, con los agentes en sus salas y el panel lateral](docs/img/oficina.webp)
 
@@ -122,6 +122,9 @@ pnpm assets:build                                           # modelos 3D, solo l
 pnpm site:login                                             # tu sesión de Cloudflare (sin navegador en el equipo: añade --device)
 pnpm site:deploy                                            # enseña qué se publica y pregunta
 ```
+
+Para que el proyector enseñe tu CV, deja el PDF como `local/mi-portfolio.cv.pdf` (necesita
+`poppler-utils`). Será público: si lleva tu correo o tu teléfono, `site:deploy` te avisa.
 
 Si la cuenta es nueva, entra antes una vez en Cloudflare → Workers & Pages para que te dé tu
 subdominio. Queda en `https://myzum-portfolio.<tu-subdominio>.workers.dev`. Para cambiar algo, edita el archivo y

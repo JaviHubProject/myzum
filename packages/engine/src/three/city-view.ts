@@ -7,6 +7,7 @@ import type { OfficeOptions, OfficeView } from './controls.ts';
 import { loadKit } from './kit.ts';
 import { HOME, OFFICE_LIMITS, Orbit } from './orbit.ts';
 import type { Limits, Pose } from './orbit.ts';
+import type { HoloPage } from './projector.ts';
 import { LiveOffice } from './room.ts';
 import { disposeTree, Stage } from './stage.ts';
 import type { Insets, ScreenPoint } from './stage.ts';
@@ -15,6 +16,8 @@ export interface CityOptions {
   /** Una torre por proyecto, con el aspecto que haya elegido su dueño. */
   towers: readonly TowerLook[];
   theme: { accent: string; sky: string; time: CityTime };
+  /** Lo que enseña el proyector del centro. */
+  cv: readonly HoloPage[];
   /** El visitante pide menos movimiento: nada se mueve solo. */
   calm: boolean;
   onFrame: () => void;
@@ -31,6 +34,8 @@ export interface CityView {
   light: (index: number, state: keyof typeof LIGHTS) => void;
   /** Torre que hay en un punto del lienzo, o -1. */
   pick: (x: number, y: number) => number;
+  /** Si en ese punto está el proyector del centro, sin una torre delante. */
+  pickProjector: (x: number, y: number) => boolean;
   /** Punto sobre la azotea de una torre. */
   towerPoint: (index: number) => ScreenPoint;
   /** Abre la torre y entra en su oficina. `dispose` de lo que devuelve sale de ella. */
@@ -42,15 +47,13 @@ export interface CityView {
 /** Monta la ciudad. Falla si no hay WebGL. */
 export function openCity(o: CityOptions): CityView {
   const district = layoutDistrict(o.towers.length);
-  const { half } = district;
-  const reach = Math.hypot(half.x, half.z);
-  const wide = half.x * 2 + 26;
+  const { reach } = district;
   const town: Pose = {
     azimuth: 0.55,
-    elevation: 0.42,
-    span: Math.max(100, wide * 1.04),
+    elevation: 0.47,
+    span: Math.max(96, reach * 2.1),
     x: 0,
-    y: 16,
+    y: 21 + (district.rings.length - 1) * 6,
     z: 0,
     fov: 22,
   };
@@ -66,11 +69,13 @@ export function openCity(o: CityOptions): CityView {
   const city = new City(renderer, district, {
     accent: o.theme.accent,
     looks: o.towers,
+    cv: o.cv,
+    onChange: () => (stage.dirty = true),
     time: o.theme.time,
   });
   stage.daylight(DAYLIGHT[o.theme.time]);
   scene.add(city.group);
-  const sunlit = () => stage.light(0, 0, 0, Math.min(150, reach + 24));
+  const sunlit = () => stage.light(0, 0, 0, Math.min(150, reach + 30));
   sunlit();
 
   const target = new Vector3();
@@ -119,7 +124,7 @@ export function openCity(o: CityOptions): CityView {
     stage.camera.updateProjectionMatrix();
     const at = city.towers[main]?.parcel;
     if (!office || !at) return;
-    office.face(position, at.x, at.z);
+    office.face(position, at);
     // Los agentes se mueven, pero a su sombra le basta con la mitad de fotogramas.
     if (o.calm || (beat = !beat)) stage.shade();
   };
@@ -180,6 +185,12 @@ export function openCity(o: CityOptions): CityView {
       ray.setFromCamera(new Vector2((x / w) * 2 - 1, 1 - (y / h) * 2), stage.camera);
       return city.hit(ray.ray.origin, ray.ray.direction);
     },
+    pickProjector: (x, y) => {
+      if (main >= 0) return false;
+      const { clientWidth: w, clientHeight: h } = renderer.domElement;
+      ray.setFromCamera(new Vector2((x / w) * 2 - 1, 1 - (y / h) * 2), stage.camera);
+      return city.hitProjector(ray.ray.origin, ray.ray.direction);
+    },
     towerPoint: (index) => {
       const t = city.towers[index];
       return t ? stage.toScreen(t.parcel.x, t.tip + 1, t.parcel.z) : { x: 0, y: 0 };
@@ -195,17 +206,18 @@ export function openCity(o: CityOptions): CityView {
         opened = 0;
         close();
       }
-      const { x, z } = tower.parcel;
+      const { x, z, turn } = tower.parcel;
       const live = new LiveOffice(options.layout, kit, options.theme, options.seed);
       live.model.group.position.set(x, DECK, z);
+      live.model.group.rotation.y = turn;
       live.model.group.visible = false;
       scene.add(live.model.group);
       office = live;
       main = index;
       goal = 1;
-      stage.light(x, DECK, z, 9);
+      stage.light(x, DECK, z, 11);
       orbit.settle({ ...HOME, x, y: DECK + 0.2, z }, OFFICE_LIMITS);
-      const { follow: chase, ...view } = controls(stage, live, { x, y: DECK, z }, o.calm);
+      const { follow: chase, ...view } = controls(stage, live, { x, y: DECK, z, turn }, o.calm);
       follow = chase;
       onOfficeFrame = options.onFrame;
       // Hasta que la torre se abre no hay nada que señalar.

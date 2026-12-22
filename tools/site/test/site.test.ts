@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { publicPage } from '@myzum/shared';
 import { describe, expect, it } from 'vitest';
-import { buildPage, hostFrom, withPreview } from '../src/pages.ts';
+import { buildPage, hostFrom, publicText, withPreview } from '../src/pages.ts';
 
 const DEMO = readFileSync(new URL('../../../examples/demo.myzum.yaml', import.meta.url), 'utf8');
 
@@ -51,6 +51,28 @@ describe('site:build', () => {
     );
     expect(html).toContain('content="Software pequeño y bien cuidado"');
     expect(() => withPreview('<head></head>', built.page)).toThrow('título');
+  });
+
+  it('antes de preguntar enseña todo el texto que se va a publicar', () => {
+    const built = buildPage(DEMO);
+    if (!built.ok) throw new Error(built.issues.join());
+    const shown = publicText(built.page).join('\n');
+    const texts = (value: unknown, key = ''): string[] =>
+      typeof value === 'string'
+        ? ['es', 'en', 'name', 'place', 'displayName', 'url', 'skills'].includes(key)
+          ? [value]
+          : []
+        : typeof value === 'object' && value !== null
+          ? Object.entries(value).flatMap(([k, v]) => texts(v, Array.isArray(value) ? key : k))
+          : [];
+    const { page, projects } = built.page;
+    // Salas y agentes no: son nombres cortos y se ven en el archivo.
+    const all = texts([
+      page,
+      projects.map(({ name, summary, links }) => ({ name, summary, links })),
+    ]);
+    expect(all.length).toBeGreaterThan(25);
+    for (const text of all) expect(shown).toContain(text);
   });
 
   it('un archivo con errores no se publica, y dice dónde está el fallo', () => {

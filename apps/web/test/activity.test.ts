@@ -58,7 +58,12 @@ describe('actividad de la simulación', () => {
     expect(activity.health('solo')).toBe('fail');
     while (!activity.log('solo').some((e) => e.category === 'test')) vi.advanceTimersByTime(500);
     if (activity.log('solo')[0]!.category === 'test') expect(activity.health('solo')).toBe('fail');
-    while (activity.log('solo')[0]!.category !== 'security') vi.advanceTimersByTime(500);
+    // Hasta que se cierre: por azar puede saltar otra alerta antes, y sigue siendo rojo.
+    const top = () => activity.log('solo')[0]!;
+    while (top().category !== 'security' || top().outcome !== 'ok') {
+      expect(activity.health('solo')).toBe('fail');
+      vi.advanceTimersByTime(500);
+    }
     expect(activity.health('solo')).toBe('ok');
   });
 

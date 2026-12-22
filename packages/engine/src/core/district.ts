@@ -1,52 +1,60 @@
-/** Un solar del distrito: el centro de una torre. */
+/** Un solar del distrito: el centro de una torre y hacia dónde mira. */
 export interface Parcel {
   x: number;
   z: number;
+  /** Giro de la torre: su fachada da la espalda al centro. */
+  turn: number;
 }
 
-/** Un muelle: isla rectangular con una fila de torres. */
-export interface Quay {
-  x: number;
-  z: number;
-  w: number;
-  d: number;
+/** Un anillo de tierra entre dos canales. */
+export interface LandRing {
+  inner: number;
+  outer: number;
+  /** Radio por el que pasan los centros de las torres. */
+  mid: number;
+  /** Cuántas torres tiene. */
+  towers: number;
 }
 
 export interface District {
   parcels: Parcel[];
-  quays: Quay[];
-  /** Medio ancho y medio fondo de todo el distrito. */
-  half: { x: number; z: number };
+  rings: LandRing[];
+  /** Radio de la isla del centro, la del proyector. */
+  plaza: number;
+  /** Radio de la costa exterior: donde acaban los anillos con proyectos. */
+  reach: number;
 }
 
-/** Distancia entre torres de un muelle y entre muelles. Una torre mide como mucho 15 × 15. */
-export const PITCH = { x: 24, z: 33 } as const;
-const QUAY_DEPTH = 23;
-/** Un distrito de una o dos torres también necesita un muelle con sitio alrededor. */
-const MIN_WIDTH = 3 * PITCH.x;
+const PLAZA = 13;
+export const CANAL = 8;
+const LAND = 21;
+/** Torres que caben en cada anillo sin apretarse; una mide como mucho 15 × 15. */
+export const CAPACITY = [8, 16, 26] as const;
+/** La primera torre, delante y a la izquierda de donde empieza la cámara. */
+const FIRST = -0.15;
 
 /**
- * Reparte de 1 a 50 proyectos en filas de torres separadas por canales. Un poco más ancho
- * que hondo, que es como mejor se ve; las filas incompletas van centradas y al fondo.
+ * Ciudad en anillos, como la Atlántida de Platón: una isla en el centro y, alrededor, tierra y
+ * agua por turnos. Los proyectos llenan los anillos de dentro afuera, así que añadir uno no mueve
+ * de anillo a los demás. En cada anillo se reparten por igual.
  */
 export function layoutDistrict(count: number): District {
   const n = Math.max(1, Math.floor(count));
-  const cols = Math.min(n, Math.ceil(Math.sqrt(n * 1.5)));
-  const rows = Math.ceil(n / cols);
   const parcels: Parcel[] = [];
-  const quays: Quay[] = [];
-  const width = Math.max(MIN_WIDTH, cols * PITCH.x + 10);
-  for (let row = 0; row < rows; row++) {
-    const inRow = Math.min(cols, n - row * cols);
-    const z = ((rows - 1) / 2 - row) * PITCH.z;
-    for (let col = 0; col < inRow; col++) {
-      parcels.push({ x: (col - (inRow - 1) / 2) * PITCH.x, z });
+  const rings: LandRing[] = [];
+  let inner = PLAZA + CANAL;
+  for (let k = 0; parcels.length < n; k++) {
+    // Más allá de los límites de Myzum, el último anillo se repite más grande.
+    const room = CAPACITY[k] ?? CAPACITY[CAPACITY.length - 1] ?? 1;
+    const towers = Math.min(room, n - parcels.length);
+    const mid = inner + LAND / 2;
+    for (let i = 0; i < towers; i++) {
+      // Cada anillo empieza a media torre del anterior: así se ven unas entre otras.
+      const turn = FIRST + ((i + k * 0.5) / towers) * Math.PI * 2;
+      parcels.push({ x: Math.sin(turn) * mid, z: Math.cos(turn) * mid, turn });
     }
-    quays.push({ x: 0, z, w: width, d: QUAY_DEPTH });
+    rings.push({ inner, outer: inner + LAND, mid, towers });
+    inner += LAND + CANAL;
   }
-  return {
-    parcels,
-    quays,
-    half: { x: width / 2, z: ((rows - 1) * PITCH.z + QUAY_DEPTH) / 2 },
-  };
+  return { parcels, rings, plaza: PLAZA, reach: inner - CANAL };
 }

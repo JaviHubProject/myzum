@@ -5,13 +5,18 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildPage, withPreview } from './pages.ts';
+import { contactsIn } from '@myzum/shared';
+import { documentOf, drawPages, readDocument } from './document.ts';
+import { buildPage, publicText, withPreview } from './pages.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const DIST = join(ROOT, 'apps/web/dist');
 // Fuera de /assets/: así pasan por el Worker, con su lista de Host y su caché (ADR 0025).
 const PAGES = join(DIST, 'pages');
 const INDEX = join(DIST, 'index.html');
+
+/** Sin caracteres de control: el texto viene de un archivo y va a la terminal. */
+const printable = (line: string): string => line.replace(/\p{C}/gu, '');
 
 const stop = (why: string): never => {
   console.error(`✖ ${why}`);
@@ -42,13 +47,40 @@ for (const file of files) {
     const { slug } = built.page.page;
     if (slugs.includes(slug)) stop(`${basename(file)}: el slug "${slug}" está repetido.`);
     slugs.push(slug);
+    const pdf = documentOf(file);
+    const copy = join(PAGES, `${slug}.cv.pdf`);
+    const doc = pdf !== file && existsSync(pdf) ? readDocument(pdf, copy) : null;
+    if (doc && !doc.ok) stop(`${basename(pdf)}: ${doc.why}.`);
+    if (doc?.ok) {
+      built.page.page.cvFile = { pages: doc.pages };
+      const drawn = drawPages(copy, doc.pages, (n) => join(PAGES, `${slug}.cv-${n}.png`));
+      if (!drawn) stop(`${basename(pdf)}: no se han podido pintar sus páginas.`);
+    }
     writeFileSync(join(PAGES, `${slug}.json`), JSON.stringify(built.page));
     writeFileSync(join(PAGES, `${slug}.html`), withPreview(shell, built.page));
     console.log(`✔ /p/${slug}, modo ${built.page.mode}`);
-    for (const l of built.page.page.links ?? []) console.log(`    ${l.url}`);
-    for (const p of built.page.projects) {
-      console.log(`    · ${p.name}: ${p.summary.es}`);
-      for (const l of p.links ?? []) console.log(`        ${l.url}`);
+    for (const line of publicText(built.page)) console.log(`    ${line}`);
+    for (const where of contactsIn(built.page.page.cv)) {
+      console.log(`    ⚠ ${where} parece llevar un correo o un teléfono, y lo verá cualquiera.`);
+    }
+    if (doc?.ok) {
+      console.log(
+        `    CV en PDF: ${basename(pdf)}, ${doc.pages} pág. Cualquiera podrá descargarlo.`,
+      );
+      const lines = doc.text.split(/[\n\f]/).filter((line) => line.trim());
+      if (lines.length) {
+        console.log('    Texto que se podrá copiar, incluido lo que esté tapado en la página:');
+        for (const line of lines) console.log(`      | ${printable(line)}`);
+      } else {
+        console.log(
+          '    ⚠ No lleva texto que se pueda leer: revisa tú que no enseñe nada privado.',
+        );
+      }
+      if (doc.contacts) {
+        console.log(
+          '    ⚠ EL PDF LLEVA UN CORREO O UN TELÉFONO. Una vez descargado no se puede retirar.',
+        );
+      }
     }
     if (built.hidden) {
       console.log(

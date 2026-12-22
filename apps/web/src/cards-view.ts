@@ -1,6 +1,7 @@
 import type { Locale, PublicPage, PublicProject } from '@myzum/shared';
 import type { Activity } from './activity.ts';
-import { h } from './dom.ts';
+import { cvDialog, holoPages } from './cv.ts';
+import { cvImage, h } from './dom.ts';
 import { linkList, paintHealth } from './extras.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 import { officeOf } from './office.ts';
@@ -75,7 +76,24 @@ export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
     projects.forEach((p, i) => paintHealth(states[i], p.id, o.activity, o.locale));
   }
   const names = projects.map((p) => h('button', { type: 'button' }, p.name));
-  const world = h('div', { class: 'world' }, ...cards);
+  // El proyector, en el eje del anillo: tres caras que giran por encima de las tarjetas.
+  const cv = cvDialog(data.page, o.locale);
+  const pages = holoPages(data.page, o.locale);
+  const faces = [0, 1, 2].flatMap((i) => {
+    const page = pages[i % pages.length];
+    if (!page) return [];
+    const own = { class: `holo holo-${i}${'image' in page ? ' sheet' : ''}` };
+    if ('image' in page) return h('div', own, cvImage(data.page.slug, (i % pages.length) + 1, ''));
+    return h('div', own, h('strong', {}, page.title), ...page.lines.map((l) => h('p', {}, l)));
+  });
+  const projector = h(
+    'div',
+    { class: 'projector', 'aria-hidden': 'true' },
+    h('div', { class: 'beam' }),
+    h('div', { class: 'beam beam-side' }),
+    h('div', { class: 'holos' }, ...faces),
+  );
+  const world = h('div', { class: 'world' }, projector, ...cards);
   const stage = h('div', { class: 'stage', role: 'group', 'aria-label': s.projects }, world);
   const list = h('ul', { role: 'list' }, ...names.map((b) => h('li', {}, b)));
   const nav = h('nav', { class: 'names', 'aria-label': s.projects }, list);
@@ -85,12 +103,18 @@ export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
     'main',
     { class: 'lobby' },
     h('h1', { class: 'lobby-title' }, textIn(data.page.title, o.locale)),
-    linkList(data.page.links, data.page.displayName, o.locale),
+    h(
+      'div',
+      { class: 'about' },
+      linkList(data.page.links, data.page.displayName, o.locale),
+      cv?.button ?? null,
+    ),
     projects.length ? stage : h('p', { class: 'notice' }, s.noProjects),
     projects.length
       ? h('p', { class: 'tip' }, projects.length > 1 ? s.tip : s.tipOne, moves ? pause : null)
       : null,
     projects.length > 1 ? nav : null,
+    cv?.dialog ?? null,
   );
 
   let radius = 0;
@@ -103,7 +127,10 @@ export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
   let listeners = new AbortController();
 
   function measure(): void {
-    const height = Math.max(190, Math.min(390, stage.clientHeight * 0.84));
+    // Sin alto para el proyector (un móvil apaisado), las tarjetas se quedan con todo.
+    const lit = stage.clientHeight > 320;
+    stage.classList.toggle('lit', lit);
+    const height = Math.max(190, Math.min(390, stage.clientHeight * (lit ? 0.5 : 0.84)));
     const width = Math.min(height / 1.3, stage.clientWidth * 0.62);
     // El radio crece con el número de tarjetas para que nunca se pisen.
     const gap = width * 1.16;
@@ -174,6 +201,12 @@ export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
     return hits.sort((p, q) => depth(p) - depth(q))[0] ?? -1;
   }
 
+  const onHolo = (x: number, y: number) =>
+    faces.some((f) => {
+      const r = f.getBoundingClientRect();
+      return r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    });
+
   stage.addEventListener('click', (e) => {
     const pointer = e.detail > 0;
     // Solo con puntero: tras un arrastre, el teclado tiene que seguir abriendo tarjetas.
@@ -182,7 +215,10 @@ export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
       ? cardAt(e.clientX, e.clientY)
       : cards.findIndex((c) => c === document.activeElement);
     const project = projects[i];
-    if (!project) return;
+    if (!project) {
+      if (pointer && cv && onHolo(e.clientX, e.clientY)) cv.open();
+      return;
+    }
     // La primera pulsación trae la tarjeta; con teclado ya está delante.
     if (pointer && i !== ring.front) ring.to(i);
     else o.onEnter(project);

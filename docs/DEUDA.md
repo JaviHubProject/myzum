@@ -13,6 +13,10 @@
   Cuando se cumpla la condición, se quita el `ignore` correspondiente y se actualiza en
   un PR propio.
 
+- **`safeText` no rechaza algunos caracteres invisibles** (revisión de M6a): U+061C, U+2028, U+2029,
+  U+00AD y U+E0000–U+E007F. No abren nada, porque todo se pinta como texto, pero pueden confundir.
+  Ampliar la lista en un PR propio, comprobando antes que ninguna config guardada los lleva.
+
 - **`@cloudflare/workers-types` va emparejado con `wrangler`**: Dependabot lo ignora y
   `pnpm repo:check` falla si no coincide con la versión que fija `wrangler`. Al subir
   `wrangler`, sube `workers-types` a esa misma versión en el mismo PR.

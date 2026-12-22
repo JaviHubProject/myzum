@@ -9,6 +9,7 @@ import { Stage } from './stage.ts';
 export { openCity } from './city-view.ts';
 export type { CityOptions, CityView } from './city-view.ts';
 export type { OfficeOptions, OfficeView } from './controls.ts';
+export type { HoloPage } from './projector.ts';
 export type { Insets, ScreenPoint } from './stage.ts';
 
 /** Monta la oficina de un proyecto. Falla si no hay WebGL o si faltan los modelos. */
@@ -21,7 +22,7 @@ export async function openOffice(o: OfficeOptions): Promise<OfficeView> {
     const office = new LiveOffice(o.layout, kit, o.theme, o.seed);
     stage.scene.add(office.model.group);
     stage.light(0, 0, 0, (o.layout.preset.size.w * CELL) / 2 + 3.5);
-    const { follow, ...view } = controls(stage, office, { x: 0, y: 0, z: 0 }, o.calm);
+    const { follow, ...view } = controls(stage, office, { x: 0, y: 0, z: 0, turn: 0 }, o.calm);
     stage.onStep = (dt) => {
       if (!o.calm) {
         office.step(dt);

@@ -384,10 +384,273 @@ main#proyectos {
   display: none;
 }
 
-.lobby > .links {
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  align-items: center;
+}
+
+.about:empty {
+  display: none;
+}
+
+.lobby > .about {
   position: relative;
   z-index: 1;
   justify-content: center;
+}
+
+/* Con sitio a los lados, el título se aparta: el proyector necesita todo el alto. */
+@media (min-width: 60rem) {
+  .lobby {
+    padding-top: 1rem;
+  }
+
+  .lobby > .lobby-title,
+  .lobby > .about {
+    position: absolute;
+    top: 4.6rem;
+    left: 1.4rem;
+    z-index: 1;
+    max-width: 22rem;
+    padding: 0;
+    font-size: clamp(1.4rem, 2.4vw, 2rem);
+    text-align: left;
+  }
+
+  .lobby > .about {
+    top: 9.8rem;
+    justify-content: flex-start;
+    font-size: 1rem;
+  }
+}
+
+/* CV: el botón y la ficha que abre el proyector. */
+.cv-open {
+  min-height: 2.6rem;
+  padding: 0 1.1rem;
+  border-color: #8ff0ff;
+  font-weight: 600;
+  color: #eafcff;
+  background: #0c3e68cc;
+  pointer-events: auto;
+}
+
+.cv-open:hover {
+  color: #06283f;
+  background: #8ff0ff;
+}
+
+.cv-box {
+  width: min(44rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 3rem);
+  padding: 2rem;
+  overflow: auto;
+  border: 2px solid #8ff0ff;
+  border-radius: 1.2rem;
+  color: #eafcff;
+  background: #0b2440;
+}
+
+/* En la ciudad, lo que flota no recibe clics; la ficha, sí. */
+.city > .cv-box {
+  pointer-events: auto;
+}
+
+.cv-box::backdrop {
+  background: #050a18b3;
+}
+
+.cv-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  justify-content: flex-end;
+  margin: -1rem -1rem 1rem;
+  padding: 0.6rem;
+  border-radius: 1rem;
+  background: #0b2440;
+}
+
+.cv-download {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.8rem;
+  padding: 0 1.3rem;
+  border-radius: 1.4rem;
+  font-weight: 700;
+  color: #06283f;
+  text-decoration: none;
+  background: #8ff0ff;
+}
+
+.cv-box:has(.cv-sheets) {
+  width: min(60rem, calc(100vw - 1.5rem));
+  padding: 1.5rem;
+}
+
+.cv-sheets {
+  display: grid;
+  gap: 1rem;
+}
+
+.cv-sheets h2 {
+  font-size: 1.4rem;
+}
+
+.cv-sheets img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.3rem;
+  background: #fff;
+}
+
+.cv {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.page .cv {
+  margin-bottom: 3rem;
+}
+
+.cv h2 {
+  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  font-weight: 700;
+}
+
+.cv h3 {
+  margin: 1rem 0 0;
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.cv-headline {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.cv-list {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.cv-list li {
+  display: grid;
+}
+
+.cv-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cv-skills li {
+  padding: 0.25rem 0.8rem;
+  border: 1px solid currentcolor;
+  border-radius: 1rem;
+}
+
+/* El proyector de las tarjetas: un haz desde el centro del anillo y el CV girando encima. */
+.projector,
+.holos {
+  position: absolute;
+  transform-style: preserve-3d;
+}
+
+.stage:not(.lit) .projector {
+  display: none;
+}
+
+.stage.lit .world {
+  top: 69%;
+}
+
+.holos {
+  top: calc(var(--w) * -1.36);
+  animation: holo-spin 24s linear infinite;
+}
+
+@keyframes holo-spin {
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holos {
+    animation: none;
+  }
+}
+
+.holo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: 0.5em;
+  align-content: start;
+  width: calc(var(--w) * 1.35);
+  height: calc(var(--w) * 1.25);
+  padding: 1em;
+  overflow: hidden;
+  border: 2px solid #8ff0ff;
+  font-size: calc(var(--w) / 15);
+  line-height: 1.25;
+  color: #eafcff;
+  background: linear-gradient(#0c3e68e0, #0a2254b0);
+  backface-visibility: hidden;
+}
+
+.holo.sheet {
+  width: calc(var(--w) * 1.02);
+  height: calc(var(--w) * 1.42);
+  padding: 0;
+  background: #cdf7ff;
+}
+
+.holo.sheet img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+.holo strong {
+  font-size: 1.6em;
+  line-height: 1.05;
+}
+
+.holo-0 {
+  transform: translate(-50%, -50%) translateZ(calc(var(--w) * 0.4));
+}
+
+.holo-1 {
+  transform: translate(-50%, -50%) rotateY(120deg) translateZ(calc(var(--w) * 0.4));
+}
+
+.holo-2 {
+  transform: translate(-50%, -50%) rotateY(240deg) translateZ(calc(var(--w) * 0.4));
+}
+
+.beam {
+  position: absolute;
+  bottom: calc(var(--w) * -0.6);
+  left: calc(var(--w) * -0.7);
+  width: calc(var(--w) * 1.4);
+  height: calc(var(--w) * 1.9);
+  background: linear-gradient(transparent, #6fe6ff66 40%, #dffaffd9);
+  clip-path: polygon(0 0, 100% 0, 56% 100%, 44% 100%);
+}
+
+.beam-side {
+  transform: rotateY(90deg);
 }
 
 .card-stack {
@@ -1196,6 +1459,33 @@ main#proyectos {
   }
 }
 
+/* Sin selector de modo, la cabecera del móvil es más baja: ese sitio es para el dibujo. */
+@media (max-width: 48rem) and (orientation: portrait) {
+  .top:not(:has(.visit .seg)) ~ .lobby {
+    padding-top: 8.2rem;
+  }
+
+  .top:not(:has(.visit .seg)) ~ .city .heading {
+    top: 8.2rem;
+  }
+
+  .top:not(:has(.visit .seg)) ~ .office {
+    padding-top: 7.8rem;
+  }
+
+  .stage.lit .world {
+    top: 74%;
+  }
+
+  .lobby .tip {
+    font-size: 0;
+  }
+
+  .lobby .tip button {
+    font-size: 0.95rem;
+  }
+}
+
 /* Ventana baja: la ficha no puede llegar hasta el título de la página. */
 @media (max-height: 46rem) {
   .city .chosen > p:not(.state) {
@@ -1225,12 +1515,19 @@ main#proyectos {
     justify-self: end;
   }
 
-  .heading {
+  /* Del título solo queda el botón del CV. */
+  .heading :not(:has(.cv-open), .cv-open) {
     display: none;
   }
 
   .lobby {
     padding: 4rem 0 0.5rem;
+  }
+
+  .lobby > .about {
+    position: absolute;
+    top: 4.4rem;
+    left: 0.8rem;
   }
 
   .office {
@@ -1247,7 +1544,9 @@ main#proyectos {
 
   .lobby-title,
   .tip,
-  .city .chosen p,
+  .city .chosen > p,
+  .city .chosen > p:not(.state),
+  .city .stack,
   #app:has(.lobby, .office, .city) .note:not(.invented) {
     display: none;
   }

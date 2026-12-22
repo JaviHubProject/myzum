@@ -1,5 +1,5 @@
 import { parsePageConfig } from '@myzum/shared';
-import type { PublicPage } from '@myzum/shared';
+import type { LocalizedText, PublicPage } from '@myzum/shared';
 import { projectPublicPage } from '../../../apps/worker/src/page/public-page.ts';
 import { loadConfig } from '../../dev-seed/src/seed.ts';
 
@@ -17,6 +17,33 @@ export function buildPage(yaml: string): Built {
   const page = config.success ? projectPublicPage(config.data) : null;
   if (!config.success || !page) return { ok: false, issues: ['la página no se puede publicar'] };
   return { ok: true, page, hidden: config.data.projects.length - page.projects.length };
+}
+
+const both = (t: LocalizedText) => (t.en === undefined ? t.es : `${t.es} / ${t.en}`);
+
+/** Todo lo que se va a leer en internet, para enseñarlo antes de preguntar (T45). */
+export function publicText({ page, projects }: PublicPage): string[] {
+  const { cv } = page;
+  return [
+    `${page.displayName}: ${both(page.title)}`,
+    ...(page.tagline ? [both(page.tagline)] : []),
+    ...(page.links ?? []).map((l) => l.url),
+    ...(cv ? ['CV:'] : []),
+    ...(cv?.headline ? [`  ${both(cv.headline)}`] : []),
+    ...(cv?.about ? [`  ${both(cv.about)}`] : []),
+    ...(cv?.experience ?? []).flatMap((e) => [
+      `  · ${both(e.role)}, ${e.place}, ${e.from} a ${e.to ?? 'hoy'}`,
+      ...(e.text ? [`      ${both(e.text)}`] : []),
+    ]),
+    ...(cv?.education ?? []).map(
+      (e) => `  · ${both(e.title)}, ${e.place}${e.year ? `, ${e.year}` : ''}`,
+    ),
+    ...(cv?.skills?.length ? [`  ${cv.skills.join(', ')}`] : []),
+    ...projects.flatMap((p) => [
+      `· ${p.name}: ${both(p.summary)}`,
+      ...(p.links ?? []).map((l) => `    ${l.url}`),
+    ]),
+  ];
 }
 
 /** Dirección que imprime Wrangler al desplegar en `*.workers.dev`, o null. */
