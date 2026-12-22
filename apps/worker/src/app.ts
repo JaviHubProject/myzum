@@ -15,6 +15,8 @@ export interface Env {
   DB: D1Database;
   /** Un Durable Object por página. Solo se usa a través de page-stub.ts (ESLint). */
   PAGE: DurableObjectNamespace<PageDO>;
+  /** La web compilada (ADR 0025). El HTML solo sale por aquí, nunca directo. */
+  ASSETS: Fetcher;
   /** Hosts permitidos, separados por comas (ADR 0014). Vacío = todo rechazado. */
   ALLOWED_HOSTS?: string;
   /** Dominio propio: solo con él se envía HSTS (ADR 0010). */
@@ -35,6 +37,12 @@ const NO_STORE = { 'Cache-Control': 'no-store' } as const;
  * la respuesta depende del modo. Un proyecto recién ocultado puede verse hasta 60 s.
  */
 export const PUBLIC_PAGE_CACHE = { 'Cache-Control': 'private, max-age=60' } as const;
+
+/** El HTML se revalida siempre: apunta a los archivos con hash de la última versión. */
+const SHELL_HEADERS = {
+  'Content-Type': 'text/html; charset=utf-8',
+  'Cache-Control': 'no-cache',
+} as const;
 
 /** La respuesta 404 genérica: la misma para cualquier cosa que no exista o no se revele. */
 export const notFound = (c: Context) => c.json<ErrorBody>({ error: 'not_found' }, 404, NO_STORE);
@@ -74,6 +82,15 @@ export function createApp() {
   );
 
   app.get('/health', (c) => c.json({ status: 'ok' }, 200, NO_STORE));
+
+  // El HTML de cualquier página es el mismo y no lleva ningún dato: no consulta si el slug
+  // existe, así que no puede revelarlo. Los datos los pide el navegador a /api/p/:slug.
+  // Respuesta nueva: de los estáticos solo se copia el cuerpo, ninguna cabecera.
+  app.get('/p/:slug', async (c) => {
+    const shell = await c.env.ASSETS.fetch(new URL('/index.html', c.req.url));
+    if (!shell.ok || !shell.body) throw new Error('falta la web compilada');
+    return c.body(shell.body, 200, SHELL_HEADERS);
+  });
 
   // Página pública. Slug inexistente, reservado o inválido, página sin config o con una
   // config que ya no vale: la MISMA respuesta que cualquier ruta desconocida. Solo lee.

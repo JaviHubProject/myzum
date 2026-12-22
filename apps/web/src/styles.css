@@ -1,0 +1,274 @@
+@font-face {
+  font-family: Outfit;
+  src: url('./fonts/outfit-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Colores por defecto del esquema; main.ts los cambia por los del dueño, ya comprobados. */
+:root {
+  --from: #3b1a66;
+  --to: #0f0819;
+  --ink: #ffffff;
+  --accent: #ffd24a;
+  --on-accent: #000000;
+  --line: color-mix(in srgb, var(--ink) 28%, transparent);
+  font-family: Outfit, system-ui, sans-serif;
+  font-size: 106.25%;
+  line-height: 1.5;
+  color: var(--ink);
+  background: linear-gradient(var(--from), var(--to)) fixed var(--to);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+h1,
+h2 {
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+p {
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 4px var(--on-accent);
+  border-radius: 4px;
+}
+
+main:focus-visible,
+article:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(16rem, 24rem) minmax(0, 46rem);
+  gap: clamp(2rem, 7vw, 7rem);
+  max-width: 82rem;
+  margin: 0 auto;
+  padding: 0 clamp(1.25rem, 5vw, 4rem);
+}
+
+.skip {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 1;
+  padding: 0.6rem 1rem;
+  border-radius: 0.5rem;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.skip:not(:focus) {
+  transform: translateY(-200%);
+}
+
+.intro {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.5rem;
+  max-height: 100vh;
+  max-height: 100dvh;
+  padding: clamp(2rem, 9vh, 6rem) 0 2rem;
+  overflow-y: auto;
+}
+
+.intro h1 {
+  font-size: clamp(2.4rem, 4.4vw, 3.5rem);
+  font-weight: 650;
+}
+
+.tagline {
+  font-size: 1.2rem;
+}
+
+.index a {
+  display: inline-block;
+  padding: 0.3rem 0;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: underline var(--line) 1px;
+  text-underline-offset: 0.3em;
+}
+
+.index a:hover {
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 3px;
+}
+
+.mode {
+  max-width: 34ch;
+  font-size: 0.95rem;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 550;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+button:hover {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+main#proyectos {
+  padding: clamp(0rem, 9vh, 6rem) 0 6rem;
+}
+
+.project {
+  scroll-margin-top: 1.5rem;
+}
+
+.project + .project {
+  margin-top: clamp(3.5rem, 9vh, 6rem);
+}
+
+.project h2 {
+  font-size: clamp(1.8rem, 3.2vw, 2.5rem);
+  font-weight: 600;
+}
+
+.summary {
+  max-width: 58ch;
+  margin-top: 0.75rem;
+  font-size: 1.1rem;
+}
+
+.rooms {
+  margin-top: 1.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Cada fila es una sala; el cuadro repite el color de su suelo en la oficina. */
+.room {
+  --floor: #9aa7b8;
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.room::before {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 1px solid var(--ink);
+  border-radius: 0.25rem;
+  background: var(--floor);
+  content: '';
+  translate: 0 0.15rem;
+}
+
+.room-name {
+  font-weight: 600;
+}
+
+.room-name,
+.room-people {
+  overflow-wrap: anywhere;
+}
+
+.room-frontend {
+  --floor: #5b7fe0;
+}
+.room-backend {
+  --floor: #3fa595;
+}
+.room-database {
+  --floor: #8b6bd6;
+}
+.room-auth {
+  --floor: #d7a43c;
+}
+.room-cicd {
+  --floor: #e0794a;
+}
+.room-security {
+  --floor: #d04a5a;
+}
+.room-kitchen {
+  --floor: #c9b79c;
+}
+
+.no-office {
+  margin-top: 1.5rem;
+  padding: 0.7rem 0;
+  border-block: 1px solid var(--line);
+}
+
+.notice {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 24vh 1.5rem 2rem;
+  font-size: 1.15rem;
+}
+
+.notice h1 {
+  margin-bottom: 0.75rem;
+  font-size: clamp(2rem, 6vw, 3rem);
+  font-weight: 650;
+}
+
+.notice button {
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 56rem) {
+  .page {
+    display: block;
+  }
+
+  .intro {
+    position: static;
+    max-height: none;
+    padding-bottom: 3.5rem;
+  }
+}
+
+@media (max-width: 30rem) {
+  .room {
+    grid-template-columns: 1.1rem minmax(0, 1fr);
+  }
+
+  .room-people {
+    grid-column: 2;
+  }
+}

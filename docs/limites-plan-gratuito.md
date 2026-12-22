@@ -6,24 +6,25 @@ diarios se reinician a las 00:00 UTC.
 
 ## Cifras
 
-| Recurso                | Límite Free                                                           | Cómo lo usa Myzum                                  |
-| ---------------------- | --------------------------------------------------------------------- | -------------------------------------------------- |
-| Peticiones al Worker   | 100.000/día                                                           | API, `/ws`, `/auth`, `/webhooks`                   |
-| CPU por petición       | 10 ms                                                                 | Webhooks con extracción de lista blanca (ADR 0011) |
-| Subpeticiones          | 50 por invocación                                                     | Sincronización inicial con la API de GitHub        |
-| **Static assets**      | **gratis e ilimitados**                                               | Hub, oficinas, modelos: no invocan el Worker       |
-| Durable Objects        | solo SQLite; 100.000 peticiones/día; 13.000 GB-s/día                  | Un `PageDO` por página                             |
-| Almacenamiento DO      | 5 GB en total                                                         | Config + historial de eventos con retención        |
-| Filas SQLite (DO y D1) | 5 M leídas y 100.000 escritas al día                                  | Las visitas no escriben                            |
-| WebSocket entrante     | 20 mensajes = 1 petición                                              | Solo emotes, con límite de frecuencia              |
-| WebSocket saliente     | gratis                                                                | Eventos y presencia hacia los visitantes           |
-| D1                     | 10 bases, 500 MB cada una, 5 GB en total, 50 consultas por invocación | Índice global: cuentas, slugs, enlaces, sesiones   |
-| Queues                 | 10.000 operaciones/día                                                | No se usa (ADR 0011)                               |
+| Recurso                | Límite Free                                                           | Cómo lo usa Myzum                                            |
+| ---------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Peticiones al Worker   | 100.000/día                                                           | API, `/ws`, `/auth`, `/webhooks`                             |
+| CPU por petición       | 10 ms                                                                 | Webhooks con extracción de lista blanca (ADR 0011)           |
+| Subpeticiones          | 50 por invocación                                                     | Sincronización inicial con la API de GitHub                  |
+| **Static assets**      | **gratis e ilimitados**                                               | Código, fuente y modelos (`/assets/*`): no invocan el Worker |
+| Durable Objects        | solo SQLite; 100.000 peticiones/día; 13.000 GB-s/día                  | Un `PageDO` por página                                       |
+| Almacenamiento DO      | 5 GB en total                                                         | Config + historial de eventos con retención                  |
+| Filas SQLite (DO y D1) | 5 M leídas y 100.000 escritas al día                                  | Las visitas no escriben                                      |
+| WebSocket entrante     | 20 mensajes = 1 petición                                              | Solo emotes, con límite de frecuencia                        |
+| WebSocket saliente     | gratis                                                                | Eventos y presencia hacia los visitantes                     |
+| D1                     | 10 bases, 500 MB cada una, 5 GB en total, 50 consultas por invocación | Índice global: cuentas, slugs, enlaces, sesiones             |
+| Queues                 | 10.000 operaciones/día                                                | No se usa (ADR 0011)                                         |
 
 ## Principios de diseño
 
-- **Lo estático no gasta cuota.** Solo `/api/*`, `/ws`, `/auth/*` y `/webhooks/*` invocan el
-  Worker (`run_worker_first`). Si se agota la cuota, el hub y las oficinas siguen cargando.
+- **Lo pesado no gasta cuota.** `/assets/*` (código, fuente, modelos) se sirve sin invocar el
+  Worker. El HTML sí pasa por él, porque lleva la CSP con el host (ADR 0025): cada visita
+  cuesta dos peticiones, el HTML y los datos. Son 50.000 visitas al día.
 - **Tiempo real hacia el cliente.** Los mensajes salientes son gratis y los WebSockets
   hibernan sin gastar duración (ADR 0006).
 - **Las visitas no escriben en D1** y no hay contadores de visitas por petición.
@@ -36,13 +37,13 @@ diarios se reinician a las 00:00 UTC.
 Cada `PageDO` lleva sus propios contadores diarios (peticiones, mensajes entrantes y
 sockets).
 
-| Situación                             | Comportamiento                                                                                                              |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Uso normal                            | WebSocket en directo                                                                                                        |
-| Página cerca de su presupuesto diario | Los visitantes nuevos reciben **snapshot por polling** (`/api/p/:slug/snapshot`, caché de 60 s) y la recepción se desactiva |
-| Demasiados sockets en una página      | Los nuevos pasan a polling; los existentes siguen                                                                           |
-| Cuota diaria de la cuenta agotada     | Las rutas del Worker responden 429. Los estáticos siguen y la interfaz muestra "sin conexión"                               |
-| Simulación                            | No depende del servidor: funciona aunque la API no responda, si la config está en caché                                     |
+| Situación                             | Comportamiento                                                                                                                                                                            |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Uso normal                            | WebSocket en directo                                                                                                                                                                      |
+| Página cerca de su presupuesto diario | Los visitantes nuevos reciben **snapshot por polling** (`/api/p/:slug/snapshot`, caché de 60 s) y la recepción se desactiva                                                               |
+| Demasiados sockets en una página      | Los nuevos pasan a polling; los existentes siguen                                                                                                                                         |
+| Cuota diaria de la cuenta agotada     | Las rutas del Worker responden 429. Quien ya tenía la página abierta la conserva y ve "no se ha podido cargar" al reintentar; las visitas nuevas no entran hasta las 00:00 UTC (ADR 0025) |
+| Simulación                            | No depende del servidor: funciona aunque la API no responda, si la config está en caché                                                                                                   |
 
 La implementación y los umbrales concretos llegan en los hitos M5 y M8. Este documento se
 ampliará entonces con los valores y cómo vigilarlos (`wrangler tail` y las analíticas del

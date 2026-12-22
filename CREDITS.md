@@ -12,8 +12,11 @@ por código en `packages/engine` y forman parte del proyecto (MIT).
 
 ## Tipografía
 
-- **Outfit** (se autoalojará en el MVP), de Rodrigo Fuenzalida, bajo
-  [SIL Open Font License 1.1](https://openfontlicense.org).
+- **Outfit**, de Rodrigo Fuenzalida y The Outfit Project Authors, bajo
+  [SIL Open Font License 1.1](apps/web/src/fonts/OFL.txt). Se sirve recortada a los
+  caracteres latinos y en WOFF2. Original: `ofl/outfit/Outfit[wght].ttf` de
+  [google/fonts](https://github.com/google/fonts), SHA-256
+  `fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade`.
 
 ## Marca
 

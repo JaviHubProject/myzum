@@ -80,5 +80,5 @@ for (const [file, cfg] of loaded) {
   console.log(
     `✔ ${basename(file)} → ${cfg.slug} (revisión ${revision}${created ? ', página nueva' : ''})`,
   );
-  console.log(`  ${new URL(`/api/p/${cfg.slug}`, base).href}`);
+  console.log(`  ${new URL(`/p/${cfg.slug}`, base).href}`);
 }
