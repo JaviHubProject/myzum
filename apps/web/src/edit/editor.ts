@@ -6,7 +6,7 @@ import type { LiveView } from '../cards-view.ts';
 import { h, saveFile } from '../dom.ts';
 import { STRINGS } from '../i18n.ts';
 import { applyTheme, palette } from '../theme.ts';
-import { deleteAccount, saveDraft, sendCv } from './api.ts';
+import { deleteAccount, loadOutgoing, publish, saveDraft, sendCv } from './api.ts';
 import type { CvInfo, Issue, Loaded } from './api.ts';
 import { arrange, History, previewOf, starter } from './draft.ts';
 import type { Draft } from './draft.ts';
@@ -20,6 +20,8 @@ export interface EditorOptions {
   locale: Locale;
   user: User;
   local: boolean;
+  /** Desde aquí también se publica: solo en el editor de tu equipo. */
+  publish: boolean;
   calm: boolean;
   loaded: Loaded;
   onLocale: () => Locale;
@@ -35,8 +37,10 @@ export function editorView(o: EditorOptions): LiveView {
   let saved = JSON.stringify(draft);
   let dirty = o.loaded.config === null;
   let saving = false;
+  let publishing = false;
   let place: Place = { at: 'home', tab: 'buildings' };
   let waiting = 0;
+  let closed = false;
   const history = new History();
   const form = new Form();
   const album = new Album(palette(draft.page.theme).accent);
@@ -61,6 +65,7 @@ export function editorView(o: EditorOptions): LiveView {
   });
   const undo = button('', back, 'undo');
   const save = button('', () => void store(), 'save');
+  const out = button('', () => void show(), 'publish');
   const see = h('a', { class: 'see', href: '/' });
   const lang = button('', () => {
     locale = o.onLocale();
@@ -79,6 +84,8 @@ export function editorView(o: EditorOptions): LiveView {
     undo.replaceChildren(s.undo);
     save.replaceChildren(saving ? s.saving : s.save);
     see.replaceChildren(s.see);
+    out.replaceChildren(s.publish.button);
+    out.disabled = saving || publishing;
     see.hidden = slug === null;
     if (slug !== null) see.setAttribute('href', `/p/${slug}`);
     undo.disabled = history.empty;
@@ -167,8 +174,9 @@ export function editorView(o: EditorOptions): LiveView {
     dropAccount: () => void dropAccount(),
   });
 
-  async function store(): Promise<void> {
-    if (saving) return;
+  /** Devuelve si ha quedado todo guardado. */
+  async function store(): Promise<boolean> {
+    if (saving) return false;
     saving = true;
     form.quiet();
     dress();
@@ -190,6 +198,58 @@ export function editorView(o: EditorOptions): LiveView {
         complain([{ path: 'page.slug', code: '' }], s.fail.slug_unavailable);
       } else if (result.issues.length) complain(result.issues);
     }
+    dress();
+    return result.ok && !dirty;
+  }
+
+  /** Enseña todo lo que se va a poder leer y, solo si se acepta, lo publica. */
+  async function show(): Promise<void> {
+    if (dirty && !(await store())) return;
+    const what = await loadOutgoing();
+    if (!what) return say(s.publish.failed);
+    if (what.current && what.state === 'idle') return say(s.publish.same);
+    const box = h(
+      'dialog',
+      { class: 'edit-publish', 'aria-labelledby': 'publicar-titulo' },
+      h('h2', { id: 'publicar-titulo' }, s.publish.title),
+      h('p', { class: 'hint' }, s.publish.hint),
+      what.contacts ? h('p', { class: 'warn' }, s.publish.contacts) : null,
+      h('ul', { class: 'outgoing' }, ...what.text.map((line) => h('li', {}, line))),
+      h(
+        'div',
+        { class: 'row' },
+        button(
+          s.publish.go,
+          () => {
+            box.close();
+            void launch(what.revision);
+          },
+          'save',
+        ),
+        button(s.publish.cancel, () => box.close()),
+      ),
+    );
+    box.addEventListener('close', () => {
+      box.remove();
+      out.focus();
+    });
+    el.append(box);
+    box.showModal();
+  }
+
+  async function launch(shown: number): Promise<void> {
+    publishing = true;
+    dress();
+    say(s.publish.working);
+    let state = (await publish(o.user, shown)) ? 'working' : 'failed';
+    // Si el servicio se reinicia a mitad, deja de contestar un momento: se espera, no se da por malo.
+    for (let tries = 0; state === 'working' && tries < 200; tries++) {
+      await new Promise((next) => setTimeout(next, 2000));
+      if (closed) return;
+      state = (await loadOutgoing())?.state ?? 'working';
+    }
+    publishing = false;
+    say(state === 'idle' ? s.publish.done : s.publish.failed);
     dress();
   }
 
@@ -271,6 +331,7 @@ export function editorView(o: EditorOptions): LiveView {
     el,
     start: () => {
       top.append(h('span', { class: 'brand' }, BRAND), status, lang, undo, see, save);
+      if (o.publish) top.append(out);
       el.append(scene.el, top, panel);
       dress();
       render();
@@ -281,6 +342,7 @@ export function editorView(o: EditorOptions): LiveView {
       preview(0);
     },
     stop: () => {
+      closed = true;
       clearTimeout(waiting);
       watch.disconnect();
       removeEventListener('beforeunload', guard);

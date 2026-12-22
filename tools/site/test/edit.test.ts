@@ -165,6 +165,42 @@ describe('editor en tu equipo', () => {
     expect((await call('/cv/ada/cv.pdf')).status).toBe(404);
   });
 
+  it('sin quien publique, no hay nada que publicar', async () => {
+    expect(await json('/api/me')).toMatchObject({ publish: false });
+    expect((await call('/api/my/publish')).status).toBe(404);
+  });
+
+  it('enseña todo lo que saldrá y publica esa versión, no otra', async () => {
+    let starts = 0;
+    let state: 'idle' | 'working' = 'idle';
+    writeFileSync(file, DEMO.replace(/^( +)name: .*/m, '$1name: Llámame al 600 123 456'));
+    editor = createEditor(file, dist, {
+      state: () => state,
+      current: () => false,
+      start: () => {
+        starts++;
+        state = 'working';
+      },
+    });
+    const what = await json<{ revision: number; text: string[]; contacts: boolean }>(
+      '/api/my/publish',
+    );
+    expect(what.contacts).toBe(true);
+    expect(what.text.join('\n')).toContain('600 123 456');
+    const post = async (headers: Record<string, string>) =>
+      (await call('/api/my/publish', { method: 'POST', headers })).status;
+    const token = await csrf();
+    const good = { Origin: ORIGIN, 'X-Myzum-CSRF': token, 'If-Match': `"${what.revision}"` };
+    expect(await post({ ...good, Origin: 'http://malo.example' })).toBe(403);
+    expect(await post({ ...good, 'X-Myzum-CSRF': 'x' })).toBe(403);
+    expect(await post({ ...good, 'If-Match': '"1"' })).toBe(409);
+    expect(starts).toBe(0);
+    expect(await post(good)).toBe(202);
+    // Un doble clic no publica dos veces.
+    expect(await post(good)).toBe(202);
+    expect(starts).toBe(1);
+  });
+
   it('la vista de visita usa la proyección pública', async () => {
     const { config } = await json<Mine>('/api/my/page');
     const page = await json<Record<string, unknown>>(`/api/p/${config.page.slug}`);

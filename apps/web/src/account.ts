@@ -11,6 +11,8 @@ export interface Me {
   user: User | null;
   /** El editor de tu propio equipo: guarda en un archivo, sin cuenta ni GitHub (ADR 0032). */
   local?: boolean;
+  /** Ese editor también puede publicar (ADR 0033). */
+  publish?: boolean;
 }
 
 /** Null si no se ha podido saber. */

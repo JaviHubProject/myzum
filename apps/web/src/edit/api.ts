@@ -1,3 +1,4 @@
+import { loadMe } from '../account.ts';
 import type { User } from '../account.ts';
 import type { Draft } from './draft.ts';
 
@@ -27,6 +28,26 @@ export type Saved =
 
 const WHY = ['invalid', 'slug_unavailable', 'stale', 'signed_out'] as const;
 
+/**
+ * Pide algo que cambia datos. Si el editor de tu equipo se ha actualizado y ha vuelto a arrancar, su
+ * token es otro: se vuelve a leer y se repite una vez, para no perder lo que se estaba editando.
+ */
+async function send(
+  user: User,
+  path: string,
+  init: RequestInit & { headers?: Record<string, string> },
+  get: typeof fetch,
+): Promise<Response> {
+  const once = () =>
+    get(path, { ...init, headers: { ...init.headers, 'X-Myzum-CSRF': user.csrf } });
+  const res = await once();
+  if (res.status !== 403) return res;
+  const again = (await loadMe(get))?.user;
+  if (!again || again.login !== user.login || again.csrf === user.csrf) return res;
+  user.csrf = again.csrf;
+  return once();
+}
+
 /** Null si no se ha podido leer. */
 export async function loadDraft(get: typeof fetch = fetch): Promise<Loaded | null> {
   try {
@@ -45,15 +66,9 @@ export async function saveDraft(
   get: typeof fetch = fetch,
 ): Promise<Saved> {
   try {
-    const res = await get('/api/my/page', {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'If-Match': `"${revision}"`,
-        'X-Myzum-CSRF': user.csrf,
-      },
-      body: JSON.stringify(draft),
-    });
+    const headers = { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` };
+    const init = { method: 'PUT', headers, body: JSON.stringify(draft) };
+    const res = await send(user, '/api/my/page', init, get);
     const body = (await res.json()) as { revision?: number; error?: string; issues?: Issue[] };
     if (res.ok && body.revision !== undefined) return { ok: true, revision: body.revision };
     const why = WHY.find((w) => w === body.error) ?? 'error';
@@ -70,11 +85,9 @@ export async function sendCv(
   get: typeof fetch = fetch,
 ): Promise<{ ok: true; cvFile: CvInfo | null } | { ok: false; why: string | null }> {
   try {
-    const res = await get('/api/my/cv', {
-      method: file ? 'PUT' : 'DELETE',
-      headers: { 'Content-Type': 'application/pdf', 'X-Myzum-CSRF': user.csrf },
-      body: file,
-    });
+    const headers = { 'Content-Type': 'application/pdf' };
+    const init = { method: file ? 'PUT' : 'DELETE', headers, body: file };
+    const res = await send(user, '/api/my/cv', init, get);
     const body = (await res.json()) as { cvFile?: CvInfo | null; why?: string };
     return res.ok
       ? { ok: true, cvFile: body.cvFile ?? null }
@@ -87,8 +100,40 @@ export async function sendCv(
 /** Borra la cuenta y todo lo suyo. */
 export async function deleteAccount(user: User, get: typeof fetch = fetch): Promise<boolean> {
   try {
-    const headers = { 'X-Myzum-CSRF': user.csrf };
-    return (await get('/api/my/account', { method: 'DELETE', headers })).status === 204;
+    return (await send(user, '/api/my/account', { method: 'DELETE' }, get)).status === 204;
+  } catch {
+    return false;
+  }
+}
+
+/** Lo que se va a publicar y cómo va. */
+export interface Outgoing {
+  revision: number;
+  state: 'idle' | 'working' | 'failed';
+  /** Ya está publicado tal cual. */
+  current: boolean;
+  text: string[];
+  contacts: boolean;
+}
+
+export async function loadOutgoing(get: typeof fetch = fetch): Promise<Outgoing | null> {
+  try {
+    const res = await get('/api/my/publish', { headers: { Accept: 'application/json' } });
+    return res.ok ? ((await res.json()) as Outgoing) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Publica la versión que se ha enseñado, y ninguna otra. */
+export async function publish(
+  user: User,
+  revision: number,
+  get: typeof fetch = fetch,
+): Promise<boolean> {
+  try {
+    const init = { method: 'POST', headers: { 'If-Match': `"${revision}"` } };
+    return (await send(user, '/api/my/publish', init, get)).status === 202;
   } catch {
     return false;
   }

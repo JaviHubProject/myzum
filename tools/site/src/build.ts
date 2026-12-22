@@ -87,4 +87,4 @@ for (const file of files) {
   }
 }
 // La primera, por orden de nombre de archivo, es la portada. La usa site:deploy.
-writeFileSync(join(ROOT, 'apps/web/.site.json'), JSON.stringify({ home: slugs[0] }));
+writeFileSync(join(ROOT, 'apps/web/.site.json'), JSON.stringify({ home: slugs[0], files }));

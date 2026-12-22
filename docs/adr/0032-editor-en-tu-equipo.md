@@ -28,7 +28,7 @@ plataforma (`/api/me`, `/api/my/page`, ADR 0030), así que en la web no hay dos 
 - **No se pierde nada:** el editor firma lo que escribe con su huella. Si al guardar el archivo no
   es el suyo, es que lo has tocado a mano, y se guarda aparte con la fecha (`.a-mano-…`). La versión
   anterior queda en `.anterior`; la del PDF, también. Se escribe entero o nada, y si ha cambiado por otro lado no se pisa.
-- **No publica.** Eso sigue siendo `pnpm site:deploy`, que enseña todo y pregunta.
+- **Guardar no publica.** Publicar es otro paso, que enseña todo y pregunta (ADR 0033).
 
 El PDF del CV se sube aquí y pasa por lo mismo que al publicar (ADR 0031). En la plataforma aún no
 se puede: hay que decidir dónde guardarlo y cómo pintarlo sin Poppler.
@@ -44,7 +44,7 @@ se puede: hay que decidir dónde guardarlo y cómo pintarlo sin Poppler.
 
 - **Esperar a la plataforma:** deja sin editor a quien ya tiene su web publicada.
 - **Escuchar en la red de casa:** más cómodo, pero obliga a inventar otra autenticación.
-- **Un botón "Publicar":** publicar algo personal desde una petición web merece su propia decisión.
+- **Un botón "Publicar":** se dejó para su propia decisión, el ADR 0033.
 
 ## Tests que la verifican
 

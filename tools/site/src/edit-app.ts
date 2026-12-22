@@ -14,13 +14,14 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
+import { contactsIn } from '@myzum/shared';
 import { createBase, NO_STORE } from '../../../apps/worker/src/base.ts';
 import type { BaseEnv } from '../../../apps/worker/src/base.ts';
 import { parseConfigInput } from '../../../apps/worker/src/page/config-input.ts';
 import { loadConfig, toYaml } from '../../dev-seed/src/seed.ts';
 import { documentOf, drawPages, MAX_PDF_BYTES, readDocument } from './document.ts';
 import type { Document } from './document.ts';
-import { buildPage } from './pages.ts';
+import { buildPage, printable, publicText } from './pages.ts';
 
 export const HOST = 'localhost:8788';
 const ORIGIN = `http://${HOST}`;
@@ -88,8 +89,17 @@ function openCv(pdf: string): Cv | { why: string } | null {
   }
 }
 
+/** Quien publica lo que se edita. Sin él, el editor solo guarda. */
+export interface Publisher {
+  /** Cómo va lo último que se pidió. */
+  state: () => 'idle' | 'working' | 'failed';
+  /** Lo guardado es lo mismo que hay publicado. */
+  current: () => boolean;
+  start: () => void;
+}
+
 /** `file` es el `.myzum.yaml` que se edita; `dist`, la web compilada. */
-export function createEditor(file: string, dist: string) {
+export function createEditor(file: string, dist: string, publisher?: Publisher) {
   const env = { ASSETS: assetsOf(dist), ALLOWED_HOSTS: HOST };
   const csrf = randomBytes(32).toString('hex');
   const pdf = documentOf(file);
@@ -135,7 +145,8 @@ export function createEditor(file: string, dist: string) {
   app.get('/api/me', (c) => {
     const { loaded } = read();
     const user = loaded.ok ? { login: loaded.ownerLogin, csrf, slug: loaded.slug } : null;
-    return c.json({ canSignIn: false, user, local: true }, 200, NO_STORE);
+    const publish = publisher !== undefined;
+    return c.json({ canSignIn: false, user, local: true, publish }, 200, NO_STORE);
   });
   app.get('/api/my/page', (c) => {
     const { revision, loaded } = read();
@@ -159,6 +170,31 @@ export function createEditor(file: string, dist: string) {
     copyFileSync(file, `${file}.anterior`);
     renameSync(beside(file, yaml), file);
     return c.json({ revision: revisionOf(yaml) }, 200, NO_STORE);
+  });
+
+  /** Todo lo que se va a poder leer en internet, para enseñarlo antes de publicar (T45). */
+  const outgoing = (): string[] => {
+    const built = buildPage(readFileSync(file, 'utf8'));
+    if (!built.ok) return [];
+    const inPdf = cv && 'doc' in cv ? cv.doc.text.split(/[\n\f]/) : [];
+    return [...publicText(built.page), ...inPdf].map(printable).filter((line) => line.trim());
+  };
+  app.get('/api/my/publish', (c) => {
+    if (!publisher) return c.notFound();
+    const { revision } = read();
+    const text = outgoing();
+    const contacts = text.some((line) => contactsIn(line).length > 0);
+    const [state, current] = [publisher.state(), publisher.current()];
+    return c.json({ revision, state, current, text, contacts }, 200, NO_STORE);
+  });
+  app.post('/api/my/publish', (c) => {
+    if (!publisher) return c.notFound();
+    // Se publica justo lo que se ha enseñado: si ha cambiado entre medias, se vuelve a enseñar.
+    if (c.req.header('If-Match') !== `"${read().revision}"`) {
+      return c.json({ error: 'stale' }, 409, NO_STORE);
+    }
+    if (publisher.state() !== 'working') publisher.start();
+    return c.json({ state: 'working' }, 202, NO_STORE);
   });
 
   app.put('/api/my/cv', async (c) => {

@@ -51,6 +51,52 @@
   background: var(--accent);
 }
 
+.edit-publish {
+  width: min(42rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.6rem;
+  border: 0;
+  border-radius: 1.2rem;
+  color: var(--panel-ink);
+  background: var(--panel);
+}
+
+.edit-publish[open] {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  gap: 1rem;
+}
+
+.edit-publish::backdrop {
+  background: #050a18b3;
+}
+
+.edit-publish .row {
+  grid-row: 5;
+}
+
+.edit-publish .outgoing {
+  grid-row: 4;
+  overflow-y: auto;
+  padding: 0.8rem 1rem;
+  border-radius: 0.8rem;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  background: #ffffff12;
+}
+
+.edit-publish .outgoing li {
+  padding: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
+
+.edit-publish .save {
+  border-color: transparent;
+  font-weight: 700;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
 .edit button:disabled {
   opacity: 0.55;
   cursor: default;
@@ -109,13 +155,15 @@
   font-weight: 650;
 }
 
-.edit-panel .hint {
+.edit-panel .hint,
+.edit-publish .hint {
   font-size: 0.9rem;
   line-height: 1.4;
   color: var(--panel-mute);
 }
 
-.edit-panel .warn {
+.edit-panel .warn,
+.edit-publish .warn {
   padding: 0.7rem 0.9rem;
   border-radius: 0.7rem;
   font-size: 0.95rem;

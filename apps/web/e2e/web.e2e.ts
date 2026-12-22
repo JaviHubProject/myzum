@@ -395,6 +395,39 @@ describe('visita', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 
+  it('en tu equipo, publicar enseña antes todo lo que saldrá', async () => {
+    const { page } = await editor();
+    await page.route('**/api/me', (route) => {
+      const user = { login: 'ada', csrf: 'x', slug: 'ada' };
+      return route.fulfill({ json: { canSignIn: false, user, local: true, publish: true } });
+    });
+    let state = 'idle';
+    const posted: (string | undefined)[] = [];
+    await page.route('**/api/my/publish', (route) => {
+      if (route.request().method() === 'POST') {
+        posted.push(route.request().headers()['if-match']);
+        state = 'idle';
+        return route.fulfill({ status: 202, json: { state: 'working' } });
+      }
+      const text = ['Ada Demo', 'ada@example.com'];
+      return route.fulfill({
+        json: { revision: 7, state, current: posted.length > 0, text, contacts: true },
+      });
+    });
+    await page.reload();
+    await page.click('.edit-top .publish');
+    expect(await text(page, 'dialog[open]')).toContain('ada@example.com');
+    expect(await text(page, 'dialog[open] .warn')).toContain('Lo verá cualquiera');
+    await page.click('dialog[open] >> text=Todavía no');
+    expect(posted).toEqual([]);
+    await page.click('.edit-top .publish');
+    await page.click('dialog[open] >> text=Publicar en internet');
+    await page.waitForSelector('.edit-status >> text=Ya se ve en tu web');
+    expect(posted).toEqual(['"7"']);
+    await page.click('.edit-top .publish');
+    await page.waitForSelector('.edit-status >> text=ya está al día');
+  });
+
   it('sin haber entrado, el editor lleva a la portada', async () => {
     const page = await visit(`${ORIGIN}/editar`);
     await page.waitForSelector('.home');

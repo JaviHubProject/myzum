@@ -16,6 +16,7 @@ import { parseArgs } from 'node:util';
 import { pageSlug } from '@myzum/shared';
 import { isSafeHost } from '../../../apps/worker/src/security/host.ts';
 import { hostFrom } from './pages.ts';
+import { Approved } from './release.ts';
 
 const WORKER = fileURLToPath(new URL('../../../apps/worker/', import.meta.url));
 const SITE = fileURLToPath(new URL('../../../apps/web/.site.json', import.meta.url));
@@ -35,7 +36,10 @@ const stop = (why: string): never => {
   process.exit(1);
 };
 
-const { home } = JSON.parse(readFileSync(SITE, 'utf8')) as { home?: unknown };
+const { home, files } = JSON.parse(readFileSync(SITE, 'utf8')) as {
+  home?: unknown;
+  files?: string[];
+};
 const slug = pageSlug.safeParse(home);
 if (!slug.success) stop('Falta la portada: ejecuta antes `pnpm site:build`.');
 const slugText = slug.success ? slug.data : '';
@@ -106,6 +110,11 @@ else {
     );
   }
   writeFileSync(HOST, `${host}\n`);
+  // Quien ha dicho que sí a esto lo ha dado por bueno: las próximas mejoras de Myzum saldrán con lo
+  // mismo, aunque después se empiece a cambiar otra cosa (ADR 0033).
+  const approved = new Approved();
+  const own = (files ?? []).filter((f) => !f.startsWith(approved.dir));
+  if (own.length) approved.set(own);
   const url = `https://${host}/`;
   // Cloudflare tarda unos segundos en repartir la versión nueva.
   for (let i = 0; i < 20; i++) {
