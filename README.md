@@ -134,13 +134,12 @@ node tools/site/src/edit.ts        # y abre http://localhost:8788
 Solo escucha en el equipo donde lo lanzas. Desde otro, antes: `ssh -L 8788:127.0.0.1:8788
 usuario@equipo` (ADR 0032).
 
-El editor tiene un botón **Publicar**, que te enseña antes todo lo que saldrá. Para no volver a usar
-comandos, déjalo como servicio: tendrás el editor siempre abierto, y las mejoras de Myzum llegarán
-solas a tu web cuando hayan pasado la CI ([ADR 0033](docs/adr/0033-actualizacion-automatica.md)).
+Para no volver a usar comandos, déjalo como servicio: el editor siempre abierto, con un botón
+**Publicar** que te enseña antes todo lo que saldrá, y las mejoras de Myzum puestas solas en tu web
+cuando han pasado la CI ([ADR 0033](docs/adr/0033-actualizacion-automatica.md)). Una sola vez:
 
 ```bash
-node tools/site/src/edit.ts --unit > ~/myzum.service       # con tu usuario
-install -m 644 /home/<usuario>/myzum.service /etc/systemd/system/ && systemctl enable --now myzum   # como root
+node tools/site/src/auto.ts --install     # con tu usuario; te dice la orden que falta, como root
 ```
 
 Para que el proyector enseñe tu CV, deja el PDF como `local/mi-portfolio.cv.pdf` (necesita

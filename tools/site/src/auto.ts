@@ -18,7 +18,7 @@ import { unitOf } from './unit.ts';
 import { repoOf, update } from './updates.ts';
 
 const EVERY = 5 * 60_000;
-const say = (text: string) => console.log(printable(text));
+const say = (text: string) => console.log(text.split('\n').map(printable).join('\n    '));
 const stop = (why: string): never => {
   console.error(`✖ ${why}`);
   process.exit(1);

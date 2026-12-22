@@ -13,26 +13,32 @@ automático (2026-12-22, en el chat).
 
 ## Decisión
 
-Un servicio de systemd en el equipo que ya publica. Se instala una vez y hace tres cosas.
+Un servicio de systemd en el equipo que ya publica. Se prepara una vez con
+`node tools/site/src/auto.ts --install` y hace tres cosas, todas desde **su propia copia del código**
+(`~/.local/state/myzum/codigo`), que nadie más toca. Lo que se haga en la copia de trabajo ni le
+afecta ni sale a internet.
 
-**1. Tiene el editor siempre abierto** (ADR 0032), también solo en `127.0.0.1`.
+**1. Tiene el editor siempre abierto** (ADR 0032), también solo en `127.0.0.1`. Si no puede abrirse,
+las actualizaciones siguen: quizá traigan el arreglo.
 
 **2. Trae las mejoras cada cinco minutos y las pone en la web.** Solo si se cumple todo:
 
-- Es un commit de `main`, y se avanza únicamente hacia delante.
-- La CI ha pasado **para ese commit exacto**: cada comprobación necesaria, por su nombre, en verde y
-  hecha por GitHub Actions. Una que falte o que no se conozca cuenta como "todavía no".
-- El commit lleva la firma de GitHub, que es la que pone al fusionar un PR.
-- La copia del equipo está en `main` y sin cambios a medias. Si no, no se toca.
+- Es `refs/heads/main`, por su nombre completo (una etiqueta llamada `main` no cuela otra cosa), y la
+  API de GitHub dice que `main` es ese mismo commit.
+- Se ha fusionado en GitHub (`web-flow`) y lleva su firma.
+- `ci.yml` y `codeql.yml` han terminado bien **para ese commit y por el push a `main`**. Lo que haya
+  pasado en un PR no cuenta: su autor puede haber cambiado los workflows.
+- Contiene la versión anterior: si alguien reescribe `main`, se para.
 - Se instala con `--frozen-lockfile` y con las reglas del ADR 0008.
 
-Si falla, la web sigue con la versión anterior. A la tercera se deja hasta que haya otro commit.
+Si falla, la web sigue con la versión anterior y se vuelve a intentar esperando cada vez más, hasta
+seis horas. Una versión nueva no espera por los fallos de la anterior.
 
-**3. Publica lo tuyo con un botón, y solo así.** El botón enseña todo lo que se va a poder leer,
-también el texto del PDF, y avisa de correos y teléfonos. Al aceptar, se guarda una copia de lo que
-se ha enseñado. **Todas las publicaciones salen de esa copia**, también las de las mejoras: guardar
-no publica, y una actualización nunca saca a internet un cambio a medias. `pnpm site:deploy` sigue
-funcionando y también deja esa copia.
+**3. Publica lo tuyo con un botón, y solo así.** Enseña todo lo que se va a poder leer, también el
+texto del PDF; dice si hay PDF y si no se le puede leer, y avisa de correos y teléfonos. **Salen los
+bytes que se han enseñado**, aunque los archivos cambien antes de aceptar. Cuando han salido bien se
+apuntan como publicados, y de ahí parten las mejoras: guardar no publica, y una actualización nunca
+saca un cambio a medias. `pnpm site:deploy` sigue funcionando y apunta lo mismo.
 
 El servicio corre con el usuario de siempre, nunca como root, y usa su sesión de `wrangler login`.
 Myzum sigue sin ver ninguna credencial.
@@ -58,7 +64,7 @@ Myzum sigue sin ver ninguna credencial.
 
 ## Tests que la verifican
 
-- `tools/site/test/auto.test.ts`: CI, firma, ramas, cambios a medias, reintentos y copia aprobada,
-  con repositorios de git de verdad; y que el servicio no admite órdenes añadidas.
-- `tools/site/test/edit.test.ts`: origen, token y versión al publicar.
+- `tools/site/test/auto.test.ts`: CI, firma, etiqueta trampa, historia reescrita, reintentos y
+  procesos colgados, con repositorios de git de verdad; y que el servicio no admite órdenes añadidas.
+- `tools/site/test/edit.test.ts`: origen, token y que se publica lo enseñado.
 - `apps/web/e2e/web.e2e.ts`: sin aceptar, no se publica.
