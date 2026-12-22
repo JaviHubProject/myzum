@@ -67,6 +67,42 @@ export async function slugOfAccount(db: D1Database, account: AccountId): Promise
   return db.prepare('SELECT slug FROM pages WHERE account_id = ?').bind(account).first('slug');
 }
 
+/** La página de una cuenta. La cuenta sale siempre de una sesión (ADR 0001). */
+export async function pageOfAccount(
+  db: D1Database,
+  account: AccountId,
+): Promise<{ id: PageId; slug: string } | null> {
+  const row = await db
+    .prepare('SELECT id, slug FROM pages WHERE account_id = ?')
+    .bind(account)
+    .first<{ id: string; slug: string }>();
+  return row && { id: pageIdSchema.parse(row.id), slug: row.slug };
+}
+
+/** Cambia la dirección de la página de una cuenta. La anterior queda libre. */
+export async function renamePage(
+  db: D1Database,
+  account: AccountId,
+  rawSlug: string,
+): Promise<void> {
+  const slug = pageSlug.safeParse(rawSlug);
+  if (!slug.success) throw new SlugUnavailableError('slug no disponible');
+  try {
+    await db
+      .prepare('UPDATE pages SET slug = ? WHERE account_id = ?')
+      .bind(slug.data, account)
+      .run();
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new SlugUnavailableError('slug no disponible');
+    throw err;
+  }
+}
+
+/** Borra la cuenta y, en cascada, su página del índice y todas sus sesiones. */
+export async function deleteAccount(db: D1Database, account: AccountId): Promise<void> {
+  await db.prepare('DELETE FROM accounts WHERE id = ?').bind(account).run();
+}
+
 /**
  * Crea la página de una cuenta. El slug pasa por `pageSlug` (formato y lista de
  * reservados) y la base de datos repite la comprobación de formato y unicidad.
