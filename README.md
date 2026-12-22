@@ -109,6 +109,22 @@ La página de ejemplo está en <http://localhost:8787/p/ada-demo>. Para entrar e
 3D hacen falta los modelos (arriba); sin ellos, Myzum ofrece el modo texto. `pnpm seed` sin argumentos
 carga tus propias configs de `local/`.
 
+## Publicar tu portfolio (gratis)
+
+Con una cuenta gratuita de Cloudflare, sin base de datos ni tarjeta
+([ADR 0027](docs/adr/0027-sitio-personal-sin-base-de-datos.md)):
+
+```bash
+cp examples/demo.myzum.yaml local/mi-portfolio.myzum.yaml   # y pon tus proyectos
+pnpm assets:build                                           # modelos 3D, solo la primera vez
+pnpm site:login                                             # tu sesión de Cloudflare
+pnpm site:deploy                                            # enseña qué se publica y pregunta
+```
+
+Si la cuenta es nueva, entra antes una vez en Cloudflare → Workers & Pages para que te dé tu
+subdominio. Queda en `https://portfolio.<tu-subdominio>.workers.dev`. Para cambiar algo, edita el archivo y
+repite `pnpm site:deploy`. Con `pnpm site:deploy --dry-run` se comprueba todo sin subir nada.
+
 ## Seguridad y privacidad
 
 Son parte del producto, no un añadido:

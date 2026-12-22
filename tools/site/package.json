@@ -1,0 +1,18 @@
+{
+  "name": "@myzum/site",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Sitio personal: publica local/*.myzum.yaml sin base de datos (ADR 0027).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node src/build.ts",
+    "deploy": "node src/deploy.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@myzum/dev-seed": "workspace:*",
+    "@myzum/shared": "workspace:*",
+    "@myzum/worker": "workspace:*"
+  }
+}

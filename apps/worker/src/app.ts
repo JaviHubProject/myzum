@@ -47,8 +47,17 @@ const SHELL_HEADERS = {
 /** La respuesta 404 genérica: la misma para cualquier cosa que no exista o no se revele. */
 export const notFound = (c: Context) => c.json<ErrorBody>({ error: 'not_found' }, 404, NO_STORE);
 
-export function createApp() {
-  const app = new Hono<{ Bindings: Env; Variables: { host: string } }>();
+/** Lo que necesita cualquier Myzum, tenga o no base de datos (ADR 0027). */
+export type BaseEnv = Pick<Env, 'ASSETS' | 'ALLOWED_HOSTS' | 'HSTS_HOST'>;
+
+/**
+ * Cabeceras, lista blanca de Host, tope de cuerpo, HTML y errores: igual en todos. `shells` da
+ * los HTML que se prueban para un slug, por orden; la plataforma usa siempre el genérico.
+ */
+export function createBase<E extends BaseEnv>(
+  shells: (slug: string) => readonly string[] = () => ['/index.html'],
+) {
+  const app = new Hono<{ Bindings: E; Variables: { host: string } }>();
 
   // 1. Cabeceras de seguridad en TODAS las respuestas, también 404, 421 y 500.
   // 2. Lista blanca de Host: lo que no está, 421 antes de tocar ninguna ruta.
@@ -87,19 +96,11 @@ export function createApp() {
   // existe, así que no puede revelarlo. Los datos los pide el navegador a /api/p/:slug.
   // Respuesta nueva: de los estáticos solo se copia el cuerpo, ninguna cabecera.
   app.get('/p/:slug', async (c) => {
-    const shell = await c.env.ASSETS.fetch(new URL('/index.html', c.req.url));
-    if (!shell.ok || !shell.body) throw new Error('falta la web compilada');
-    return c.body(shell.body, 200, SHELL_HEADERS);
-  });
-
-  // Página pública. Slug inexistente, reservado o inválido, página sin config o con una
-  // config que ya no vale: la MISMA respuesta que cualquier ruta desconocida. Solo lee.
-  // El modo de visita lo decide el servidor; ningún parámetro del cliente lo cambia.
-  app.get('/api/p/:slug', async (c) => {
-    const id = await pageIdBySlug(c.env.DB, c.req.param('slug'));
-    const page = id && (await pageStub(c.env, id).getPublicPage());
-    if (!page) return notFound(c);
-    return c.json(page, 200, PUBLIC_PAGE_CACHE);
+    for (const path of shells(c.req.param('slug'))) {
+      const shell = await c.env.ASSETS.fetch(new URL(path, c.req.url));
+      if (shell.ok && shell.body) return c.body(shell.body, 200, SHELL_HEADERS);
+    }
+    throw new Error('falta la web compilada');
   });
 
   app.notFound(notFound);
@@ -109,6 +110,23 @@ export function createApp() {
     // Solo el tipo de error: el mensaje puede contener datos o secretos (regla 8).
     console.error('unhandled_error', { errorId, name: err.name });
     return c.json<ErrorBody>({ error: 'internal', errorId }, 500, NO_STORE);
+  });
+
+  return app;
+}
+
+/** La plataforma completa: páginas en Durable Objects, con su índice en D1. */
+export function createApp() {
+  const app = createBase<Env>();
+
+  // Página pública. Slug inexistente, reservado o inválido, página sin config o con una
+  // config que ya no vale: la MISMA respuesta que cualquier ruta desconocida. Solo lee.
+  // El modo de visita lo decide el servidor; ningún parámetro del cliente lo cambia.
+  app.get('/api/p/:slug', async (c) => {
+    const id = await pageIdBySlug(c.env.DB, c.req.param('slug'));
+    const page = id && (await pageStub(c.env, id).getPublicPage());
+    if (!page) return notFound(c);
+    return c.json(page, 200, PUBLIC_PAGE_CACHE);
   });
 
   return app;

@@ -1,0 +1,53 @@
+/**
+ * `pnpm site:build [archivo…]`: escribe en la web compilada las páginas de tus
+ * `local/*.myzum.yaml`, o de los archivos que le pases. No sube nada.
+ */
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildPage, withPreview } from './pages.ts';
+
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const DIST = join(ROOT, 'apps/web/dist');
+// Fuera de /assets/: así pasan por el Worker, con su lista de Host y su caché (ADR 0025).
+const PAGES = join(DIST, 'pages');
+const INDEX = join(DIST, 'index.html');
+
+const stop = (why: string): never => {
+  console.error(`✖ ${why}`);
+  process.exit(1);
+};
+
+const args = process.argv.slice(2);
+const files = args.length
+  ? args.map((f) => resolve(process.env['INIT_CWD'] ?? process.cwd(), f))
+  : readdirSync(join(ROOT, 'local'))
+      .filter((f) => f.endsWith('.myzum.yaml'))
+      .sort()
+      .map((f) => join(ROOT, 'local', f));
+if (!files.length) stop('No hay ningún local/*.myzum.yaml (ver local/README.md).');
+if (!existsSync(INDEX)) stop('Falta la web compilada: usa `pnpm site:build`.');
+if (!existsSync(join(DIST, 'assets/kenney/web-app/furniture.glb'))) {
+  stop('Faltan los modelos 3D: `pnpm assets:build` (ver docs/assets.md).');
+}
+
+rmSync(PAGES, { recursive: true, force: true });
+mkdirSync(PAGES, { recursive: true });
+const shell = readFileSync(INDEX, 'utf8');
+const slugs: string[] = [];
+for (const file of files) {
+  const built = buildPage(readFileSync(file, 'utf8'));
+  if (!built.ok) stop(`${basename(file)}:\n    ${built.issues.join('\n    ')}`);
+  else {
+    const { slug } = built.page.page;
+    if (slugs.includes(slug)) stop(`${basename(file)}: el slug "${slug}" está repetido.`);
+    slugs.push(slug);
+    writeFileSync(join(PAGES, `${slug}.json`), JSON.stringify(built.page));
+    writeFileSync(join(PAGES, `${slug}.html`), withPreview(shell, built.page));
+    console.log(`✔ /p/${slug}, modo ${built.page.mode}`);
+    for (const p of built.page.projects) console.log(`    ${p.name}`);
+    if (built.hidden) console.log(`    (${built.hidden} ocultos: no se publican)`);
+  }
+}
+// La primera, por orden de nombre de archivo, es la portada. La usa site:deploy.
+writeFileSync(join(ROOT, 'apps/web/.site.json'), JSON.stringify({ home: slugs[0] }));
