@@ -14,16 +14,17 @@ alertas). Los visitantes solo miran, en uno de tres modos que decide el servidor
 sintéticos generados en el navegador). La seguridad, la privacidad y el aislamiento entre
 usuarios son parte del producto, que además sirve de portfolio DevSecOps del autor.
 
-**Estado real del código:** hay backend y contratos, pero todavía no hay interfaz.
+**Estado real del código** (al día el 2026-12-22): hay interfaz completa con datos propios y
+actividad inventada; faltan los eventos reales, el login y las visitas en directo.
 
-| Pieza                | Estado                                                                                                                                                         |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/shared`    | Hecho (M1 y M3 PR 1): config versionada v1 con migraciones, eventos, ids, modos, snapshot por modo, visitante y mensajes WS                                    |
-| `packages/engine`    | `core/` (M1): rejilla, A\*, PRNG con semilla, FSM de agentes, reacciones, reparto de salas y el preset web-app. `three/` (M4a): la ciudad y las oficinas en 3D |
-| `apps/worker`        | Hecho M2: Hono, cabeceras y CSP, lista blanca de Host, índice D1, `PageDO` con SQLite, `GET /api/p/:slug` y punto de entrada de desarrollo para la siembra     |
-| `apps/web`           | M4a, PRs 1 a 4: página pública, ciudad, tarjetas, oficina en 3D y modo texto                                                                                   |
-| `packages/simulator` | **Vacío** (`export {}`)                                                                                                                                        |
-| `tools/`             | `assets` (descarga verificada, build y licencias), `dev-seed` (siembra local) y `repo-checks` (Trojan Source y pareja `wrangler`/`workers-types`)              |
+| Pieza                | Estado                                                                                                                                                                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/shared`    | Hecho (M1 y M3 PR 1): config versionada v1 con migraciones, eventos, ids, modos, snapshot por modo, visitante y mensajes WS                                                                                                         |
+| `packages/engine`    | `core/` (M1): rejilla, A\*, PRNG con semilla, FSM de agentes, reacciones, reparto de salas y el preset web-app. `three/` (M4a): la ciudad y las oficinas en 3D                                                                      |
+| `apps/worker`        | Hecho M2: Hono, cabeceras y CSP, lista blanca de Host, índice D1, `PageDO` con SQLite, `GET /api/p/:slug` y punto de entrada de desarrollo para la siembra. Además, el sitio personal sin base de datos (`site-entry.ts`, ADR 0027) |
+| `apps/web`           | Hecho (M4a, M4b y M3a): ciudad, tarjetas, oficina en 3D, modo texto, enlaces y simulación                                                                                                                                           |
+| `packages/simulator` | Hecho (M3a): cinco historias con semilla, solo en el navegador                                                                                                                                                                      |
+| `tools/`             | `assets` (descarga verificada, build y licencias), `dev-seed` (siembra local) y `repo-checks` (Trojan Source y pareja `wrangler`/`workers-types`); `site` (publicar el sitio personal)                                              |
 
 Unas 2.500 líneas de TypeScript de producto. Hitos: Fase 0, M1 y M2 cerrados; M3 en curso
 con #21 y #22 fusionados y en pausa por la adopción.
@@ -34,7 +35,7 @@ con #21 y #22 fusionados y en pausa por la adopción.
   workspaces `apps/*`, `packages/*` y `tools/*`).
 - **Backend:** Cloudflare Workers (plan Free) con Hono 4, Durable Objects con SQLite (uno
   por página) y D1 (índice global). Wrangler 4.
-- **Frontend (previsto):** Vite + TS sin framework, DOM/CSS para el hub y Three.js solo en
+- **Frontend:** Vite + TS sin framework, DOM/CSS para el hub y Three.js solo en
   las oficinas, con import dinámico.
 - **Validación:** zod en `packages/shared`.
 - **Comandos:** `pnpm check` (lint, formato, tipos, tests, licencias de assets y
@@ -50,8 +51,8 @@ con #21 y #22 fusionados y en pausa por la adopción.
 - **Cubren:** esquemas y migraciones de config, snapshot por modo, visitante y WS; A\*,
   agentes y presets; cabeceras, Host, D1, `PageDO`, ruta pública con sus canarios, siembra
   (incluido un test del bundle de producción) y las herramientas de `tools/`.
-- **Sin tests:** `apps/web` y `packages/simulator`, porque están vacíos. No se mide
-  cobertura.
+- **Desde M4a:** `apps/web` y `packages/simulator` tienen tests, y `pnpm test:e2e` recorre la
+  web en un navegador. No se mide cobertura.
 - **Práctica del equipo:** los tests clave se validan con mutación (se mete el fallo a
   propósito).
 

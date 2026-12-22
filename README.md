@@ -23,18 +23,20 @@ _Datos de ejemplo. Los muebles y los personajes son de [Kenney](https://kenney.n
 
 ## Estado
 
-**Fase 0 (cimientos), M1 y M2 terminados** ([resumen de M2](docs/m2-resumen.md)). Siguiente: M3.
+**Ya se puede usar para publicar tu portfolio:** la ciudad, las oficinas en 3D, las tarjetas, el
+modo texto y la simulación funcionan, y se despliega gratis con un comando. Los eventos reales de
+GitHub, el login y las visitas en directo todavía no están: llegan con M5, M6 y M7.
 
-| Hito | Contenido                                                                       |
-| ---- | ------------------------------------------------------------------------------- |
-| M1   | `shared` (esquemas) y `engine/core` (rejilla, A\*, máquina de estados, presets) |
-| M2   | Worker, D1 y `PageDO`, con cabeceras de seguridad y CSP                         |
-| M3   | Proyecciones por modo, simulador y tests de canarios                            |
-| M4   | Hub, oficina web-app, panel Lens, modo texto, i18n, filtro pixel                |
-| M5   | WebSockets, tickets, enlaces compartidos y "ver como visitante"                 |
-| M6   | Login con GitHub, GitHub App, webhooks y sincronización inicial                 |
-| M7   | Recepción básica (visitantes anónimos y emotes)                                 |
-| M8   | Presupuesto de rendimiento, releases (SBOM y SLSA) y docs                       |
+| Hito | Contenido                                                                       | Estado                                    |
+| ---- | ------------------------------------------------------------------------------- | ----------------------------------------- |
+| M1   | `shared` (esquemas) y `engine/core` (rejilla, A\*, máquina de estados, presets) | Hecho                                     |
+| M2   | Worker, D1 y `PageDO`, con cabeceras de seguridad y CSP                         | Hecho                                     |
+| M3   | Proyecciones por modo, simulador y tests de canarios                            | A medias: simulación hecha                |
+| M4   | Hub, oficina web-app, panel Lens, modo texto, i18n, filtro pixel                | A medias: falta el panel Lens y el filtro |
+| M5   | WebSockets, tickets, enlaces compartidos y "ver como visitante"                 | Pendiente                                 |
+| M6   | Login con GitHub, GitHub App, webhooks y sincronización inicial                 | Pendiente                                 |
+| M7   | Recepción básica (visitantes anónimos y emotes)                                 | Pendiente                                 |
+| M8   | Presupuesto de rendimiento, releases (SBOM y SLSA) y docs                       | Pendiente                                 |
 
 Después: Fase 1.5 (editor visual, YAML, export y borrado de cuenta, nombres de
 visitante) y la hoja de ruta de las Fases 2 a 4.
@@ -89,7 +91,7 @@ pnpm check          # lint + formato + tipos + tests + licencias de assets
 pnpm test:e2e       # la web en un Chrome de verdad, con la CSP de producción
 ```
 
-Modelos 3D (opcional en la Fase 0, imprescindible para las oficinas): coloca los zips de
+Modelos 3D (imprescindibles para las oficinas): coloca los zips de
 Kenney en `vendor/kenney/` (ver [docs/assets.md](docs/assets.md)) y ejecuta:
 
 ```bash
@@ -117,7 +119,7 @@ Con una cuenta gratuita de Cloudflare, sin base de datos ni tarjeta
 ```bash
 cp examples/demo.myzum.yaml local/mi-portfolio.myzum.yaml   # y pon tus proyectos
 pnpm assets:build                                           # modelos 3D, solo la primera vez
-pnpm site:login                                             # tu sesión de Cloudflare
+pnpm site:login                                             # tu sesión de Cloudflare (sin navegador en el equipo: añade --device)
 pnpm site:deploy                                            # enseña qué se publica y pregunta
 ```
 
@@ -146,8 +148,7 @@ Son parte del producto, no un añadido:
 
 Más detalle en [SECURITY.md](SECURITY.md) y [THREAT_MODEL.md](THREAT_MODEL.md).
 
-Este proyecto se desarrolla en un contenedor aislado, con un token de GitHub limitado a
-este repositorio.
+Este proyecto se desarrolla en un contenedor aislado.
 
 ## Documentación
 
