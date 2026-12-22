@@ -1,0 +1,13 @@
+# Lo que Cloudflare sirve sin pasar por el Worker (ADR 0025). El HTML nunca entra aquí:
+# siempre sale del Worker, con la CSP del ADR 0010.
+/assets/*
+  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'
+  Cross-Origin-Resource-Policy: same-origin
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+
+# Nombres con hash del contenido. Un día y no para siempre: Cloudflare pone estas cabeceras
+# también en los 404, y un navegador recordaría durante un año que falta un archivo.
+/assets/app/*
+  Cache-Control: public, max-age=86400

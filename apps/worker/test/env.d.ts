@@ -6,6 +6,7 @@ declare global {
     interface Env {
       DB: D1Database;
       PAGE: DurableObjectNamespace<PageDO>;
+      ASSETS: Fetcher;
       TEST_MIGRATIONS: D1Migration[];
     }
   }
