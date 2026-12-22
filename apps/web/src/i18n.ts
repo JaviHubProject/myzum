@@ -1,10 +1,21 @@
 import type { AgentRole, Locale, LocalizedText, VisitorMode } from '@myzum/shared';
+import type { View } from './header.ts';
 
 interface Strings {
   projects: string;
   skip: string;
   pageOf: (name: string) => string;
+  view: string;
+  views: Record<View, string>;
+  visitMode: string;
+  modeName: Record<VisitorMode, string>;
+  /** Qué enseña cada modo. */
   mode: Record<VisitorMode, string>;
+  size: (rooms: number, agents: number) => string;
+  tip: string;
+  tipOne: string;
+  pause: string;
+  resume: string;
   roles: Record<AgentRole, string>;
   commonRoom: string;
   emptyRoom: string;
@@ -20,6 +31,16 @@ export const STRINGS: Record<Locale, Strings> = {
     projects: 'Proyectos',
     skip: 'Ir a los proyectos',
     pageOf: (name) => `Página de ${name}`,
+    view: 'Vista',
+    views: { cards: 'Tarjetas', text: 'Texto' },
+    visitMode: 'Cuánto detalle quieres ver',
+    modeName: { full: 'Completo', safe: 'Seguro', sim: 'Simulación' },
+    size: (rooms, agents) =>
+      `${rooms} ${rooms === 1 ? 'sala' : 'salas'}, ${agents} ${agents === 1 ? 'agente' : 'agentes'}`,
+    tip: 'Arrastra para girar o inclinar. Pulsa la tarjeta de delante para abrirla.',
+    tipOne: 'Pulsa la tarjeta para abrirla.',
+    pause: 'Parar el giro',
+    resume: 'Volver a girar',
     mode: {
       full: 'Modo completo: ves lo que su dueño ha decidido enseñar.',
       safe: 'Modo seguro: no se enseñan autores, ramas ni alertas.',
@@ -52,6 +73,16 @@ export const STRINGS: Record<Locale, Strings> = {
     projects: 'Projects',
     skip: 'Skip to projects',
     pageOf: (name) => `${name}’s page`,
+    view: 'View',
+    views: { cards: 'Cards', text: 'Text' },
+    visitMode: 'How much detail you want to see',
+    modeName: { full: 'Full', safe: 'Safe', sim: 'Simulation' },
+    size: (rooms, agents) =>
+      `${rooms} ${rooms === 1 ? 'room' : 'rooms'}, ${agents} ${agents === 1 ? 'agent' : 'agents'}`,
+    tip: 'Drag to spin or tilt. Press the front card to open it.',
+    tipOne: 'Press the card to open it.',
+    pause: 'Stop spinning',
+    resume: 'Spin again',
     mode: {
       full: 'Full mode: you see what the owner chose to show.',
       safe: 'Safe mode: no authors, branches or alerts are shown.',

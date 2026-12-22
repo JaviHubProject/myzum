@@ -21,7 +21,7 @@ usuarios son parte del producto, que además sirve de portfolio DevSecOps del au
 | `packages/shared`    | Hecho (M1 y M3 PR 1): config versionada v1 con migraciones, eventos, ids, modos, snapshot por modo, visitante y mensajes WS                                |
 | `packages/engine`    | Solo `core/` (M1): rejilla, A\*, PRNG con semilla, FSM de agentes, reacciones y el preset web-app. **No existen `three/` ni `hub/`**                       |
 | `apps/worker`        | Hecho M2: Hono, cabeceras y CSP, lista blanca de Host, índice D1, `PageDO` con SQLite, `GET /api/p/:slug` y punto de entrada de desarrollo para la siembra |
-| `apps/web`           | M4a, PR 1: Vite, carga de la página pública y modo texto completo. Sin 3D todavía                                                                          |
+| `apps/web`           | M4a, PRs 1 y 2: carga de la página pública, vista de tarjetas y modo texto. Sin 3D todavía                                                                 |
 | `packages/simulator` | **Vacío** (`export {}`)                                                                                                                                    |
 | `tools/`             | `assets` (descarga verificada, build y licencias), `dev-seed` (siembra local) y `repo-checks` (Trojan Source y pareja `wrangler`/`workers-types`)          |
 

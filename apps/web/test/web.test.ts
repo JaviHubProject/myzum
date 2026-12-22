@@ -28,8 +28,7 @@ const pageWith = (projects: PublicProject[], mode: PublicPage['mode'] = 'safe'):
   },
   projects,
 });
-const render = (data: PublicPage, locale: 'es' | 'en' = 'es', onLocale = () => undefined) =>
-  asFake(textView(data, locale, onLocale));
+const render = (data: PublicPage, locale: 'es' | 'en' = 'es') => asFake(textView(data, locale));
 
 describe('h()', () => {
   it('deja el texto hostil como texto', () => {
@@ -121,7 +120,7 @@ describe('officeOf', () => {
 describe('modo texto', () => {
   it('cuenta todo: título, modo, proyectos, salas y agentes', () => {
     const el = render(pageWith([project(), project({ id: 'notas', name: 'Notas' })]));
-    for (const s of ['Los proyectos de Ada', 'Ada Demo', 'Modo seguro', 'Tienda', 'Notas']) {
+    for (const s of ['Los proyectos de Ada', 'Ada Demo', 'Tienda', 'Notas']) {
       expect(el.text, s).toContain(s);
     }
     expect(el.text).toContain('Kai, CI/CD');
@@ -130,16 +129,6 @@ describe('modo texto', () => {
     expect(render(pageWith([alone])).text).toContain('Backend Sin agente asignado');
     expect(el.all((e) => e.tag === 'h1')).toHaveLength(1);
     expect(el.all((e) => e.tag === 'h2').map((e) => e.text)).toEqual(['Tienda', 'Notas']);
-  });
-
-  it.each([
-    ['full', 'Modo completo'],
-    ['safe', 'Modo seguro'],
-    ['sim', 'Modo simulación'],
-  ] as const)('explica el modo %s que asignó el servidor', (mode, label) => {
-    const text = render(pageWith([], mode)).text;
-    expect(text).toContain(label);
-    expect(text.match(/Modo \w+/g)).toHaveLength(1);
   });
 
   it('todos los enlaces llevan a un id que existe, aunque el id imite uno de la web', () => {
@@ -161,12 +150,8 @@ describe('modo texto', () => {
     expect([summary.text, summary.attrs['lang']]).toEqual(['Una tienda.', 'es']);
   });
 
-  it('el botón de idioma avisa; sin proyectos y sin oficina, lo dice', () => {
-    const onLocale = vi.fn(() => undefined);
-    const el = render(pageWith([project({ preset: 'game' })]), 'es', onLocale);
-    el.all((e) => e.tag === 'button')[0]!.listeners['click']!();
-    expect(onLocale).toHaveBeenCalledOnce();
-    expect(el.text).toContain('todavía no está construido');
+  it('sin proyectos y sin oficina, lo dice', () => {
+    expect(render(pageWith([project({ preset: 'game' })])).text).toContain('no está construido');
     expect(render(pageWith([])).text).toContain('Aún no hay proyectos públicos');
   });
 
