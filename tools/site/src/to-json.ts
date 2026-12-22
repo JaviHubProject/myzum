@@ -3,11 +3,16 @@
  * JSON, que es lo que importa el editor (ADR 0030). No sube nada.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../../dev-seed/src/seed.ts';
 
+/** Solo ahí: git ignora esa carpeta, y el archivo lleva datos personales. */
+const LOCAL = fileURLToPath(new URL('../../../local', import.meta.url));
+
 const [file] = process.argv.slice(2);
-if (!file || !/\.ya?ml$/.test(file)) {
+const inLocal = !relative(LOCAL, resolve(file ?? '')).startsWith('..');
+if (!file || !inLocal || !/\.ya?ml$/.test(file)) {
   console.error('✖ Uso: node tools/site/src/to-json.ts local/<nombre>.myzum.yaml');
   process.exit(1);
 }
@@ -17,5 +22,7 @@ if (!loaded.ok) {
   process.exit(1);
 }
 const out = file.replace(/\.ya?ml$/, '.json');
-writeFileSync(resolve(out), `${JSON.stringify(JSON.parse(loaded.json), null, 2)}\n`);
+writeFileSync(resolve(out), `${JSON.stringify(JSON.parse(loaded.json), null, 2)}\n`, {
+  flag: 'wx',
+});
 console.log(`✔ ${out}`);

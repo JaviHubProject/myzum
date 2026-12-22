@@ -18,6 +18,11 @@ export class SlugUnavailableError extends Error {
   override readonly name = 'SlugUnavailableError';
 }
 
+/** Dos primeros guardados a la vez: el segundo se encuentra la página hecha. */
+export class PageExistsError extends Error {
+  override readonly name = 'PageExistsError';
+}
+
 export class InvalidInputError extends Error {
   override readonly name = 'InvalidInputError';
 }
@@ -79,28 +84,41 @@ export async function pageOfAccount(
   return row && { id: pageIdSchema.parse(row.id), slug: row.slug };
 }
 
-/** Cambia la dirección de la página de una cuenta. La anterior queda libre. */
+/**
+ * Cambia la dirección de la página de una cuenta, solo si sigue siendo `from`. Devuelve si lo ha
+ * hecho: si no, otra petición la ha cambiado antes. La anterior queda libre.
+ */
 export async function renamePage(
   db: D1Database,
   account: AccountId,
+  from: string,
   rawSlug: string,
-): Promise<void> {
+): Promise<boolean> {
   const slug = pageSlug.safeParse(rawSlug);
   if (!slug.success) throw new SlugUnavailableError('slug no disponible');
   try {
-    await db
-      .prepare('UPDATE pages SET slug = ? WHERE account_id = ?')
-      .bind(slug.data, account)
+    const { meta } = await db
+      .prepare('UPDATE pages SET slug = ? WHERE account_id = ? AND slug = ?')
+      .bind(slug.data, account, from)
       .run();
+    return meta.changes > 0;
   } catch (err) {
     if (isUniqueViolation(err)) throw new SlugUnavailableError('slug no disponible');
     throw err;
   }
 }
 
-/** Borra la cuenta y, en cascada, su página del índice y todas sus sesiones. */
-export async function deleteAccount(db: D1Database, account: AccountId): Promise<void> {
-  await db.prepare('DELETE FROM accounts WHERE id = ?').bind(account).run();
+/**
+ * Borra la cuenta, su página del índice y todas sus sesiones. Devuelve la página que tenía justo
+ * en ese momento, que pudo nacer mientras se borraba.
+ */
+export async function deleteAccount(db: D1Database, account: AccountId): Promise<PageId | null> {
+  const [pages] = await db.batch<{ id: string }>([
+    db.prepare('DELETE FROM pages WHERE account_id = ? RETURNING id').bind(account),
+    db.prepare('DELETE FROM accounts WHERE id = ?').bind(account),
+  ]);
+  const id = pageIdSchema.safeParse(pages?.results[0]?.id);
+  return id.success ? id.data : null;
 }
 
 /**
@@ -123,6 +141,9 @@ export async function createPage(
       .bind(id, accountId, slug.data, now)
       .run();
   } catch (err) {
+    if (err instanceof Error && err.message.includes('pages.account_id')) {
+      throw new PageExistsError('la cuenta ya tiene página');
+    }
     if (isUniqueViolation(err)) throw new SlugUnavailableError('slug no disponible');
     throw err;
   }

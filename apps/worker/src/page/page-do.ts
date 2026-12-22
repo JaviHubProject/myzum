@@ -7,7 +7,7 @@ import { projectPublicPage } from './public-page.ts';
 
 export type PutConfigResult =
   | { ok: true; schemaVersion: number; revision: number }
-  | { ok: false; error: ConfigInputError | 'stale'; issues?: ConfigIssue[] };
+  | { ok: false; error: ConfigInputError | 'stale' | 'erased'; issues?: ConfigIssue[] };
 
 /**
  * Una página Myzum (ADR 0001). Solo conoce su propio almacenamiento: ningún método recibe
@@ -38,6 +38,7 @@ export class PageDO extends DurableObject<Env> {
   putConfig(raw: string, expected?: number): Promise<PutConfigResult> {
     const input = parseConfigInput(raw);
     if (!input.ok) return Promise.resolve(input);
+    if (this.hasTable('erased')) return Promise.resolve({ ok: false, error: 'erased' });
     // Sin esperas hasta escribir: el DO atiende de una en una y nadie se cuela en medio.
     if (expected !== undefined && this.readRevision() !== expected) {
       return Promise.resolve({ ok: false, error: 'stale' });
@@ -75,9 +76,13 @@ export class PageDO extends DurableObject<Env> {
     return Promise.resolve({ revision: this.readRevision(), config: this.readConfig() });
   }
 
-  /** Borra todo lo que guarda la página, sin vuelta atrás. */
+  /**
+   * Borra todo lo que guarda la página, sin vuelta atrás. Queda una tabla vacía como marca: un
+   * guardado que ya estuviera en camino no puede devolverle la vida.
+   */
   async erase(): Promise<void> {
     await this.ctx.storage.deleteAll();
+    this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS erased (id INTEGER PRIMARY KEY) STRICT');
   }
 
   /** Vista pública de la página (solo lectura). null si no hay nada publicable. */
@@ -90,16 +95,16 @@ export class PageDO extends DurableObject<Env> {
   }
 
   /** Solo SELECT: preguntar no crea la tabla. */
-  private hasTable(): boolean {
+  private hasTable(name: 'config' | 'erased'): boolean {
     return (
       this.ctx.storage.sql
-        .exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'config'")
+        .exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", name)
         .toArray().length > 0
     );
   }
 
   private readRevision(): number {
-    if (!this.hasTable()) return 0;
+    if (!this.hasTable('config')) return 0;
     const [row] = this.ctx.storage.sql
       .exec<{ revision: number }>('SELECT revision FROM config WHERE id = 1')
       .toArray();
@@ -107,7 +112,7 @@ export class PageDO extends DurableObject<Env> {
   }
 
   private readConfig(): PageConfig | null {
-    if (!this.hasTable()) return null;
+    if (!this.hasTable('config')) return null;
     const rows = this.ctx.storage.sql
       .exec<{ json: string }>('SELECT json FROM config WHERE id = 1')
       .toArray();

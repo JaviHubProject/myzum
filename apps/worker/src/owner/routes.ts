@@ -8,11 +8,12 @@ import type { Session } from '../auth/session.ts';
 import {
   createPage,
   deleteAccount,
+  PageExistsError,
   pageOfAccount,
   renamePage,
   SlugUnavailableError,
 } from '../db/index.ts';
-import { parseConfigInput } from '../page/config-input.ts';
+import { byteLength, MAX_CONFIG_BYTES, parseConfigInput } from '../page/config-input.ts';
 import type { ConfigIssue } from '../page/config-input.ts';
 import { pageStub } from '../page/page-stub.ts';
 
@@ -44,7 +45,13 @@ export function addOwnerRoutes(app: App): void {
     if (!session) return c.json<ErrorBody>({ error: 'signed_out' }, 401, NO_STORE);
     const page = await pageOfAccount(c.env.DB, session.accountId);
     const saved = page && (await pageStub(c.env, page.id).getForOwner());
-    return c.json({ revision: saved?.revision ?? 0, config: saved?.config ?? null }, 200, NO_STORE);
+    // La dirección buena es la del índice, que es por la que se entra.
+    const config = page &&
+      saved?.config && {
+        ...saved.config,
+        page: { ...saved.config.page, slug: page.slug },
+      };
+    return c.json({ revision: saved?.revision ?? 0, config: config ?? null }, 200, NO_STORE);
   });
 
   app.put('/api/my/page', async (c) => {
@@ -64,9 +71,11 @@ export function addOwnerRoutes(app: App): void {
     const owner = await ownerOf(c);
     if (owner instanceof Response) return owner;
     const page = await pageOfAccount(c.env.DB, owner.accountId);
-    // Primero el contenido: si algo falla después, se puede repetir.
+    // Primero el contenido: si algo falla después, se puede repetir. Y si la página ha nacido
+    // mientras tanto, el índice dice cuál es.
     if (page) await pageStub(c.env, page.id).erase();
-    await deleteAccount(c.env.DB, owner.accountId);
+    const late = await deleteAccount(c.env.DB, owner.accountId);
+    if (late && late !== page?.id) await pageStub(c.env, late).erase();
     deleteCookie(c, SESSION_COOKIE, SESSION_CLEAR);
     return c.body(null, 204, NO_STORE);
   });
@@ -79,6 +88,8 @@ async function save(c: Ctx, owner: Session, revision: number, config: Config): P
   const { slug } = config.page;
   // El nombre de GitHub lo pone la sesión, diga lo que diga el archivo.
   const json = JSON.stringify({ ...config, page: { ...config.page, ownerLogin: owner.login } });
+  // Los valores por defecto ocupan: se mide lo que se va a guardar, antes de tocar nada.
+  if (byteLength(json) > MAX_CONFIG_BYTES) return refuse(c, { error: 'invalid' }, 400);
   const page = await pageOfAccount(DB, owner.accountId);
   try {
     if (!page) {
@@ -92,11 +103,15 @@ async function save(c: Ctx, owner: Session, revision: number, config: Config): P
     // Cambia de dirección: antes se mira que nadie haya guardado entre medias.
     const current = await stub.getForOwner();
     if ((current?.revision ?? 0) !== revision) return refuse(c, { error: 'stale' }, 409);
-    await renamePage(DB, owner.accountId, slug);
+    if (!(await renamePage(DB, owner.accountId, page.slug, slug))) {
+      return refuse(c, { error: 'stale' }, 409);
+    }
     const result = await stub.putConfig(json, revision);
-    if (!result.ok) await renamePage(DB, owner.accountId, page.slug);
+    // Vuelta atrás, solo si la dirección sigue siendo la que ha puesto esta petición.
+    if (!result.ok) await renamePage(DB, owner.accountId, slug, page.slug).catch(() => false);
     return done(c, result);
   } catch (err) {
+    if (err instanceof PageExistsError) return refuse(c, { error: 'stale' }, 409);
     if (err instanceof SlugUnavailableError) return refuse(c, { error: 'slug_unavailable' }, 409);
     throw err;
   }
@@ -105,6 +120,7 @@ async function save(c: Ctx, owner: Session, revision: number, config: Config): P
 type Saved = { ok: true; revision: number } | { ok: false; error: string; issues?: ConfigIssue[] };
 function done(c: Ctx, result: Saved): Response {
   if (result.ok) return c.json({ revision: result.revision }, 200, NO_STORE);
-  if (result.error === 'stale') return refuse(c, { error: 'stale' }, 409);
+  if (result.error === 'stale' || result.error === 'erased')
+    return refuse(c, { error: 'stale' }, 409);
   return refuse(c, { error: 'invalid', ...(result.issues && { issues: result.issues }) }, 400);
 }

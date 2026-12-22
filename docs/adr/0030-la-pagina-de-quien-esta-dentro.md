@@ -19,9 +19,12 @@ borren el trabajo entre ellas.
   se ha editado (`If-Match`). Si alguien ha guardado entre medias, 409 y no se toca nada.
 - El nombre de usuario de GitHub lo pone la sesión, diga lo que diga el archivo.
 - Un fallo de validación devuelve dónde está y de qué tipo es, nunca lo escrito. Una dirección
-  ocupada y una reservada dan la misma respuesta.
+  ocupada dice solo que no está disponible; las reservadas son una lista pública.
 - **Borrar la cuenta borra de verdad:** el Durable Object, la fila del índice y todas las sesiones.
-  No hay papelera.
+  No hay papelera. En el Durable Object queda una marca vacía, sin datos de nadie, para que un
+  guardado que ya estuviera en camino no lo devuelva a la vida.
+- **La dirección buena es la del índice.** Cambiarla es un paso condicionado a la que había: de dos
+  cambios a la vez gana uno y el otro recibe un 409.
 - **Llevarse los datos** es descargar la misma config que se edita, en JSON. JSON es YAML válido,
   así que el archivo sirve tal cual para el sitio personal (ADR 0027).
 

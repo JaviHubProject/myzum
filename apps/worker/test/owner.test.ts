@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
-import { pageId } from '@myzum/shared';
+import { accountId, pageId } from '@myzum/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { renamePage } from '../src/db/index.ts';
 import { pageStub } from '../src/page/page-stub.ts';
 import { BASE, Browser, ours, person } from './browser.ts';
 import { validConfig } from './fixtures.ts';
@@ -65,6 +66,38 @@ describe('mi página', () => {
     }
   });
 
+  it('lo que crece por encima del tope no llega a ocupar una dirección', async () => {
+    const config = configFor('demasiado');
+    const big = { ...config, projects: [] as unknown[] };
+    const filler = 'あ'.repeat(390);
+    // Mide poco escrito así, y más con sus valores por defecto.
+    for (let i = 0; i < 50; i++) {
+      big.projects.push({
+        ...config.projects[0]!,
+        id: `p-${i}`,
+        summary: { es: filler, en: filler },
+        rooms: Array.from({ length: 12 }, (_, r) => ({
+          id: `r-${r}`,
+          kind: 'backend',
+          name: { es: 'あ'.repeat(40), en: 'あ'.repeat(40) },
+        })),
+        sources: Array.from({ length: 5 }, () => ({
+          connector: 'github',
+          repoId: 1,
+          repoVisibility: 'public',
+        })),
+      });
+    }
+    let raw = JSON.stringify(big);
+    while (new TextEncoder().encode(raw).length > 256 * 1024) {
+      big.projects.pop();
+      raw = JSON.stringify(big);
+    }
+    // Bea aún no tiene página: tampoco se le crea una vacía.
+    expect((await put(bea, raw, 0)).status).toBe(400);
+    expect((await bea.me()).user?.slug).toBeNull();
+  });
+
   it('dice dónde está el fallo, sin devolver lo escrito', async () => {
     const config = configFor('ciudad-ada');
     config.projects[0]!.name = 'CANARY<img src=x>'.repeat(9);
@@ -102,6 +135,19 @@ describe('aislamiento entre dos dueños (T1)', () => {
       const body: unknown = await res.json();
       expect(body, path).toEqual(res.ok ? { revision: 0, config: null } : { error: 'not_found' });
     }
+    // Tampoco escribiendo: los ids ajenos se ignoran y cada uno toca lo suyo.
+    const ids = `pageId=${row!.id}&accountId=${row!.account_id}&slug=ada-nueva`;
+    const foreign = { 'X-Page-Id': row!.id, 'X-Account-Id': row!.account_id };
+    const headers = { ...(await ours(bea)), ...foreign, 'If-Match': '"0"' };
+    const body = JSON.stringify(configFor('de-paso', 'De Bea'));
+    const wrote = await bea.go(`/api/my/page?${ids}`, { method: 'PUT', headers, body });
+    expect(await wrote.json()).toEqual({ revision: 1 });
+    expect(await load(ada)).toEqual(before);
+    const gone = await bea.go(`/api/my/account?${ids}`, { method: 'DELETE', headers });
+    expect(gone.status).toBe(204);
+    expect(await load(ada)).toEqual(before);
+    expect((await visit('ada-nueva')).status).toBe(200);
+    bea = await person(42, 'bea');
     // Pedir la dirección de otro no se la quita.
     for (const revision of [0, before.revision]) {
       const taken = await put(bea, configFor('ada-nueva', 'Robada'), revision);
@@ -121,8 +167,68 @@ describe('aislamiento entre dos dueños (T1)', () => {
     });
     expect(await load(ada)).toEqual(before);
     expect((await load(bea)).config?.page).toMatchObject({ slug: 'ciudad-bea', ownerLogin: 'bea' });
-    // Reservada u ocupada: la misma respuesta.
-    expect((await put(bea, configFor('ciudad-bea'), 1)).status).toBe(200);
+    // Una reservada tampoco se puede.
+    expect(await put(bea, configFor('admin'), 1)).toMatchObject({
+      status: 400,
+      body: { issues: [{ path: 'page.slug' }] },
+    });
+    expect((await load(bea)).revision).toBe(1);
+  });
+});
+
+describe('peticiones a la vez', () => {
+  const slugOf = async (b: Browser) => (await b.me()).user?.slug;
+
+  it('dos cambios de dirección: gana uno, y lo guardado y la dirección coinciden', async () => {
+    const start = await load(bea);
+    const results = await Promise.all(
+      ['bea-uno', 'bea-dos'].map((s) => put(bea, configFor(s, s), start.revision)),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const won = results[0]!.status === 200 ? 'bea-uno' : 'bea-dos';
+    expect(await slugOf(bea)).toBe(won);
+    expect((await load(bea)).config?.page).toMatchObject({ slug: won, title: { es: won } });
+    expect((await visit(won)).status).toBe(200);
+  });
+
+  it('cambiar la dirección exige que siga siendo la de antes', async () => {
+    const me = await env.DB.prepare('SELECT id FROM accounts WHERE github_user_id = 42').first(
+      'id',
+    );
+    const account = accountId.parse(me);
+    const now = (await slugOf(bea))!;
+    expect(await renamePage(env.DB, account, 'otra-de-antes', 'bea-tres')).toBe(false);
+    expect(await slugOf(bea)).toBe(now);
+    expect(await renamePage(env.DB, account, now, 'bea-tres')).toBe(true);
+    // La del índice manda, aunque lo guardado diga otra.
+    expect((await load(bea)).config?.page['slug']).toBe('bea-tres');
+    const seen = (await (await visit('bea-tres')).json()) as { page: { slug: string } };
+    expect(seen.page.slug).toBe('bea-tres');
+  });
+
+  it('dos primeros guardados: uno crea la página y el otro se entera', async () => {
+    const cleo = await person(41, 'ada');
+    await cleo.go('/api/my/account', { method: 'DELETE', headers: await ours(cleo) });
+    ada = await person(41, 'ada');
+    const both = await Promise.all(['ada-uno', 'ada-dos'].map((s) => put(ada, configFor(s), 0)));
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(both.find((r) => r.status === 409)?.body).toEqual({ error: 'stale' });
+    const { revision } = await load(ada);
+    expect((await put(ada, configFor('ada-nueva'), revision)).status).toBe(200);
+  });
+
+  it('un guardado en camino no revive una página borrada', async () => {
+    const id = pageId.parse(
+      await env.DB.prepare("SELECT id FROM pages WHERE slug = 'bea-tres'").first('id'),
+    );
+    const stub = pageStub(env, id);
+    await stub.erase();
+    expect(await stub.putConfig(JSON.stringify(configFor('bea-tres')), 0)).toEqual({
+      ok: false,
+      error: 'erased',
+    });
+    expect(await stub.getForOwner()).toEqual({ revision: 0, config: null });
+    expect(await stub.getPublicPage()).toBeNull();
   });
 });
 

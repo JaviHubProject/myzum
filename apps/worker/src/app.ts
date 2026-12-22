@@ -149,7 +149,9 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
     const id = await pageIdBySlug(c.env.DB, c.req.param('slug'));
     const page = id && (await pageStub(c.env, id).getPublicPage());
     if (!page) return notFound(c);
-    return c.json(page, 200, PUBLIC_PAGE_CACHE);
+    // La dirección, la del índice: es por la que se ha entrado.
+    const { slug } = c.req.param();
+    return c.json({ ...page, page: { ...page.page, slug } }, 200, PUBLIC_PAGE_CACHE);
   });
 
   return app;
