@@ -1,6 +1,6 @@
 # Modelo de amenazas de Myzum
 
-- **Versión:** 0.1 (Fase 0, antes del MVP). Se actualiza en cada hito que toque una
+- **Versión:** 0.2 (cierre de M4a, M4b y M3a, antes del MVP). Se actualiza en cada hito que toque una
   frontera de confianza.
 - **Método:** STRIDE por componente. Las mitigaciones enlazan con su ADR y con el test o
   el control de CI que las verifica. "Planificado" indica el hito en que se implementa.
@@ -11,6 +11,10 @@ Myzum es una plataforma multi-tenant sobre Cloudflare Workers Free: un Worker, u
 Object SQLite por página (`PageDO`), una base D1 como índice global y una GitHub App que
 envía webhooks. Los visitantes, anónimos o identificados, ven las páginas en tiempo real
 en tres modos: **completo**, **seguro** y **simulación**.
+
+Hay una segunda forma de desplegarlo, el **sitio personal** (ADR 0027): un Worker sin D1, sin
+Durable Objects, sin secretos y sin rutas de escritura, que sirve páginas ya proyectadas en el
+equipo de su dueño. Sus amenazas propias están en 5.12.
 
 Supuestos:
 
@@ -50,14 +54,14 @@ Supuestos:
 ## 4. Fronteras de confianza
 
 ```
- Navegador ─(1)─▶ Static assets (Cloudflare, sin Worker)
+ Navegador ─(1)─▶ /assets/* (Cloudflare, sin Worker; públicos e iguales para todos)
      │
-     ├─(2) HTTPS /api, /auth ─▶ Worker ─(4)─▶ D1 (índice global)
-     │                            │
-     └─(3) WSS /ws?ticket ───────┐│(5)
-                                 ▼▼
-                               PageDO (uno por página, SQLite propio)
-                                 ▲
+     ├─(2) HTTPS HTML, /api, /auth ─▶ Worker ─(4)─▶ D1 (índice global)
+     │                                  │
+     └─(3) WSS /ws?ticket ─────────────┐│(5)
+                                       ▼▼
+                                     PageDO (uno por página, SQLite propio)
+                                       ▲
  GitHub ─(6) POST /webhooks ─▶ Worker (HMAC) ─┘
  Worker ─(7) API GitHub (JWT de app → token de instalación de 1 h)
  CI ─(8) GitHub Actions → release firmado (SBOM + procedencia SLSA)
@@ -86,7 +90,7 @@ Supuestos:
 
 | ID  | STRIDE | Amenaza                                                                 | Mitigación                                                                                             | Verificación                                                       |
 | --- | ------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| T8  | I      | El ritmo de los eventos simulados revela actividad real                 | El simulador corre en el cliente, con semilla aleatoria por carga; el servidor no participa (ADR 0005) | Lint: el worker no importa el simulador; 0 frames en `ingest` (M3) |
+| T8  | I      | El ritmo de los eventos simulados revela actividad real                 | El simulador corre en el cliente, con semilla aleatoria por carga; el servidor no participa (ADR 0005) | Lint: el worker no importa el simulador; 0 frames en `ingest` (M5) |
 | T9  | I      | La respuesta de configuración en simulación varía con la actividad real | Sin `project_state`, recuentos ni marcas de tiempo de actividad; ETag solo depende de la config        | Test: respuesta idéntica con y sin eventos (M3)                    |
 | T10 | I      | En modo seguro, la hora de llegada revela la hora exacta del evento     | Marcas redondeadas a la hora + entrega por lotes con jitter de 30–120 s                                | Test de la ventana de entrega (M3)                                 |
 
@@ -115,12 +119,12 @@ convertiría en una filtración de código de todos los usuarios. La actividad s
 
 ### 5.6 OAuth y sesiones (frontera 2)
 
-| ID  | STRIDE | Amenaza                             | Mitigación                                                                                 | Verificación                              |
-| --- | ------ | ----------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------- |
-| T18 | S      | CSRF en el login OAuth (login CSRF) | `state` aleatorio ligado a una cookie de corta vida + PKCE                                 | Test de `state` inválido (M6)             |
-| T19 | T      | CSRF en acciones del dueño          | Cookie `__Host-` SameSite=Lax + token sincronizador en cabecera + comprobación de `Origin` | Tests sin token o con `Origin` ajeno (M6) |
-| T20 | S      | Robo de sesión por XSS              | Cookie httpOnly y Secure; CSP con Trusted Types; sin sumideros de HTML (ADR 0010)          | ESLint + test de violaciones CSP (M4)     |
-| T21 | S      | Fuerza bruta o fijación de sesión   | Tokens de 256 bits guardados como hash; rotación al hacer login; caducidad de 7 días       | Tests (M6)                                |
+| ID  | STRIDE | Amenaza                             | Mitigación                                                                                 | Verificación                                                      |
+| --- | ------ | ----------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| T18 | S      | CSRF en el login OAuth (login CSRF) | `state` aleatorio ligado a una cookie de corta vida + PKCE                                 | Test de `state` inválido (M6)                                     |
+| T19 | T      | CSRF en acciones del dueño          | Cookie `__Host-` SameSite=Lax + token sincronizador en cabecera + comprobación de `Origin` | Tests sin token o con `Origin` ajeno (M6)                         |
+| T20 | S      | Robo de sesión por XSS              | Cookie httpOnly y Secure; CSP con Trusted Types; sin sumideros de HTML (ADR 0010)          | ESLint + `test:e2e` en la CI: cualquier violación de la CSP falla |
+| T21 | S      | Fuerza bruta o fijación de sesión   | Tokens de 256 bits guardados como hash; rotación al hacer login; caducidad de 7 días       | Tests (M6)                                                        |
 
 ### 5.7 Enlaces compartidos
 
@@ -132,29 +136,30 @@ convertiría en una filtración de código de todos los usuarios. La actividad s
 
 ### 5.8 Presencia de visitantes
 
-| ID  | STRIDE | Amenaza                                                     | Mitigación                                                                                                | Verificación                      |
-| --- | ------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| T25 | S      | Un visitante se hace pasar por el dueño o por un verificado | Nombres libres marcados "no verificado"; NFKC + skeleton TR39 contra el dueño y los verificados           | Tests de confusables (Fase 1.5)   |
-| T26 | T      | Inyección o Trojan Source en el nombre                      | Sin caracteres de control ni bidi, longitud máxima, filtro de palabras; se muestra solo con `textContent` | Tests de saneado (Fase 1.5)       |
-| T27 | I      | Rastreo de visitantes (IP, UA, ubicación)                   | Nunca se guardan ni se emiten. El rate limiting usa un hash de la IP en memoria con sal diaria            | Test: frames sin esos campos (M7) |
-| T28 | D      | Inundación de emotes o de conexiones                        | Token bucket por socket, máximo de sockets por página, 20 personajes visibles + "+N"                      | Tests de rate limiting (M7)       |
-| T29 | I      | Visitantes falsos en simulación que aparenten tráfico real  | El simulador no genera visitantes                                                                         | Test del simulador (M3)           |
+| ID  | STRIDE | Amenaza                                                     | Mitigación                                                                                                | Verificación                           |
+| --- | ------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| T25 | S      | Un visitante se hace pasar por el dueño o por un verificado | Nombres libres marcados "no verificado"; NFKC + skeleton TR39 contra el dueño y los verificados           | Tests de confusables (Fase 1.5)        |
+| T26 | T      | Inyección o Trojan Source en el nombre                      | Sin caracteres de control ni bidi, longitud máxima, filtro de palabras; se muestra solo con `textContent` | Tests de saneado (Fase 1.5)            |
+| T27 | I      | Rastreo de visitantes (IP, UA, ubicación)                   | Nunca se guardan ni se emiten. El rate limiting usa un hash de la IP en memoria con sal diaria            | Test: frames sin esos campos (M7)      |
+| T28 | D      | Inundación de emotes o de conexiones                        | Token bucket por socket, máximo de sockets por página, 20 personajes visibles + "+N"                      | Tests de rate limiting (M7)            |
+| T29 | I      | Visitantes falsos en simulación que aparenten tráfico real  | El simulador no genera visitantes y todo lo inventado lleva su aviso a la vista                           | `packages/simulator/test` y `test:e2e` |
+| T50 | S      | Alguien toma por real la actividad inventada                | Aviso siempre a la vista, también en pantallas pequeñas, y junto al registro; al salir no queda nada      | `test:e2e`                             |
 
 ### 5.9 Contenido de usuario
 
-| ID  | STRIDE | Amenaza                               | Mitigación                                                                         | Verificación                   |
-| --- | ------ | ------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------ |
-| T30 | T      | XSS almacenado en textos de la página | Validación zod con longitudes; renderizado con `textContent`; CSP + Trusted Types  | ESLint + tests (M4)            |
-| T31 | T      | XSS mediante un logo SVG              | Solo PNG o WebP de menos de 256 KB, validados por magic bytes; `nosniff`           | Tests de subida (Fase 1.5)     |
-| T32 | T, D   | YAML malicioso (bomba de alias, tags) | Parser `yaml` sin tags personalizados, límite de alias y de tamaño, validación zod | Tests de import (Fase 1.5)     |
-| T33 | R      | Página con contenido abusivo          | Reportar página, desactivación por admin y registro de la acción                   | Tests de moderación (Fase 1.5) |
+| ID  | STRIDE | Amenaza                               | Mitigación                                                                         | Verificación                                  |
+| --- | ------ | ------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------- |
+| T30 | T      | XSS almacenado en textos de la página | Validación zod con longitudes; renderizado con `textContent`; CSP + Trusted Types  | ESLint + tests de `h()` + `test:e2e` en la CI |
+| T31 | T      | XSS mediante un logo SVG              | Solo PNG o WebP de menos de 256 KB, validados por magic bytes; `nosniff`           | Tests de subida (Fase 1.5)                    |
+| T32 | T, D   | YAML malicioso (bomba de alias, tags) | Parser `yaml` sin tags personalizados, límite de alias y de tamaño, validación zod | Tests de import (Fase 1.5)                    |
+| T33 | R      | Página con contenido abusivo          | Reportar página, desactivación por admin y registro de la acción                   | Tests de moderación (Fase 1.5)                |
 
 ### 5.10 Disponibilidad y límites del plan gratuito
 
-| ID  | STRIDE | Amenaza                                                 | Mitigación                                                                                        | Verificación                       |
-| --- | ------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| T34 | D      | Una página popular agota las 100.000 peticiones diarias | Estáticos sin Worker; contadores por DO; degradación a snapshot con caché; recepción desactivable | docs/limites-plan-gratuito.md (M8) |
-| T35 | D      | Agotar las escrituras de D1                             | Las visitas nunca escriben en D1                                                                  | Revisión (M2)                      |
+| ID  | STRIDE | Amenaza                                                 | Mitigación                                                                                                                                                        | Verificación                       |
+| --- | ------ | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| T34 | D      | Una página popular agota las 100.000 peticiones diarias | `/assets/*` sin Worker (el HTML sí pasa por él: dos peticiones por visita, ADR 0025); contadores por DO; degradación a snapshot con caché; recepción desactivable | docs/limites-plan-gratuito.md (M8) |
+| T35 | D      | Agotar las escrituras de D1                             | Las visitas nunca escriben en D1                                                                                                                                  | Revisión (M2)                      |
 
 ### 5.11 Cadena de suministro (frontera 8)
 
@@ -166,6 +171,24 @@ convertiría en una filtración de código de todos los usuarios. La actividad s
 | T39 | T      | Asset manipulado o con licencia incompatible                                                                                     | SHA-256 de los zips en `assets.lock.json`; descargas solo desde hosts permitidos (también tras redirecciones); solo los modelos usados; `ASSETS_LICENSES.md` obligatorio | `assets:fetch`, `assets:check` en CI |
 | T40 | T      | Release manipulado                                                                                                               | Build en CI con SBOM CycloneDX y procedencia SLSA (`attest-build-provenance`)                                                                                            | Workflow de release (M8)             |
 | T41 | T      | Trojan Source (CVE-2021-42574): controles bidi o caracteres invisibles que hacen que el código revisado no sea el que se ejecuta | `pnpm repo:check` falla con cualquier U+202A–U+202E, U+2066–U+2069, U+200B–U+200F, U+2060 o U+FEFF literal en archivos versionados; solo se admiten escapes              | Tests de `tools/repo-checks`         |
+
+### 5.12 Sitio personal (ADR 0027)
+
+| ID  | STRIDE | Amenaza                                                                            | Mitigación                                                                                                                                           | Verificación                           |
+| --- | ------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| T45 | I      | Se publica algo privado del archivo de `local/` (proyecto oculto, login, orígenes) | Solo se escribe el resultado de la proyección pública; lo de un repo privado necesita `privateOptIn`; lo que se publica se enseña antes de confirmar | Canarios en `tools/site/test`          |
+| T46 | T      | Un título o una descripción inyectan HTML en las etiquetas para compartir          | Se escapan al generar el HTML; la CSP no permite código en línea                                                                                     | `tools/site/test`                      |
+| T47 | S      | Otro host que apunta al Worker sirve la página como propia                         | Lista blanca de Host: 421 fuera de `ALLOWED_HOSTS`; el primer despliegue sube cerrado                                                                | `apps/worker/test/site.test.ts`        |
+| T48 | E      | La sesión de Cloudflare de quien despliega queda en su equipo                      | Myzum no la pide ni la lee: es la de `wrangler login`; se cierra con `wrangler logout`                                                               | Revisión de `tools/site/src/deploy.ts` |
+| T49 | I      | Lo retirado sigue en internet: un despliegue antiguo en otra cuenta o subdominio   | `site:deploy` compara la dirección con la anterior, para y dice qué hay que borrar                                                                   | Revisión manual                        |
+
+### 5.13 Enlaces externos
+
+| ID  | STRIDE | Amenaza                                                                      | Mitigación                                                                                                                | Verificación                   |
+| --- | ------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| T42 | T, E   | Enlace con `javascript:`, credenciales o caracteres que rompen el HTML       | Lista blanca de caracteres, solo `https`, dominio con punto; se valida en el esquema y otra vez en `outside()` (ADR 0026) | `links.test.ts`, `web.test.ts` |
+| T43 | S      | Un enlace dice "GitHub" y lleva a otro sitio (phishing con el aval de Myzum) | El texto lo pone Myzum; los servicios con nombre exigen su dominio y los demás lo enseñan; acentos en punycode            | `links.test.ts`                |
+| T44 | I      | La web de destino sabe desde qué página se llega                             | `rel="noopener noreferrer"` y `Referrer-Policy: no-referrer`                                                              | `web.test.ts`                  |
 
 ## 6. Riesgos residuales aceptados
 
@@ -179,6 +202,10 @@ convertiría en una filtración de código de todos los usuarios. La actividad s
 4. **Sin `Contents`.** Los repos sin GitHub Actions no muestran actividad de commits.
 5. **Rate limiting aproximado.** Los límites por IP son por ubicación de Cloudflare, no
    globales. Los límites estrictos se aplican por DO.
+6. **`/assets/*` responde en cualquier host** que apunte al Worker. Son los mismos archivos
+   públicos del repositorio (ADR 0025).
+7. **En el sitio personal, el HTML dice qué páginas existen.** Son todas del mismo dueño y todas
+   públicas (ADR 0027).
 
 ## 7. Cuándo revisar este documento
 

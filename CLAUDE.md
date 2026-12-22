@@ -114,6 +114,8 @@ docs/hitos          planes, notas y resúmenes de cada hito (TIAG)
 pnpm install --frozen-lockfile
 pnpm check            # lint + formato + tipos + tests + licencias de assets (lo mismo que CI)
 pnpm lint | pnpm typecheck | pnpm test | pnpm format
+pnpm test:e2e         # la web en un Chrome real con la CSP de producción (también en la CI)
+pnpm site:build       # compila el sitio personal; `site:deploy` lo lanza solo el Director
 pnpm assets:fetch     # usa vendor/kenney/*.zip si existen; descarga solo si faltan; verifica SHA-256
 pnpm assets:build     # extrae los modelos de los presets y optimiza (meshopt + WebP)
 pnpm assets:check     # falla si hay un asset sin entrada en ASSETS_LICENSES.md
@@ -172,8 +174,10 @@ Las peticiones de visitantes no deben escribir en D1. Detalle y degradación en
 
 ## Estado actual
 
-- Fase 0, M1 y M2 terminados (`docs/m2-resumen.md`). M0 cerrado con la versión simple (ADR
-  0017). M3 en pausa con #21 y #22 fusionados (`docs/hitos/M3-notas.md`).
+- Terminados: Fase 0, M0 (versión simple, ADR 0017), M1, M2, M4a, M4b y M3a (resúmenes en
+  `docs/hitos/`). M3 en pausa con #21 y #22 fusionados (`docs/hitos/M3-notas.md`).
+- Hay dos despliegues: el **sitio personal** sin base de datos (ADR 0027, ya utilizable) y la
+  plataforma completa (pendiente de M5 y M6).
 - El orden de los hitos está en `docs/ROADMAP.md`.
 - Alcance del MVP: login con GitHub, página pública con los tres modos, lobby, preset
   web-app en 3D, webhooks de la GitHub App y agentes en directo, recepción básica

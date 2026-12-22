@@ -14,13 +14,16 @@ puedes provocarlo tú: romper los tests, lanzar una alerta o desplegar.
 
 ## PRs
 
-| PR  | Qué incluye                                                                                                       | Sensible |
-| --- | ----------------------------------------------------------------------------------------------------------------- | -------- |
-| 1   | `packages/simulator`: escenarios con PRNG que generan `MyzumEvent` válidos. Tests de propiedades y T29            | No       |
-| 2   | Reacciones en la escena (cinta, racks, baliza, bocadillos), registro de actividad y botones para provocar eventos | No       |
+| PR  | Qué incluye                                                                                                       | Sensible                        |
+| --- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| 1   | `packages/simulator`: escenarios con PRNG que generan `MyzumEvent` válidos. Tests de propiedades y T29            | No                              |
+| 2   | Reacciones en la escena (cinta, racks, baliza, bocadillos), registro de actividad y botones para provocar eventos | No                              |
+| 3   | Correcciones de la auditoría de cierre de M4b y M3a                                                               | **Sí:** proyección y despliegue |
+| 4   | Cierre de M4a, M4b y M3a: resúmenes, hoja de ruta y modelo de amenazas                                            | No                              |
 
 **Zonas de control autorizadas:** `packages/simulator/package.json`, `apps/web/package.json` y
-`pnpm-lock.yaml`, solo para enlazar paquetes del repo. Ninguna dependencia nueva.
+`pnpm-lock.yaml`, solo para enlazar paquetes del repo. Ninguna dependencia nueva. En el PR 4,
+`THREAT_MODEL.md` y `CLAUDE.md` (solo "Comandos" y "Estado actual").
 
 ## Reglas que no se tocan
 

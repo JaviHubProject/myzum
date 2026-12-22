@@ -24,3 +24,10 @@
   asignado "completo" o "seguro" ya ha recibido los datos de su modo. Hoy el texto no promete
   otra cosa. **Cuando haya sockets (M5)**, elegir simulación tiene que pedir ese modo al
   servidor y cerrar el socket anterior.
+- **Fluidez sin medir en equipos reales** (M4a): el entorno del agente no tiene GPU. Objetivo: 60
+  fps en un portátil normal y 30 en un móvil medio. Se cierra con una prueba del Director.
+- **ESLint mira los temporales de Wrangler** (`apps/worker/.wrangler/tmp`) si `wrangler dev` se
+  corta a medias, y `pnpm lint` falla hasta que se borran. Añadir `**/.wrangler/**` a los
+  ignorados en el próximo PR que tenga `eslint.config.js` entre sus zonas de control.
+- **La regla de ESLint que aísla el simulador no ve un `import()`** (auditoría de M3a): lo cubren
+  los tests de los bundles. Añadir un selector `ImportExpression` en el mismo PR que lo anterior.
