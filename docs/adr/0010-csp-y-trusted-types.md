@@ -59,7 +59,10 @@ trusted-types 'none';
   comparan la CSP literal de este ADR. `/assets/*` no pasa por el Worker y lleva las suyas
   (ADR 0025).
 
-## Verificación pendiente (MVP, M4)
+## Verificación (M4a, hecha)
+
+La hace `pnpm test:e2e` en cada PR: abre la ciudad y una oficina con la CSP de producción,
+con modelos que llevan meshopt y textura incrustada, y falla con una sola violación.
 
 - Cargar las oficinas con la CSP de producción y `require-trusted-types-for 'script'`, y
   comprobar en la consola que no hay violaciones (test automatizado con el informe

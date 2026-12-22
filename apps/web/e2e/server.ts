@@ -4,7 +4,16 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { TestProject } from 'vitest/node';
+import { writeFixtures } from '../../../tools/assets/src/fixture.ts';
 import { loadConfig, sendSeed } from '../../../tools/dev-seed/src/seed.ts';
+
+declare module 'vitest' {
+  interface ProvidedContext {
+    /** Carpeta con los modelos de mentira. */
+    models: string;
+  }
+}
 
 const WORKER = fileURLToPath(new URL('../../worker/', import.meta.url));
 const DEMO = fileURLToPath(new URL('../../../examples/demo.myzum.yaml', import.meta.url));
@@ -13,8 +22,11 @@ const WRANGLER = realpathSync(join(WORKER, 'node_modules/wrangler/bin/wrangler.j
 export const ORIGIN = 'http://localhost:8787';
 
 /** Arranca el Worker de desarrollo con datos propios y siembra la página de ejemplo. */
-export default async function setup(): Promise<() => void> {
+export default async function setup(project: TestProject): Promise<() => void> {
   const state = mkdtempSync(join(tmpdir(), 'myzum-e2e-'));
+  const models = join(state, 'models');
+  await writeFixtures(models);
+  project.provide('models', models);
   const token = randomBytes(32).toString('hex');
   const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: 'true' };
   const local = ['--persist-to', state];

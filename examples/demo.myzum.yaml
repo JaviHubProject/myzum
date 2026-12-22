@@ -86,19 +86,19 @@ projects: # 0-50 proyectos; ids únicos
 
   # Los siguientes solo llenan la ciudad: con lo mínimo ya vale. Sin rooms ni agents, cada
   # uno usa las salas y los agentes de su preset.
-  - id: buzon
-    name: Buzón
+  - id: mareas
+    name: Mareas
     summary:
-      es: Gestor de correo que cada persona instala en su propio equipo.
-      en: Mail manager that everyone installs on their own computer.
+      es: Horarios de mareas de cada puerto, también sin conexión.
+      en: Tide tables for every harbour, offline too.
     order: 2
     preset: web-app
 
-  - id: liga
-    name: Liga
+  - id: huerto
+    name: Huerto
     summary:
-      es: Resultados y clasificación de una liga de aficionados.
-      en: Results and standings for an amateur league.
+      es: Avisa de cuándo regar cada planta según el tiempo que hace.
+      en: Tells you when to water each plant from the weather.
     order: 3
     preset: web-app
     agents: # sin rooms, "room" es una sala del preset: front, back, db, auth, ci o sec
@@ -106,19 +106,19 @@ projects: # 0-50 proyectos; ids únicos
       - { id: teo, role: data, name: Teo, room: db }
       - { id: iris, role: devops, name: Iris, room: ci }
 
-  - id: recetas
-    name: Recetas
+  - id: partituras
+    name: Partituras
     summary:
-      es: Guarda recetas y calcula la compra de la semana.
-      en: Keeps recipes and works out the weekly shopping.
+      es: Pasa la página de la partitura mientras tocas.
+      en: Turns the page of the score while you play.
     order: 4
     preset: web-app
 
-  - id: trivial
-    name: Trivial
+  - id: faro
+    name: Faro
     summary:
-      es: Preguntas rápidas para jugar en grupo desde el móvil.
-      en: Quick questions to play in a group from your phone.
+      es: Encuentra bibliotecas abiertas y con sitio cerca de ti.
+      en: Finds open libraries with free seats near you.
     order: 5
     preset: web-app
 

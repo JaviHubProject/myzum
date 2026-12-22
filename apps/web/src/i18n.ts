@@ -12,6 +12,8 @@ interface Strings {
   modeName: Record<VisitorMode, string>;
   /** Qué enseña cada modo. */
   mode: Record<VisitorMode, string>;
+  /** Simulación elegida por quien mira, no asignada: el servidor sí ha enviado su modo. */
+  simView: string;
   size: (rooms: number, agents: number) => string;
   tip: string;
   tipOne: string;
@@ -92,6 +94,7 @@ export const STRINGS: Record<Locale, Strings> = {
       safe: 'Modo seguro: no se enseñan autores, ramas ni alertas.',
       sim: 'Modo simulación: la actividad es inventada y no sale ningún dato real.',
     },
+    simView: 'Modo simulación: la actividad que ves es inventada.',
     roles: {
       frontend: 'interfaz',
       backend: 'servidor',
@@ -159,6 +162,7 @@ export const STRINGS: Record<Locale, Strings> = {
       safe: 'Safe mode: no authors, branches or alerts are shown.',
       sim: 'Simulation mode: the activity is made up and no real data is sent.',
     },
+    simView: 'Simulation mode: the activity you see is made up.',
     roles: {
       frontend: 'frontend',
       backend: 'backend',

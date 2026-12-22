@@ -40,7 +40,10 @@ export interface HeaderOptions {
 export function headerView(o: HeaderOptions): HTMLElement {
   const s = STRINGS[o.locale];
   const modes = allowedModes(o.assigned);
-  const note = h('p', { class: 'note', 'aria-live': 'polite' }, s.mode[o.mode]);
+  // "No sale ningún dato real" solo es verdad si la simulación la asignó el servidor.
+  const explain = (mode: VisitorMode) =>
+    mode === 'sim' && o.assigned !== 'sim' ? s.simView : s.mode[mode];
+  const note = h('p', { class: 'note', 'aria-live': 'polite' }, explain(o.mode));
   const other = o.locale === 'es' ? 'en' : 'es';
   const lang = h(
     'button',
@@ -69,7 +72,7 @@ export function headerView(o: HeaderOptions): HTMLElement {
             modes.map((value) => ({ value, text: s.modeName[value] })),
             o.mode,
             (mode) => {
-              note.replaceChildren(s.mode[mode]);
+              note.replaceChildren(explain(mode));
               o.onMode(mode);
             },
           )

@@ -1,22 +1,21 @@
-import { existsSync } from 'node:fs';
 import { request } from 'node:http';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import type { Browser, BrowserContextOptions, Page } from 'playwright-core';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
 import { ORIGIN } from './server.ts';
 
 const DEMO = `${ORIGIN}/p/ada-demo`;
-/** Los modelos solo están donde se ha ejecutado `pnpm assets:build`; en la CI, no. */
-const MODELS = existsSync(
-  fileURLToPath(new URL('../dist/assets/kenney/web-app/furniture.glb', import.meta.url)),
-);
 
 let browser: Browser;
 const open: { page: Page; problems: string[] }[] = [];
 
 /** Página nueva que apunta todo lo que no debería pasar. */
-async function visit(url: string, options: BrowserContextOptions = {}): Promise<Page> {
+async function visit(
+  url: string,
+  options: BrowserContextOptions = {},
+  models = inject('models'),
+): Promise<Page> {
   const context = await browser.newContext({
     locale: 'es-ES',
     viewport: { width: 1100, height: 700 },
@@ -39,6 +38,11 @@ async function visit(url: string, options: BrowserContextOptions = {}): Promise<
       const report = Reflect.get(window, 'reportCsp') as (what: string) => void;
       report(`${e.violatedDirective} ${e.blockedURI}`);
     });
+  });
+  // Siempre los modelos de prueba, estén o no los de Kenney: la CI y tu equipo prueban lo mismo.
+  await page.route('**/assets/kenney/**', (route) => {
+    const path = new URL(route.request().url()).pathname.replace('/assets/kenney/', '');
+    return models ? route.fulfill({ path: join(models, path) }) : route.abort();
   });
   await page.goto(url);
   return page;
@@ -80,18 +84,30 @@ describe('visita', () => {
     const page = await visit(DEMO);
     await page.waitForSelector('.city.ready');
     await page.click('.enter');
-    if (MODELS) {
-      await page.waitForSelector('.office.ready');
-      expect(await page.locator('.office canvas').count()).toBe(1);
-    } else {
-      // Sin modelos no se queda en blanco: lo dice y ofrece el texto.
-      await page.waitForSelector('.status button');
-    }
+    // La CSP deja pasar el descompresor en WebAssembly y las texturas incrustadas (ADR 0010).
+    await page.waitForSelector('.office.ready');
+    expect(await page.locator('.office canvas').count()).toBe(1);
     expect(await text(page, '.panel h1')).toBe('Tienda Ficticia');
     expect(await text(page, '.panel')).toContain('Ramón, CI/CD');
     await page.click('.back');
     await page.waitForSelector('.city.ready');
     expect(new URL(page.url()).hash).toBe('');
+  });
+
+  it('desde las tarjetas se abre la misma oficina', async () => {
+    const page = await visit(DEMO);
+    await page.click('.top >> text=Tarjetas');
+    await page.locator('.card.front').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.office.ready');
+  });
+
+  it('sin modelos no se queda en blanco: lo dice y ofrece el texto', async () => {
+    const page = await visit(DEMO, {}, '');
+    await page.waitForSelector('.city.ready');
+    await page.click('.enter');
+    await page.click('.status button');
+    await page.waitForSelector('.project');
   });
 
   it('las tarjetas y el texto cuentan los mismos proyectos, y se recuerda la vista', async () => {
