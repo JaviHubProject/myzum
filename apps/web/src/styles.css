@@ -12,6 +12,11 @@
   --ink: #ffffff;
   --accent: #ffd24a;
   --on-accent: #000000;
+  --tint: #724f93;
+  --on-tint: #ffffff;
+  --panel: #17111f;
+  --panel-ink: #f6f2fa;
+  --panel-mute: #b9afc6;
   --line: color-mix(in srgb, var(--ink) 28%, transparent);
   font-family: Outfit, system-ui, sans-serif;
   font-size: 106.25%;
@@ -125,8 +130,7 @@ article:focus-visible {
   text-decoration-thickness: 3px;
 }
 
-.mode {
-  max-width: 34ch;
+.owner {
   font-size: 0.95rem;
 }
 
@@ -142,7 +146,8 @@ button {
   cursor: pointer;
 }
 
-button:hover {
+button:hover,
+.pause:hover {
   color: var(--on-accent);
   background: var(--accent);
   border-color: var(--accent);
@@ -177,8 +182,11 @@ main#proyectos {
 }
 
 /* Cada fila es una sala; el cuadro repite el color de su suelo en la oficina. */
-.room {
+[class*='room-'] {
   --floor: #9aa7b8;
+}
+
+.room {
   display: grid;
   grid-template-columns: 1.1rem minmax(0, 1fr) minmax(0, 1.2fr);
   gap: 0.25rem 1rem;
@@ -251,6 +259,297 @@ main#proyectos {
   margin-top: 1.5rem;
 }
 
+/* Cabecera, igual en todas las vistas. */
+.top {
+  display: grid;
+  grid-template-columns: auto auto auto 1fr;
+  gap: 0.6rem;
+  align-items: start;
+  padding: 0.9rem 1.2rem;
+}
+
+.brand {
+  padding: 0 0.6rem 0 0.2rem;
+  font-size: 1.3rem;
+  font-weight: 800;
+  line-height: 3rem;
+}
+
+.seg {
+  display: flex;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: var(--panel);
+}
+
+.seg button,
+.lang {
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border: 0;
+  color: var(--panel-mute);
+}
+
+.lang {
+  min-height: 3rem;
+  background: var(--panel);
+}
+
+.seg button:hover:not([aria-pressed='true']) {
+  color: var(--panel-ink);
+  background: #ffffff1f;
+}
+
+.seg button[aria-pressed='true'] {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.visit {
+  display: grid;
+  justify-self: end;
+  justify-items: end;
+  gap: 0.5rem;
+}
+
+.note {
+  max-width: 21rem;
+  padding: 0.6rem 1rem;
+  border-radius: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: var(--panel-mute);
+  background: var(--panel);
+}
+
+/* Vista de tarjetas: ocupa la pantalla entera y no se desplaza. */
+#app:has(.lobby) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+#app:has(.lobby) .top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  pointer-events: none;
+}
+
+#app:has(.lobby) .top > * {
+  pointer-events: auto;
+}
+
+.lobby {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 0;
+  padding: 4.5rem 0 1.2rem;
+}
+
+.lobby-title {
+  max-width: min(46rem, 90vw);
+  padding-top: 0.6rem;
+  font-size: clamp(1.6rem, 3.6vw, 2.8rem);
+  font-weight: 700;
+  text-align: center;
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  perspective: 1300px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.stage:active {
+  cursor: grabbing;
+}
+
+.world {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-style: preserve-3d;
+}
+
+.card {
+  --k: calc(var(--w) / 18.75);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  align-items: stretch;
+  width: var(--w);
+  height: calc(var(--w) * 1.3);
+  padding: 1.25em;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1.1em;
+  font-size: max(0.8rem, var(--k));
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  box-shadow: 0 1.2em 2.4em #0006;
+}
+
+.card.tint,
+.card.tint:hover {
+  color: var(--on-tint);
+  background: var(--tint);
+}
+
+.card.dark,
+.card.dark:hover {
+  color: #f4efe8;
+  background: #17151c;
+}
+
+.card.light,
+.card.light:hover {
+  color: #1b1820;
+  background: #f6f1ea;
+}
+
+.card.front {
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 1.5em 3em #0008;
+}
+
+.card:focus-visible {
+  outline-offset: 6px;
+}
+
+.card-name,
+.card-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+
+.card-name {
+  flex: none;
+  font-size: 1.6em;
+  font-weight: 750;
+  line-height: 1.1;
+}
+
+.card-text {
+  -webkit-line-clamp: 5;
+}
+
+.plan {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 0.3em;
+  max-height: 8.5em;
+  min-height: 0;
+  margin-top: auto;
+}
+
+.plan-row {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  max-height: 4.1em;
+}
+
+.floor {
+  border-radius: 0.35em;
+  background: var(--floor);
+}
+
+.card-foot {
+  flex: none;
+  font-weight: 600;
+}
+
+/* Al inclinar, las tarjetas de detrás bajan: pasan por debajo de los textos. */
+.lobby-title,
+.tip,
+.names {
+  position: relative;
+  z-index: 1;
+}
+
+.tip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1rem;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.pause {
+  background: var(--to);
+  min-height: 2.5rem;
+  font-size: 0.9rem;
+}
+
+.names {
+  max-width: 100%;
+  padding: 0 0.75rem;
+}
+
+.names ul {
+  position: relative;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  overflow-x: auto;
+  border-radius: 1.1rem;
+  background: var(--panel);
+  scrollbar-width: none;
+}
+
+.names li {
+  flex: none;
+}
+
+.names button {
+  border: 0;
+  border-radius: 0.8rem;
+  white-space: nowrap;
+  color: var(--panel-mute);
+}
+
+.names button:hover {
+  color: var(--panel-ink);
+  background: #ffffff12;
+}
+
+.names button[aria-current='true'] {
+  color: var(--panel-ink);
+  background: #ffffff24;
+}
+
+.top :focus-visible,
+.names :focus-visible {
+  border-radius: 999px;
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
 @media (max-width: 56rem) {
   .page {
     display: block;
@@ -260,6 +559,46 @@ main#proyectos {
     position: static;
     max-height: none;
     padding-bottom: 3.5rem;
+  }
+}
+
+@media (max-width: 48rem) {
+  .top {
+    grid-template-columns: 1fr auto auto;
+    padding: 0.6rem;
+  }
+
+  .visit {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    justify-items: stretch;
+  }
+
+  .visit .seg button {
+    flex: 1;
+    padding: 0 0.5rem;
+  }
+
+  .note {
+    max-width: none;
+    padding: 0.5rem 0.9rem;
+  }
+
+  .lobby {
+    padding-top: 11.6rem;
+  }
+}
+
+/* Móvil apaisado: lo primero que cede el sitio es lo que ya se lee en otro lado. */
+@media (max-height: 34rem) and (orientation: landscape) {
+  .lobby {
+    padding: 4rem 0 0.5rem;
+  }
+
+  .lobby-title,
+  .tip,
+  #app:has(.lobby) .note {
+    display: none;
   }
 }
 
