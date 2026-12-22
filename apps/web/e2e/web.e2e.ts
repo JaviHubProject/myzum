@@ -135,6 +135,25 @@ describe('visita', () => {
     await page.waitForSelector('.card.front');
   });
 
+  it('los enlaces del dueño salen fuera, en las cuatro vistas', async () => {
+    const page = await visit(DEMO);
+    await page.waitForSelector('.city.ready');
+    const links = () =>
+      page
+        .locator('.links a')
+        .evaluateAll((all) => all.map((a) => [a.textContent, a.getAttribute('rel')].join('|')));
+    const rel = 'noopener noreferrer';
+    const own = [`GitHub|${rel}`, `LinkedIn|${rel}`];
+    expect(await links()).toEqual([
+      ...own,
+      `Código (github.com)|${rel}`,
+      `Ver la web (tienda.example)|${rel}`,
+    ]);
+    await page.click('.links >> text=GitHub', { trial: true }); // nada lo tapa
+    await page.click('.top >> text=Tarjetas');
+    expect(await links()).toEqual(own);
+  });
+
   it('solo ofrece el modo asignado y los más cerrados', async () => {
     const page = await visit(`${DEMO}?mode=full`);
     await page.waitForSelector('.visit button');

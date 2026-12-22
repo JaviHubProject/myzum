@@ -1,5 +1,6 @@
 import type { Locale, PublicPage, PublicProject } from '@myzum/shared';
 import { h } from './dom.ts';
+import { linkList } from './extras.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 import { officeOf } from './office.ts';
 import { Ring } from './ring.ts';
@@ -39,6 +40,7 @@ function card(project: PublicProject, index: number, locale: Locale): HTMLButton
       { class: 'card-text', lang: summaryLang === locale ? null : summaryLang },
       textIn(project.summary, locale),
     ),
+    project.stack?.length ? h('span', { class: 'card-stack' }, project.stack.join(' · ')) : null,
     // El plano de la oficina en pequeño: un cuadro por sala, con el color de su suelo.
     h(
       'span',
@@ -66,6 +68,7 @@ export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
     'main',
     { class: 'lobby' },
     h('h1', { class: 'lobby-title' }, textIn(data.page.title, o.locale)),
+    linkList(data.page.links, data.page.displayName, o.locale),
     projects.length ? stage : h('p', { class: 'notice' }, s.noProjects),
     projects.length
       ? h('p', { class: 'tip' }, projects.length > 1 ? s.tip : s.tipOne, moves ? pause : null)

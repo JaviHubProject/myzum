@@ -34,3 +34,21 @@ export function h<K extends SafeTag>(
   el.append(...children.filter((c) => c !== null));
   return el;
 }
+
+/**
+ * Copia de `HTTPS_URL` (`@myzum/shared`), que no se importa para no traerse zod al navegador.
+ * Un test comprueba que son la misma.
+ */
+export const OUTSIDE =
+  /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9](?::\d{1,5})?(?:[/?#][A-Za-z0-9\-._~:/?#@!$&()*+,;=%]*)?$/;
+
+/** Único sitio que crea un enlace a otra web. Sin dirección válida, solo queda el texto. */
+export function outside(url: string, text: string): HTMLElement {
+  if (!OUTSIDE.test(url)) return h('span', {}, text);
+  const a = document.createElement('a');
+  a.setAttribute('href', url);
+  a.setAttribute('target', '_blank');
+  a.setAttribute('rel', 'noopener noreferrer');
+  a.append(text);
+  return a;
+}

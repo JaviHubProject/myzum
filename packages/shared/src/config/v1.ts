@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { githubLogin, localId, pageSlug } from '../ids.ts';
+import { pageLinks, projectLinks, stack } from '../links.ts';
 import { visitorMode } from '../modes.ts';
 import { agentRole, presetId, roomKind } from '../presets.ts';
 import { hexColor, localizedText, safeText } from '../text.ts';
@@ -86,6 +87,9 @@ const project = z.strictObject({
   id: projectId,
   name: safeText(60),
   summary: localizedText(400),
+  /** Enlaces externos y tecnologías (ADR 0026). */
+  links: projectLinks.optional(),
+  stack: stack.optional(),
   order: z.number().int().min(0).max(10_000),
   visibility: z.enum(['public', 'hidden']).default('public'),
   preset: presetId,
@@ -119,6 +123,7 @@ export const pageConfigV1 = z
       ownerLogin: githubLogin,
       title: localizedText(80),
       tagline: localizedText(160).optional(),
+      links: pageLinks.optional(),
       theme: pageTheme.default(DEFAULT_THEME),
     }),
     visitors: z.strictObject({

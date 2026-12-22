@@ -18,6 +18,9 @@ page:
   tagline: # opcional; 1-160 caracteres
     es: Software pequeño y bien cuidado
     en: Small, well-kept software
+  links: # opcional; hasta 6, uno por tipo. Solo https://. El texto lo pone Myzum
+    - { kind: github, url: 'https://github.com/ada-demo' } # github | gitlab | linkedin | web | blog | cv
+    - { kind: linkedin, url: 'https://www.linkedin.com/in/ada-demo' }
   theme: # opcional; todo por defecto
     bgFrom: '#3b1a66' # solo #rrggbb (por defecto #3b1a66)
     bgTo: '#0f0819' # por defecto #0f0819
@@ -39,6 +42,10 @@ projects: # 0-50 proyectos; ids únicos
     summary:
       es: Una tienda web de ejemplo con pagos simulados. # 1-400 caracteres
       en: A sample web shop with fake payments.
+    links: # opcional; hasta 4, uno por tipo
+      - { kind: code, url: 'https://github.com/ada-demo/tienda' } # code | site | docs | video
+      - { kind: site, url: 'https://tienda.example' }
+    stack: [TypeScript, Astro, PostgreSQL] # opcional; hasta 8 textos de 1-24 caracteres
     order: 0 # entero 0-10000; orden en el hub (empate: por id)
     visibility: public # public | hidden (por defecto public). Los ocultos no salen nunca.
     preset: web-app # web-app | mobile-app | api | homelab | game (el MVP solo dibuja web-app)
@@ -91,6 +98,8 @@ projects: # 0-50 proyectos; ids únicos
     summary:
       es: Horarios de mareas de cada puerto, también sin conexión.
       en: Tide tables for every harbour, offline too.
+    links: [{ kind: code, url: 'https://github.com/ada-demo/mareas' }]
+    stack: [Python, Docker]
     order: 2
     preset: web-app
 
@@ -99,6 +108,7 @@ projects: # 0-50 proyectos; ids únicos
     summary:
       es: Avisa de cuándo regar cada planta según el tiempo que hace.
       en: Tells you when to water each plant from the weather.
+    stack: [Kotlin, Android]
     order: 3
     preset: web-app
     agents: # sin rooms, "room" es una sala del preset: front, back, db, auth, ci o sec

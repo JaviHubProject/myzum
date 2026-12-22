@@ -1,0 +1,41 @@
+import type { Locale, PublicPage, PublicProject } from '@myzum/shared';
+import { h, outside } from './dom.ts';
+import { STRINGS } from './i18n.ts';
+
+/** Tipos que ya dicen a dónde van: el servidor exige que la dirección sea de ese servicio. */
+const SERVICES: ReadonlySet<string> = new Set(['github', 'gitlab', 'linkedin']);
+
+/** En los demás se enseña el dominio, para que nadie tenga que fiarse del texto. */
+const hostOf = (url: string) => /^https:\/\/(?:www\.)?([^/?#]+)/.exec(url)?.[1] ?? '';
+
+type Links = PublicPage['page']['links'] | PublicProject['links'];
+
+/** Enlaces de la página o de un proyecto, o null si no hay. */
+export function linkList(links: Links, name: string, locale: Locale): HTMLElement | null {
+  if (!links?.length) return null;
+  const s = STRINGS[locale];
+  return h(
+    'ul',
+    { class: 'links', role: 'list', 'aria-label': s.linksOf(name) },
+    ...links.map((l) =>
+      h(
+        'li',
+        {},
+        outside(
+          l.url,
+          SERVICES.has(l.kind) ? s.links[l.kind] : `${s.links[l.kind]} (${hostOf(l.url)})`,
+        ),
+      ),
+    ),
+  );
+}
+
+/** Tecnologías de un proyecto, o null si no hay. */
+export function stackList(stack: PublicProject['stack'], locale: Locale): HTMLElement | null {
+  if (!stack?.length) return null;
+  return h(
+    'ul',
+    { class: 'stack', role: 'list', 'aria-label': STRINGS[locale].stack },
+    ...stack.map((t) => h('li', {}, t)),
+  );
+}

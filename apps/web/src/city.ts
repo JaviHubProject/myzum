@@ -2,6 +2,7 @@ import type { CityView, OfficeOptions, OfficeView } from '@myzum/engine/three';
 import type { Locale, PublicPage, PublicProject } from '@myzum/shared';
 import type { LiveView } from './cards-view.ts';
 import { h } from './dom.ts';
+import { linkList, stackList } from './extras.ts';
 import { moveScene } from './gestures.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 
@@ -88,12 +89,13 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
 
   const name = h('h2', {});
   const summary = h('p', {});
+  const extras = h('div', { class: 'extras' });
   const enter = h('button', { type: 'button', class: 'enter' }, s.city.enter);
   enter.addEventListener('click', () => {
     const p = projects[chosen];
     if (p) o.onEnter(p);
   });
-  const card = h('div', { class: 'chosen', 'aria-live': 'polite' }, name, summary, enter);
+  const card = h('div', { class: 'chosen', 'aria-live': 'polite' }, name, summary, extras, enter);
 
   const names = projects.map((p, i) => {
     const b = h('button', { type: 'button' }, p.name);
@@ -102,11 +104,17 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
   });
   const list = h('ul', { role: 'list' }, ...names.map((b) => h('li', {}, b)));
   const nav = h('nav', { class: 'names', 'aria-label': s.projects }, list);
+  const heading = h(
+    'div',
+    { class: 'heading' },
+    h('h1', { class: 'lobby-title' }, textIn(data.page.title, o.locale)),
+    linkList(data.page.links, data.page.displayName, o.locale),
+  );
   const el = h(
     'main',
     { class: 'city' },
     scene,
-    h('h1', { class: 'lobby-title' }, textIn(data.page.title, o.locale)),
+    heading,
     projects.length ? card : h('p', { class: 'notice' }, s.noProjects),
     h('p', { class: 'tip' }, s.city.tip),
     projects.length > 1 ? nav : null,
@@ -120,6 +128,11 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
     name.replaceChildren(p.name);
     summary.replaceChildren(textIn(p.summary, o.locale));
     summary.lang = langOf(p.summary, o.locale);
+    extras.replaceChildren(
+      ...[stackList(p.stack, o.locale), linkList(p.links, p.name, o.locale)].filter(
+        (x) => x !== null,
+      ),
+    );
     names.forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
     const b = names[i];
     if (b) list.scrollTo({ left: b.offsetLeft - (list.clientWidth - b.offsetWidth) / 2 });
@@ -170,8 +183,9 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
       const [w, tall] = [scene.clientWidth, scene.clientHeight];
       const narrow = w < 768;
       view.resize(w, tall, {
-        top: narrow ? 235 : 100,
-        bottom: el.clientHeight - card.offsetTop > tall * 0.7 ? 80 : narrow ? 250 : 60,
+        // En vertical, la ciudad va entre el título y la ficha, con sitio para los nombres.
+        top: narrow ? heading.offsetTop + heading.offsetHeight + 34 : 100,
+        bottom: narrow ? tall - card.offsetTop : 60,
         left: narrow ? 0 : Math.min(320, w * 0.2),
       });
     };

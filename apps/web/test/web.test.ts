@@ -1,7 +1,8 @@
+import { HTTPS_URL } from '@myzum/shared';
 import type { PublicPage, PublicProject } from '@myzum/shared';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadPage, slugFromPath } from '../src/api.ts';
-import { h } from '../src/dom.ts';
+import { h, OUTSIDE, outside } from '../src/dom.ts';
 import { officeOf } from '../src/office.ts';
 import { noticeView, textView } from '../src/text-view.ts';
 import { MIN_CONTRAST, palette, worstContrast } from '../src/theme.ts';
@@ -56,6 +57,36 @@ describe('h()', () => {
 
   it.each(['script', 'SCRIPT', 'iframe', 'style', 'base'])('rechaza <%s>', (tag) => {
     expect(() => h(tag as 'p')).toThrow('etiqueta');
+  });
+});
+
+describe('outside()', () => {
+  it('exige exactamente lo mismo que el servidor', () => {
+    expect(OUTSIDE.source).toBe(HTTPS_URL.source);
+  });
+
+  it('abre fuera sin contar de dónde se viene', () => {
+    const a = asFake(outside('https://github.com/ada/x?y=1#z', 'Código'));
+    expect(a.tag).toBe('a');
+    expect(a.attrs).toEqual({
+      href: 'https://github.com/ada/x?y=1#z',
+      target: '_blank',
+      rel: 'noopener noreferrer',
+    });
+  });
+
+  it.each([
+    // eslint-disable-next-line no-script-url -- es justo lo que tiene que rechazar
+    'javascript:alert(1)',
+    'http://a.example',
+    '//a.example',
+    'https://a@b.example',
+    'https://a.example/"x',
+    'https://a.example/\tb',
+    '/dentro',
+  ])('aunque el servidor fallase, %j se queda en texto', (url) => {
+    const el = asFake(outside(url, 'Código'));
+    expect([el.tag, el.attrs, el.text]).toEqual(['span', {}, 'Código']);
   });
 });
 
@@ -148,6 +179,20 @@ describe('modo texto', () => {
     expect(el.text).toContain("Ada's projects");
     const summary = el.all((e) => e.attrs['class'] === 'summary')[0]!;
     expect([summary.text, summary.attrs['lang']]).toEqual(['Una tienda.', 'es']);
+  });
+
+  it('enseña los enlaces y las tecnologías, con el texto de Myzum', () => {
+    const data = pageWith([
+      project({ links: [{ kind: 'code', url: 'https://github.com/ada/x' }], stack: ['Rust'] }),
+    ]);
+    data.page.links = [{ kind: 'linkedin', url: 'https://www.linkedin.com/in/ada' }];
+    const el = render(data);
+    const out = el.all((e) => e.attrs['target'] === '_blank');
+    expect(out.map((e) => [e.text, e.attrs['href']])).toEqual([
+      ['LinkedIn', 'https://www.linkedin.com/in/ada'],
+      ['Código (github.com)', 'https://github.com/ada/x'],
+    ]);
+    expect(el.text).toContain('Rust');
   });
 
   it('sin proyectos y sin oficina, lo dice', () => {

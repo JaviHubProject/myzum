@@ -18,6 +18,8 @@ export function projectPublicPage(cfg: PageConfig): PublicPage | null {
       id: p.id,
       name: p.name,
       summary: text(p.summary),
+      ...(p.links && { links: p.links.map((l) => ({ kind: l.kind, url: l.url })) }),
+      ...(p.stack && { stack: [...p.stack] }),
       preset: p.preset,
       ...(p.rooms && {
         rooms: p.rooms.map((r) => ({ id: r.id, kind: r.kind, name: text(r.name) })),
@@ -34,6 +36,7 @@ export function projectPublicPage(cfg: PageConfig): PublicPage | null {
       displayName: page.displayName,
       title: text(page.title),
       ...(page.tagline && { tagline: text(page.tagline) }),
+      ...(page.links && { links: page.links.map((l) => ({ kind: l.kind, url: l.url })) }),
       theme: {
         bgFrom: page.theme.bgFrom,
         bgTo: page.theme.bgTo,
