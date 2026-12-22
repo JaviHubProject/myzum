@@ -52,7 +52,8 @@ Myzum sigue sin ver ninguna credencial.
   mano, pero lo hacía sin mirar el código. Se reduce del todo cuando la plataforma despliegue desde
   la nube.
 - Si el equipo está apagado, la web sigue en pie; solo se retrasan las actualizaciones.
-- Para pararlo: `systemctl disable --now myzum`.
+- Para pararlo: `systemctl disable --now myzum`. Si su copia se rompe (un corte de luz a mitad de una
+  instalación), se repite `--install` y se reinicia; la web no lo nota.
 
 ## Alternativas consideradas
 

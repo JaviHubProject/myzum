@@ -38,3 +38,8 @@
 - **Guardar y borrar no tienen límite de frecuencia** (ADR 0030): una persona invitada, o una sesión
   robada, puede gastar la cuota diaria de todas las páginas. Hay que ponerlo antes del registro
   abierto (M7a).
+- **El servicio y un `pnpm site:deploy` a mano no se esperan** (ADR 0033): si coinciden, el servicio
+  puede volver a subir lo publicado antes. Solo sale contenido ya aprobado. Un bloqueo común en la
+  carpeta de estado lo cierra.
+- **Las actualizaciones del servicio se instalan sobre la misma carpeta** (ADR 0033): un corte a
+  mitad obliga a repetir `--install`. Preparar cada versión en otra carpeta y cambiar al final.

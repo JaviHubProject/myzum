@@ -179,7 +179,7 @@ const es: EditStrings = {
     cancel: 'Todavía no',
     working: 'Publicando… tarda un minuto.',
     done: 'Publicado. Ya se ve en tu web.',
-    failed: 'No se ha podido publicar. Tu web sigue como estaba.',
+    failed: 'No se ha podido confirmar la publicación. Prueba otra vez.',
     same: 'Tu web ya está al día.',
   },
   fail: {
@@ -372,7 +372,7 @@ const en: EditStrings = {
     cancel: 'Not yet',
     working: 'Publishing… this takes a minute.',
     done: 'Published. Your site is up to date.',
-    failed: 'Could not publish. Your site is still as it was.',
+    failed: 'The publication could not be confirmed. Try again.',
     same: 'Your site is already up to date.',
   },
   fail: {

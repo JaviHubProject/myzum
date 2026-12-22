@@ -44,7 +44,7 @@ export function readPage(file: string): Page {
   };
 }
 
-/** Una carpeta con páginas. Se cambia entera de una vez: nunca queda a medio escribir. */
+/** Una carpeta con páginas. Se cambia entera: nunca mezcla lo de antes y lo de ahora. */
 export class Shelf {
   readonly dir: string;
   constructor(name: string, state = STATE) {
@@ -70,8 +70,11 @@ export class Shelf {
       writeFileSync(join(next, name), yaml, { mode: 0o600 });
       if (pdf) writeFileSync(join(next, documentOf(name)), pdf, { mode: 0o600 });
     }
-    rmSync(this.dir, { recursive: true, force: true });
+    // La de antes se aparta, no se borra, hasta que la nueva está en su sitio.
+    const old = `${next}-antes`;
+    if (existsSync(this.dir)) renameSync(this.dir, old);
     renameSync(next, this.dir);
+    rmSync(old, { recursive: true, force: true });
   }
   clear(): void {
     rmSync(this.dir, { recursive: true, force: true });

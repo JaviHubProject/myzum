@@ -5,7 +5,7 @@
  *   node tools/site/src/auto.ts --install [local/<nombre>.myzum.yaml]   lo prepara, desde tu copia
  *   node tools/site/src/auto.ts <archivo>                               lo que arranca systemd
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -13,7 +13,7 @@ import { createEditor, HOST } from './edit-app.ts';
 import type { Publisher } from './edit-app.ts';
 import { serverOf } from './edit-server.ts';
 import { printable } from './pages.ts';
-import { OWN_CODE, release, ROOT, runIn, samePage, Shelf } from './release.ts';
+import { Note, OWN_CODE, release, ROOT, runIn, samePage, Shelf } from './release.ts';
 import { unitOf } from './unit.ts';
 import { repoOf, update } from './updates.ts';
 
@@ -49,6 +49,8 @@ async function install(file: string): Promise<void> {
     const [from, to] = [join(ROOT, own), join(OWN_CODE, own)];
     if (existsSync(from)) cpSync(from, to, { recursive: true });
   }
+  // Se vuelve a preparar entera: así `--install` también arregla una copia que se haya roto.
+  for (const name of ['version', 'fallos']) new Note(name).write('');
   say('· Instalando y compilando. Tarda unos minutos…');
   const result = await update({ repo, exec: runIn(OWN_CODE) });
   if (result.did !== 'updated' && result.did !== 'nothing') return stop(result.why);
@@ -65,12 +67,13 @@ async function install(file: string): Promise<void> {
   writeFileSync(saved, unit, { mode: 0o644 });
   console.log(`✔ Listo. Falta activarlo, una sola vez y como root:
 
-    install -m 644 ${saved} /etc/systemd/system/ && systemctl enable --now myzum
+    install -m 644 ${saved} /etc/systemd/system/ && systemctl enable myzum && systemctl restart myzum
 `);
 }
 
 async function serve(file: string): Promise<void> {
-  if (ROOT !== OWN_CODE) stop('Esto lo arranca el servicio. Para prepararlo: --install');
+  const own = existsSync(OWN_CODE) ? realpathSync(OWN_CODE) : '';
+  if (realpathSync(ROOT) !== own) stop('Esto lo arranca el servicio. Para prepararlo: --install');
   const exec = runIn(ROOT);
   const repo = repoOf(await exec('git', ['remote', 'get-url', 'origin']));
   if (!repo) return stop('El origen de esta copia no es un repositorio de GitHub.');

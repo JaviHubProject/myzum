@@ -109,7 +109,9 @@ export async function update(o: UpdateOptions): Promise<Outcome> {
   // La rama, por su nombre completo: una etiqueta llamada "main" no puede ponerse en su lugar.
   await git('fetch', '--quiet', '--no-tags', '--force', 'origin', `refs/heads/main:${REF}`);
   const next = await git('rev-parse', '--verify', `${REF}^{commit}`);
-  const last = live.read();
+  // Si su copia no está en la versión apuntada (se ha borrado o tocado), se prepara desde cero.
+  const here = await git('rev-parse', '--verify', '--quiet', 'HEAD').catch(() => '');
+  const last = live.read() === here ? here : '';
   if (!/^[0-9a-f]{40}$/.test(next)) return { did: 'stopped', why: 'git no da una versión' };
   if (last === next) return { did: 'nothing' };
 
@@ -140,5 +142,6 @@ export async function update(o: UpdateOptions): Promise<Outcome> {
   await exec('pnpm', ['build:web']);
   const out = await release(published.files(), exec);
   live.write(next);
+  trouble.write('');
   return { did: 'updated', commit: next, published: out };
 }

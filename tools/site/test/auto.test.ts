@@ -292,6 +292,17 @@ describe('actualización, con repositorios de git de verdad', () => {
     expect(git(s.copy, 'status', '--porcelain')).toBe('');
   });
 
+  it('si su copia se borra, la vuelve a preparar aunque no haya nada nuevo', async () => {
+    const s = stage();
+    await s.go();
+    rmSync(join(s.copy, '.git'), { recursive: true });
+    git(s.copy, 'init', '-q');
+    git(s.copy, 'remote', 'add', 'origin', s.origin);
+    s.ran.length = 0;
+    expect(await s.go()).toMatchObject({ did: 'updated' });
+    expect(s.ran).toContain('assets:build');
+  });
+
   it('tras un fallo espera cada vez más, rehace los modelos y no lo da por bueno', async () => {
     let broken = false;
     const s = stage((what) => broken && what === 'deploy.ts');
