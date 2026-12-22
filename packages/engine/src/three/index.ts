@@ -32,7 +32,12 @@ export async function openOffice(o: OfficeOptions): Promise<OfficeView> {
       }
       follow();
     };
-    stage.onAim = () => office.face(stage.camera.position);
+    let beat = false;
+    stage.onAim = () => {
+      office.face(stage.camera.position);
+      // Los agentes se mueven, pero a su sombra le basta con la mitad de fotogramas.
+      if (o.calm || (beat = !beat)) stage.shade();
+    };
     stage.onFrame = o.onFrame;
     return { ...view, start: () => stage.start(), dispose: () => stage.dispose() };
   } catch (error) {
