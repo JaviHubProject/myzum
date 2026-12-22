@@ -122,6 +122,8 @@ function workstations(room: RoomDef, laptop = false) {
         rot: 0,
         size: { w: 2, d: 1 },
         blocks: true,
+        // El mueble es más corto que su huella: se centra delante de la silla.
+        offset: { x: -0.5, z: 0 },
       },
       {
         model: laptop && k === 1 ? 'laptop' : 'computerScreen',
@@ -131,15 +133,17 @@ function workstations(room: RoomDef, laptop = false) {
         size: { w: 1, d: 1 },
         blocks: false,
         onTop: true,
+        offset: { x: 0, z: -0.16 },
       },
       {
         model: 'computerKeyboard',
         room: room.id,
-        at: { i: dx + 1, j: z + 1 },
+        at: { i: dx, j: z + 1 },
         rot: 0,
         size: { w: 1, d: 1 },
         blocks: false,
         onTop: true,
+        offset: { x: 0, z: 0.2 },
       },
       {
         model: 'chairDesk',

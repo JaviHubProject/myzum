@@ -1,4 +1,5 @@
-import { PRESETS } from '@myzum/engine';
+import { layoutOffice, PRESETS } from '@myzum/engine';
+import type { OfficeLayout } from '@myzum/engine';
 import type { AgentRole, LocalizedText, PublicProject, RoomKind } from '@myzum/shared';
 
 export interface AgentView {
@@ -16,7 +17,7 @@ export interface RoomView {
 /**
  * Salas de un proyecto y quién trabaja en cada una: lo que personalizó el dueño y, si no
  * tocó nada, lo del preset. Una lista vacía significa que ese tipo de oficina aún no existe.
- * La usan el modo texto y, desde el PR 3, la oficina en 3D: las dos cuentan lo mismo.
+ * La usan el modo texto y la oficina en 3D: las dos cuentan lo mismo.
  */
 export function officeOf(project: PublicProject): RoomView[] {
   const preset = PRESETS[project.preset];
@@ -44,4 +45,10 @@ export function officeOf(project: PublicProject): RoomView[] {
     room?.agents.push({ id: a.id, name: a.name, role: a.role });
   }
   return rooms;
+}
+
+/** La planta en 3D del proyecto, o null si su tipo de oficina aún no está construido. */
+export function planOf(project: PublicProject): OfficeLayout | null {
+  const preset = PRESETS[project.preset];
+  return preset ? layoutOffice(preset, officeOf(project)) : null;
 }

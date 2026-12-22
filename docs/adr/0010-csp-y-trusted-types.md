@@ -64,8 +64,10 @@ trusted-types 'none';
 - Cargar las oficinas con la CSP de producción y `require-trusted-types-for 'script'`, y
   comprobar en la consola que no hay violaciones (test automatizado con el informe
   `securitypolicyviolation`).
-- Comprobar si `ImageBitmapLoader` de GLTFLoader hace `fetch()` de las `blob:` URLs. En
-  ese caso hará falta `connect-src blob:`.
+- Comprobar si `ImageBitmapLoader` de GLTFLoader hace `fetch()` de las `blob:` URLs. **Sí lo
+  hace** (three 0.187, M4a), pero no hace falta `connect-src blob:`: `packages/engine` cambia
+  ese cargador por `TextureLoader`, que usa `<img>` y ya está permitido en `img-src`. La CSP
+  no se toca.
 - **Si una dependencia rompe Trusted Types**, se documentará aquí el motivo exacto (qué
   sumidero, qué versión) **antes** de relajar la política, y se preferirá una política
   con nombre y lista blanca (`trusted-types myzum-x`) antes que retirar la directiva.

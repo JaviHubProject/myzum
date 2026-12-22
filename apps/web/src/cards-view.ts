@@ -18,7 +18,8 @@ export interface CardsOptions {
   onEnter: (project: PublicProject) => void;
 }
 
-export interface CardsView {
+/** Una vista con vida propia: se arranca al montarla y se para al quitarla. */
+export interface LiveView {
   el: HTMLElement;
   start: () => void;
   stop: () => void;
@@ -49,7 +50,7 @@ function card(project: PublicProject, index: number, locale: Locale): HTMLButton
 }
 
 /** Vista de tarjetas: un anillo en CSS 3D, sin WebGL (ADR 0024). */
-export function cardsView(data: PublicPage, o: CardsOptions): CardsView {
+export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
   const s = STRINGS[o.locale];
   const { projects } = data;
   const ring = new Ring(projects.length, o.front);
@@ -226,6 +227,7 @@ export function cardsView(data: PublicPage, o: CardsOptions): CardsView {
       { signal },
     );
     measure();
+    draw();
     before = performance.now();
     frame = requestAnimationFrame(loop);
   }

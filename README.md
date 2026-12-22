@@ -103,7 +103,8 @@ pnpm dev:worker                       # compila la web y arranca el Worker
 pnpm seed examples/demo.myzum.yaml    # en otra terminal: carga la página de ejemplo
 ```
 
-La página de ejemplo está en <http://localhost:8787/p/ada-demo>. `pnpm seed` sin argumentos
+La página de ejemplo está en <http://localhost:8787/p/ada-demo>. Para entrar en las oficinas en
+3D hacen falta los modelos (arriba); sin ellos, Myzum ofrece el modo texto. `pnpm seed` sin argumentos
 carga tus propias configs de `local/`.
 
 ## Seguridad y privacidad
