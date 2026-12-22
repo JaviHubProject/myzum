@@ -1,0 +1,260 @@
+import type {
+  AgentRole,
+  LocalizedText,
+  PageConfig,
+  Project,
+  PublicPage,
+  PublicProject,
+  RoomKind,
+} from '@myzum/shared';
+import { officeOf } from '../office.ts';
+
+/** Lo que se está editando: la misma config que se guarda, sin nada propio del editor. */
+export type Draft = PageConfig;
+export type Agent = NonNullable<Project['agents']>[number];
+export type Room = NonNullable<Project['rooms']>[number];
+
+/** Pone un campo opcional, o lo quita del todo: el servidor no admite campos vacíos. */
+export function put<T extends object, K extends keyof T>(
+  to: T,
+  key: K,
+  value: T[K] | undefined,
+): void {
+  if (value === undefined) Reflect.deleteProperty(to, key);
+  else to[key] = value;
+}
+
+/** Texto en dos idiomas: sin el inglés no hay campo, y sin ninguno no hay texto. */
+export function words(es: string, en: string): LocalizedText | undefined {
+  if (!es.trim() && !en.trim()) return undefined;
+  return en.trim() ? { es, en } : { es };
+}
+
+/** Id nuevo a partir de un nombre, que no repite ninguno de `taken`. */
+export function freshId(name: string, taken: readonly string[], fallback: string): string {
+  const base =
+    name
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 32)
+      .replace(/-+$/, '') || fallback;
+  // Solo cifras no vale como id: podría confundirse con el de un repositorio.
+  const start = /^\d+$/.test(base) ? `${fallback}-${base}` : base;
+  let id = start;
+  for (let n = 2; taken.includes(id); n++) id = `${start}-${n}`;
+  return id;
+}
+
+/** El orden en pantalla es el de la lista: así subir y bajar es mover un elemento. */
+export function arrange(draft: Draft): Draft {
+  draft.projects.sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
+  draft.projects.forEach((p, i) => (p.order = i));
+  return draft;
+}
+
+export function move<T>(list: T[], from: number, to: number): boolean {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return false;
+  const [item] = list.splice(from, 1);
+  if (item === undefined) return false;
+  list.splice(to, 0, item);
+  return true;
+}
+
+export function newProject(draft: Draft, name: string): Project {
+  const project: Project = {
+    id: freshId(
+      name,
+      draft.projects.map((p) => p.id),
+      'proyecto',
+    ),
+    name,
+    summary: { es: name },
+    order: draft.projects.length,
+    visibility: 'public',
+    preset: 'web-app',
+    sources: [],
+  };
+  draft.projects.push(project);
+  return project;
+}
+
+/** Primera ciudad de quien aún no tiene: se puede guardar tal cual. */
+export function starter(login: string, projectName: string): Draft {
+  const slug = freshId(login, [], 'mi-ciudad').slice(0, 32);
+  const draft: Draft = {
+    version: 1,
+    page: {
+      slug: slug.length < 3 ? `ciudad-${slug}` : slug,
+      displayName: login,
+      ownerLogin: login,
+      title: { es: `Los proyectos de ${login}`, en: `${login}'s projects` },
+      theme: {
+        bgFrom: '#3b1a66',
+        bgTo: '#0f0819',
+        accent: '#ffd24a',
+        font: 'outfit',
+      },
+    },
+    visitors: {
+      defaultMode: 'safe',
+      reception: { enabledIn: { full: true, safe: true, sim: false }, showNames: false },
+    },
+    projects: [],
+  };
+  newProject(draft, projectName);
+  return draft;
+}
+
+const publicProjectOf = (p: Project): PublicProject => ({
+  id: p.id,
+  name: p.name,
+  summary: p.summary,
+  preset: p.preset,
+  ...(p.links && { links: p.links }),
+  ...(p.stack && { stack: p.stack }),
+  ...(p.tower && { tower: p.tower }),
+  ...(p.rooms && { rooms: p.rooms }),
+  ...(p.agents && { agents: p.agents }),
+});
+
+/**
+ * Lo que se dibuja mientras se edita. Al contrario que la página pública, enseña también los
+ * proyectos ocultos: si no, no se podrían editar mirándolos. Nunca sale del navegador. `slug` es la
+ * dirección ya guardada: la que se está escribiendo puede no valer todavía.
+ */
+export function previewOf(draft: Draft, slug: string, cvPages: number | null): PublicPage {
+  const { page, visitors } = draft;
+  return {
+    mode: visitors.defaultMode,
+    page: {
+      slug,
+      displayName: page.displayName,
+      title: page.title,
+      ...(page.tagline && { tagline: page.tagline }),
+      ...(page.links && { links: page.links }),
+      ...(page.cv && { cv: page.cv }),
+      ...(cvPages && { cvFile: { pages: cvPages } }),
+      theme: page.theme,
+      defaultMode: visitors.defaultMode,
+    },
+    projects: draft.projects.map(publicProjectOf),
+  };
+}
+
+/** Un repositorio privado sin permiso explícito: el proyecto no sale aunque sea "visible". */
+export const heldBack = (p: Project): boolean =>
+  p.sources.some(
+    (s) => s.connector === 'github' && s.repoVisibility === 'private' && !s.privateOptIn,
+  );
+
+/** Las salas y los agentes que se ven, ya como propios del proyecto para poder cambiarlos. */
+export function own(project: Project): { rooms: Room[]; agents: Agent[] } {
+  if (project.rooms && project.agents) return { rooms: project.rooms, agents: project.agents };
+  const shown = officeOf(publicProjectOf(project));
+  project.rooms ??= shown.map(({ id, kind, name }) => ({ id, kind, name: { ...name } }));
+  project.agents ??= shown.flatMap((room) =>
+    room.agents.map((a) => ({
+      id: a.id,
+      role: a.role,
+      name: a.name,
+      room: room.id,
+      ...(a.look && { look: a.look }),
+    })),
+  );
+  return { rooms: project.rooms, agents: project.agents };
+}
+
+const ROLE_OF: Record<RoomKind, AgentRole> = {
+  frontend: 'frontend',
+  backend: 'backend',
+  database: 'data',
+  auth: 'security',
+  cicd: 'devops',
+  security: 'security',
+  kitchen: 'observability',
+  reception: 'observability',
+};
+
+/** Agente nuevo, en la sala con menos gente. */
+export function newAgent(project: Project, name: string): Agent | null {
+  const { rooms, agents } = own(project);
+  const crowd = (id: string) => agents.filter((a) => a.room === id).length;
+  const work = rooms.filter((r) => r.kind !== 'kitchen' && r.kind !== 'reception');
+  const [room] = (work.length ? work : [...rooms]).sort((a, b) => crowd(a.id) - crowd(b.id));
+  if (!room) return null;
+  const agent: Agent = {
+    id: freshId(
+      name,
+      agents.map((a) => a.id),
+      'agente',
+    ),
+    role: ROLE_OF[room.kind],
+    name,
+    room: room.id,
+  };
+  agents.push(agent);
+  return agent;
+}
+
+export function newRoom(project: Project, kind: RoomKind, name: LocalizedText): Room {
+  const { rooms } = own(project);
+  const room: Room = {
+    id: freshId(
+      kind,
+      rooms.map((r) => r.id),
+      'sala',
+    ),
+    kind,
+    name,
+  };
+  rooms.push(room);
+  return room;
+}
+
+/** Quita una sala; quien trabajaba en ella pasa a otra. No deja un proyecto sin salas. */
+export function dropRoom(project: Project, id: string): boolean {
+  const { rooms, agents } = own(project);
+  const at = rooms.findIndex((r) => r.id === id);
+  if (at < 0 || rooms.length < 2) return false;
+  rooms.splice(at, 1);
+  const [next] = rooms;
+  for (const a of agents) if (a.room === id && next) a.room = next.id;
+  return true;
+}
+
+/** Lo que obliga a volver a montar la oficina. Los nombres no: van en etiquetas aparte. */
+export const officeKey = (p: PublicProject): string =>
+  JSON.stringify([
+    p.preset,
+    p.rooms?.map((r) => [r.id, r.kind]),
+    p.agents?.map((a) => [a.id, a.role, a.look, a.room]),
+  ]);
+
+/** Deshacer: lo que se escribe seguido en un mismo campo cuenta como un solo paso. */
+export class History {
+  readonly #past: string[] = [];
+  #key = '';
+  #at = 0;
+
+  get empty(): boolean {
+    return !this.#past.length;
+  }
+
+  /** Antes de cambiar nada. `key` es el campo, o vacío si es un cambio suelto. */
+  keep(draft: Draft, key: string, now: number): void {
+    const typing = key !== '' && key === this.#key && now - this.#at < 1500;
+    [this.#key, this.#at] = [key, now];
+    if (typing) return;
+    this.#past.push(JSON.stringify(draft));
+    if (this.#past.length > 60) this.#past.shift();
+  }
+
+  back(): Draft | null {
+    this.#key = '';
+    const last = this.#past.pop();
+    return last === undefined ? null : (JSON.parse(last) as Draft);
+  }
+}

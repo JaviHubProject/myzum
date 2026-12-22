@@ -10,7 +10,7 @@ import { langOf, STRINGS, textIn } from './i18n.ts';
 import { officeOf } from './office.ts';
 
 /** Modelos del preset, los que genera `pnpm assets:build`. */
-const ASSETS = '/assets/kenney/web-app/';
+export const ASSETS = '/assets/kenney/web-app/';
 
 /** Si dos salas quedan tan juntas que sus carteles se pisarían: en un móvil, de lejos. */
 export function crowded(points: readonly (ScreenPoint | null)[]): boolean {

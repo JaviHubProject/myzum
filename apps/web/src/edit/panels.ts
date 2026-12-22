@@ -1,0 +1,715 @@
+import type {
+  AgentLook,
+  AgentRole,
+  CityTime,
+  LocalizedText,
+  Locale,
+  PageLinkKind,
+  Project,
+  ProjectLinkKind,
+  RoomKind,
+  TowerShape,
+  VisitorMode,
+} from '@myzum/shared';
+import { h } from '../dom.ts';
+import { STRINGS, textIn } from '../i18n.ts';
+import { planOf } from '../office.ts';
+import type { CvInfo } from './api.ts';
+import { dropRoom, heldBack, move, newAgent, newProject, newRoom, own, put } from './draft.ts';
+import type { Agent, Draft } from './draft.ts';
+import {
+  bothFields,
+  button,
+  checkField,
+  choices,
+  colorField,
+  filePicker,
+  selectField,
+  textField,
+  twice,
+} from './fields.ts';
+import type { Form } from './fields.ts';
+import type { EditStrings } from './strings.ts';
+
+export type HomeTab = keyof EditStrings['tabs'];
+export type ProjectTab = keyof EditStrings['projectTabs'];
+/** Qué se está editando. */
+export type Place =
+  { at: 'home'; tab: HomeTab } | { at: 'project'; id: string; tab: ProjectTab; agent?: string };
+
+/** Lo que un panel necesita del editor. */
+export interface Desk {
+  readonly draft: Draft;
+  readonly locale: Locale;
+  readonly s: EditStrings;
+  readonly form: Form;
+  readonly login: string;
+  /** Sin la clave: aquí no se puede subir un PDF. */
+  readonly cvFile: CvInfo | null | undefined;
+  /** Es el editor de tu equipo, sin cuenta que borrar. */
+  readonly local: boolean;
+  /** Cambia un campo. `key` lo identifica, para deshacer de una vez lo que se escribe seguido. */
+  change: (key: string, how: () => void) => void;
+  /** Cambia algo que obliga a rehacer el panel. */
+  rebuild: (how: () => void) => void;
+  go: (place: Place) => void;
+  say: (text: string) => void;
+  tower: (shape: TowerShape) => Node;
+  person: (look: AgentLook) => Node;
+  sendCv: (file: File | null) => void;
+  download: () => void;
+  upload: (file: File) => void;
+  dropAccount: () => void;
+}
+
+const FACADES = [
+  '#c9c2f2',
+  '#8fb8e8',
+  '#7fc8b8',
+  '#9fcf8f',
+  '#f0c98a',
+  '#e79a7c',
+  '#d98cae',
+  '#b7bfcc',
+] as const;
+const TRIMS = ['#ffd24a', '#ff8a5c', '#ff5f7e', '#8ff0ff', '#7ee6a1', '#ffffff'] as const;
+const BACKS = ['#3b1a66', '#123a63', '#0f4a4a', '#5a1f3d', '#2b2b33'] as const;
+const FLOORS = ['#0f0819', '#07121f', '#041a1a', '#1c0812', '#0c0c10'] as const;
+const SHAPES: readonly TowerShape[] = ['spire', 'prow', 'antenna', 'terrace', 'sail', 'pineapple'];
+const LOOKS: readonly AgentLook[] = ['woman-1', 'woman-2', 'man-1', 'man-2', 'worker', 'robot'];
+const PROJECT_KINDS: readonly ProjectLinkKind[] = ['code', 'site', 'docs', 'video'];
+const PAGE_KINDS: readonly PageLinkKind[] = ['github', 'linkedin', 'gitlab', 'web', 'blog', 'cv'];
+/** Los mismos topes que comprueba el servidor (`packages/shared`). */
+const MOST = { projects: 50, agents: 12, rooms: 12, experience: 8, education: 6 } as const;
+
+const keysOf = <T extends string>(o: Record<T, unknown>) => Object.keys(o) as T[];
+const list = (text: string): string[] | undefined => {
+  const items = text
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  return items.length ? items : undefined;
+};
+
+function linkFields<K extends ProjectLinkKind | PageLinkKind>(
+  d: Desk,
+  kinds: readonly K[],
+  path: string,
+  links: readonly { kind: K; url: string }[] | undefined,
+  save: (links: { kind: K; url: string }[] | undefined) => void,
+): HTMLElement[] {
+  const now = new Map(links?.map((l) => [l.kind, l.url]));
+  return kinds.map((kind) =>
+    textField(d.form, {
+      label: STRINGS[d.locale].links[kind],
+      path: `${path}.${kind}`,
+      type: 'url',
+      placeholder: 'https://',
+      max: 300,
+      value: now.get(kind) ?? '',
+      onInput: (url) =>
+        d.change(`${path}.${kind}`, () => {
+          if (url.trim()) now.set(kind, url.trim());
+          else now.delete(kind);
+          const next = kinds.flatMap((k) => {
+            const to = now.get(k);
+            return to === undefined ? [] : [{ kind: k, url: to }];
+          });
+          save(next.length ? next : undefined);
+        }),
+    }),
+  );
+}
+
+function buildings(d: Desk): HTMLElement[] {
+  const { s, draft } = d;
+  const rows = draft.projects.map((p, i) => {
+    const shift = (to: number, name: string, sign: string) => {
+      const b = button(sign, () => d.rebuild(() => void move(draft.projects, i, to)), 'small');
+      b.setAttribute('aria-label', `${name}: ${p.name}`);
+      b.disabled = to < 0 || to >= draft.projects.length;
+      return b;
+    };
+    const open = button(p.name, () => d.go({ at: 'project', id: p.id, tab: 'look' }), 'open');
+    open.setAttribute('aria-label', s.buildings.edit(p.name));
+    const note =
+      p.visibility === 'hidden' ? s.buildings.hidden : heldBack(p) ? s.buildings.held : '';
+    return h(
+      'li',
+      {},
+      open,
+      note ? h('small', {}, note) : null,
+      shift(i - 1, s.up, '↑'),
+      shift(i + 1, s.down, '↓'),
+    );
+  });
+  const add = button(s.buildings.add, () => {
+    const p = newProject(draft, s.buildings.fresh);
+    d.rebuild(() => undefined);
+    d.go({ at: 'project', id: p.id, tab: 'facts' });
+  });
+  const full = draft.projects.length >= MOST.projects;
+  return [
+    h('p', { class: 'hint' }, s.buildings.hint),
+    h('ul', { class: 'buildings', role: 'list' }, ...rows),
+    full ? h('p', { class: 'hint' }, s.buildings.full) : add,
+  ];
+}
+
+function city(d: Desk): HTMLElement[] {
+  const { s, draft, form } = d;
+  const { page, visitors } = draft;
+  const { theme } = page;
+  const color = (key: 'bgFrom' | 'bgTo' | 'accent', label: string, colors: readonly string[]) =>
+    colorField(form, {
+      label,
+      own: s.own,
+      colors,
+      path: `page.theme.${key}`,
+      value: theme[key],
+      onPick: (v) => d.change(`theme.${key}`, () => void (v && (theme[key] = v))),
+    });
+  return [
+    choices<VisitorMode>(
+      s.city.mode,
+      keysOf(s.city.modes).map((value) => {
+        const [text, note] = s.city.modes[value];
+        return { value, text, note };
+      }),
+      visitors.defaultMode,
+      (mode) => d.change('mode', () => void (mode && (visitors.defaultMode = mode))),
+      'tall',
+    ),
+    h('p', { class: 'hint' }, s.city.notYet),
+    choices<CityTime>(
+      s.city.time,
+      keysOf(s.city.times).map((value) => ({ value, text: s.city.times[value] })),
+      theme.time ?? 'night',
+      (time) => d.change('time', () => put(theme, 'time', time ?? undefined)),
+    ),
+    h('h3', {}, s.city.palette),
+    color('accent', s.city.accent, TRIMS),
+    color('bgFrom', s.city.from, BACKS),
+    color('bgTo', s.city.to, FLOORS),
+    textField(form, {
+      label: s.city.owner,
+      path: 'page.displayName',
+      max: 60,
+      value: page.displayName,
+      onInput: (v) => d.change('displayName', () => (page.displayName = v)),
+    }),
+    ...bothFields(form, {
+      label: s.city.title,
+      english: s.english,
+      path: 'page.title',
+      max: 80,
+      value: page.title,
+      onInput: (v) => d.change('title', () => (page.title = v ?? { es: '' })),
+    }),
+    ...bothFields(form, {
+      label: s.city.tagline,
+      english: s.english,
+      path: 'page.tagline',
+      max: 160,
+      value: page.tagline,
+      onInput: (v) => d.change('tagline', () => put(page, 'tagline', v)),
+    }),
+    textField(form, {
+      label: s.city.slug,
+      hint: s.city.slugHint,
+      path: 'page.slug',
+      max: 32,
+      value: page.slug,
+      onInput: (v) => d.change('slug', () => (page.slug = v.trim())),
+    }),
+    h('h3', {}, s.city.links),
+    ...linkFields(d, PAGE_KINDS, 'page.links', page.links, (v) => put(page, 'links', v)),
+  ];
+}
+
+/** Lista de cosas que se pliegan: experiencia, estudios o salas. */
+function folds<T>(
+  items: readonly T[],
+  titleOf: (item: T) => string,
+  inside: (item: T, index: number) => (HTMLElement | null)[],
+): HTMLElement[] {
+  return items.map((item, i) =>
+    h('details', { class: 'fold' }, h('summary', {}, titleOf(item)), ...inside(item, i)),
+  );
+}
+
+function curriculum(d: Desk): HTMLElement[] {
+  const { s, draft, form, cvFile } = d;
+  const c = s.cv;
+  const { page } = draft;
+  /** Al escribir se crea el CV, y al vaciarlo del todo desaparece. */
+  const edit = (key: string, how: (cv: NonNullable<typeof page.cv>) => void) =>
+    d.change(`cv.${key}`, () => {
+      const cv = (page.cv ??= {});
+      how(cv);
+      if (!Object.keys(cv).length) put(page, 'cv', undefined);
+    });
+  const both = (
+    label: string,
+    path: string,
+    max: number,
+    value: LocalizedText | undefined,
+    save: (v: LocalizedText | undefined) => void,
+    area = false,
+  ) =>
+    bothFields(form, {
+      label,
+      english: s.english,
+      path: `page.cv.${path}`,
+      max,
+      area,
+      value,
+      onInput: (v) => edit(path, () => save(v)),
+    });
+  const line = (
+    label: string,
+    path: string,
+    max: number,
+    value: string | undefined,
+    save: (v: string) => void,
+    hint?: string,
+  ) =>
+    textField(form, {
+      label,
+      hint,
+      path: `page.cv.${path}`,
+      max,
+      value: value ?? '',
+      onInput: (v) => edit(path, () => save(v)),
+    });
+  const jobs = page.cv?.experience ?? [];
+  const studies = page.cv?.education ?? [];
+  const year = String(new Date().getFullYear());
+  return [
+    ...(cvFile === undefined
+      ? []
+      : [
+          h('h3', {}, c.file),
+          h('p', { class: 'hint' }, c.fileHint),
+          cvFile ? h('p', {}, c.has(cvFile.pages)) : null,
+          cvFile?.contacts ? h('p', { class: 'warn' }, c.contacts) : null,
+          h(
+            'div',
+            { class: 'row' },
+            filePicker(cvFile ? c.change : c.pick, 'application/pdf,.pdf', d.sendCv),
+            cvFile ? button(c.drop, () => d.sendCv(null), 'danger') : null,
+          ),
+          h('h3', {}, c.written),
+          h('p', { class: 'hint' }, c.writtenHint),
+        ].filter((x) => x !== null)),
+    ...both(c.headline, 'headline', 80, page.cv?.headline, (v) =>
+      put((page.cv ??= {}), 'headline', v),
+    ),
+    ...both(c.about, 'about', 800, page.cv?.about, (v) => put((page.cv ??= {}), 'about', v), true),
+    h('h3', {}, c.experience),
+    ...folds(
+      jobs,
+      (job) => `${textIn(job.role, d.locale)}, ${job.place}`,
+      (job, i) => {
+        const at = `experience.${i}`;
+        return [
+          ...both(c.role, `${at}.role`, 80, job.role, (v) => (job.role = v ?? { es: '' })),
+          line(c.place, `${at}.place`, 60, job.place, (v) => (job.place = v)),
+          line(c.start, `${at}.from`, 7, job.from, (v) => (job.from = v.trim())),
+          line(
+            c.end,
+            `${at}.to`,
+            7,
+            job.to,
+            (v) => put(job, 'to', v.trim() || undefined),
+            c.endHint,
+          ),
+          ...both(c.text, `${at}.text`, 1200, job.text, (v) => put(job, 'text', v), true),
+          button(
+            s.remove,
+            () =>
+              d.rebuild(() => {
+                jobs.splice(i, 1);
+                if (!jobs.length && page.cv) put(page.cv, 'experience', undefined);
+              }),
+            'danger',
+          ),
+        ];
+      },
+    ),
+    jobs.length < MOST.experience
+      ? button(s.add, () =>
+          d.rebuild(() => {
+            const cv = (page.cv ??= {});
+            (cv.experience ??= []).unshift({ role: { es: c.role }, place: c.place, from: year });
+          }),
+        )
+      : null,
+    h('h3', {}, c.education),
+    ...folds(
+      studies,
+      (e) => `${textIn(e.title, d.locale)}, ${e.place}`,
+      (e, i) => {
+        const at = `education.${i}`;
+        return [
+          ...both(c.studied, `${at}.title`, 100, e.title, (v) => (e.title = v ?? { es: '' })),
+          line(c.place, `${at}.place`, 60, e.place, (v) => (e.place = v)),
+          line(c.year, `${at}.year`, 7, e.year, (v) => put(e, 'year', v.trim() || undefined)),
+          button(
+            s.remove,
+            () =>
+              d.rebuild(() => {
+                studies.splice(i, 1);
+                if (!studies.length && page.cv) put(page.cv, 'education', undefined);
+              }),
+            'danger',
+          ),
+        ];
+      },
+    ),
+    studies.length < MOST.education
+      ? button(s.add, () =>
+          d.rebuild(() => {
+            const cv = (page.cv ??= {});
+            (cv.education ??= []).unshift({ title: { es: c.studied }, place: c.place });
+          }),
+        )
+      : null,
+    h('h3', {}, c.skills),
+    textField(form, {
+      label: c.skills,
+      hint: c.skillsHint,
+      path: 'page.cv.skills',
+      area: true,
+      max: 1700,
+      value: page.cv?.skills?.join(', ') ?? '',
+      onInput: (v) => edit('skills', (cv) => put(cv, 'skills', list(v))),
+    }),
+  ].filter((x) => x !== null);
+}
+
+function more(d: Desk): HTMLElement[] {
+  const m = d.s.more;
+  const parts = [
+    h('h3', {}, m.copy),
+    h('p', { class: 'hint' }, m.copyHint),
+    h(
+      'div',
+      { class: 'row' },
+      button(m.download, d.download),
+      filePicker(m.upload, 'application/json,.json', d.upload),
+    ),
+  ];
+  if (d.local) return parts;
+  const drop = button(m.accountDrop, d.dropAccount, 'danger');
+  drop.disabled = true;
+  return [
+    ...parts,
+    h('h3', {}, m.account),
+    textField(d.form, {
+      label: m.accountHint(d.login),
+      max: 60,
+      value: '',
+      onInput: (v) => (drop.disabled = v.trim() !== d.login),
+    }),
+    drop,
+  ];
+}
+
+function look(d: Desk, p: Project, path: string): HTMLElement[] {
+  const { s, form } = d;
+  /** Un aspecto sin nada elegido es lo mismo que ninguno. */
+  const edit = (key: 'shape' | 'color' | 'trim', value: string | undefined) =>
+    d.change(`${p.id}.${key}`, () => {
+      const tower = { ...p.tower, [key]: value } as Record<string, string | undefined>;
+      if (value === undefined) Reflect.deleteProperty(tower, key);
+      put(p, 'tower', Object.keys(tower).length ? (tower as Project['tower']) : undefined);
+    });
+  return [
+    choices<TowerShape>(
+      s.look.shape,
+      [
+        ...SHAPES.map((value) => ({
+          value,
+          text: s.look.shapes[value],
+          picture: d.tower(value),
+        })),
+      ],
+      p.tower?.shape ?? null,
+      (v) => edit('shape', v ?? undefined),
+      'pictures',
+    ),
+    colorField(form, {
+      label: s.look.color,
+      automatic: s.automatic,
+      own: s.own,
+      colors: FACADES,
+      path: `${path}.tower.color`,
+      value: p.tower?.color,
+      onPick: (v) => edit('color', v),
+    }),
+    colorField(form, {
+      label: s.look.trim,
+      automatic: s.automatic,
+      own: s.own,
+      colors: TRIMS,
+      path: `${path}.tower.trim`,
+      value: p.tower?.trim,
+      onPick: (v) => edit('trim', v),
+    }),
+    button(s.look.reset, () => d.rebuild(() => put(p, 'tower', undefined))),
+  ];
+}
+
+function person(
+  d: Desk,
+  p: Project,
+  a: Agent,
+  path: string,
+  card: HTMLElement | undefined,
+): HTMLElement {
+  const { s, form } = d;
+  const t = s.people;
+  const { rooms, agents } = own(p);
+  return h(
+    'section',
+    { class: 'person', 'aria-label': a.name },
+    textField(form, {
+      label: t.name,
+      path: `${path}.name`,
+      max: 30,
+      value: a.name,
+      onInput: (v) => {
+        d.change(`${p.id}.${a.id}.name`, () => (a.name = v));
+        card?.replaceChildren(v);
+      },
+    }),
+    choices<AgentLook>(
+      t.look,
+      [
+        ...LOOKS.map((value) => ({ value, text: t.looks[value], picture: d.person(value) })),
+        { value: null, text: t.byRole },
+      ],
+      a.look ?? null,
+      (v) => d.change(`${p.id}.${a.id}.look`, () => put(a, 'look', v ?? undefined)),
+      'pictures',
+    ),
+    selectField<AgentRole>(form, {
+      label: t.role,
+      path: `${path}.role`,
+      value: a.role,
+      options: keysOf(t.roles).map((value) => ({ value, text: t.roles[value] })),
+      onPick: (v) => d.change(`${p.id}.${a.id}.role`, () => (a.role = v)),
+    }),
+    selectField(form, {
+      label: t.room,
+      path: `${path}.room`,
+      value: a.room,
+      options: rooms.map((r) => ({ value: r.id, text: textIn(r.name, d.locale) })),
+      onPick: (v) => d.change(`${p.id}.${a.id}.room`, () => (a.room = v)),
+    }),
+    button(
+      t.drop,
+      () => {
+        d.rebuild(() => void agents.splice(agents.indexOf(a), 1));
+        d.go({ at: 'project', id: p.id, tab: 'people' });
+      },
+      'danger',
+    ),
+  );
+}
+
+function people(d: Desk, p: Project, path: string, chosen: string | undefined): HTMLElement[] {
+  const { s, form } = d;
+  const t = s.people;
+  if (!planOf(p)) return [h('p', {}, t.noOffice)];
+  const { rooms, agents } = own(p);
+  const at = agents.findIndex((a) => a.id === chosen);
+  const current = agents[at];
+  const cards = agents.map((a) => {
+    const b = button(a.name, () => {
+      const same = a.id === chosen;
+      d.go({ at: 'project', id: p.id, tab: 'people', ...(!same && { agent: a.id }) });
+    });
+    b.setAttribute('aria-pressed', String(a === current));
+    return b;
+  });
+  const add = button(
+    t.add,
+    () => {
+      let id: string | undefined;
+      d.rebuild(() => (id = newAgent(p, t.fresh)?.id));
+      if (id !== undefined) d.go({ at: 'project', id: p.id, tab: 'people', agent: id });
+    },
+    'add',
+  );
+  return [
+    h('p', { class: 'hint' }, t.hint),
+    h(
+      'ul',
+      { class: 'crew', role: 'list' },
+      ...cards.map((b) => h('li', {}, b)),
+      agents.length < MOST.agents ? h('li', {}, add) : null,
+    ),
+    current ? person(d, p, current, `${path}.agents.${at}`, cards[at]) : null,
+    h('h3', {}, t.rooms),
+    ...folds(
+      rooms,
+      (r) => textIn(r.name, d.locale),
+      (r, i) => [
+        ...bothFields(form, {
+          label: t.name,
+          english: s.english,
+          path: `${path}.rooms.${i}.name`,
+          max: 40,
+          value: r.name,
+          onInput: (v) => d.change(`${p.id}.${r.id}.name`, () => (r.name = v ?? { es: '' })),
+        }),
+        selectField<RoomKind>(form, {
+          label: t.roomKind,
+          path: `${path}.rooms.${i}.kind`,
+          value: r.kind,
+          options: keysOf(t.kinds).map((value) => ({ value, text: t.kinds[value] })),
+          onPick: (v) => d.change(`${p.id}.${r.id}.kind`, () => (r.kind = v)),
+        }),
+        button(
+          s.remove,
+          () => {
+            if (rooms.length < 2) d.say(t.lastRoom);
+            else d.rebuild(() => void dropRoom(p, r.id));
+          },
+          'danger',
+        ),
+      ],
+    ),
+    rooms.length < MOST.rooms
+      ? button(t.addRoom, () =>
+          d.rebuild(() => {
+            const kind =
+              keysOf(t.kinds).find((k) => !rooms.some((r) => r.kind === k)) ?? 'frontend';
+            newRoom(p, kind, { es: t.kinds[kind] });
+          }),
+        )
+      : null,
+  ].filter((x) => x !== null);
+}
+
+function facts(d: Desk, p: Project, path: string, title: HTMLElement): HTMLElement[] {
+  const { s, form, draft } = d;
+  const f = s.facts;
+  return [
+    textField(form, {
+      label: f.name,
+      path: `${path}.name`,
+      max: 60,
+      value: p.name,
+      onInput: (v) => {
+        d.change(`${p.id}.name`, () => (p.name = v));
+        title.replaceChildren(v);
+      },
+    }),
+    ...bothFields(form, {
+      label: f.summary,
+      english: s.english,
+      path: `${path}.summary`,
+      max: 400,
+      area: true,
+      value: p.summary,
+      onInput: (v) => d.change(`${p.id}.summary`, () => (p.summary = v ?? { es: '' })),
+    }),
+    textField(form, {
+      label: f.stack,
+      hint: f.stackHint,
+      path: `${path}.stack`,
+      max: 220,
+      value: p.stack?.join(', ') ?? '',
+      onInput: (v) => d.change(`${p.id}.stack`, () => put(p, 'stack', list(v))),
+    }),
+    checkField(form, {
+      label: f.visible,
+      hint: f.visibleHint,
+      value: p.visibility === 'public',
+      onPick: (v) => d.change(`${p.id}.visibility`, () => (p.visibility = v ? 'public' : 'hidden')),
+    }),
+    h('h3', {}, f.links),
+    ...linkFields(d, PROJECT_KINDS, `${path}.links`, p.links, (v) => put(p, 'links', v)),
+    twice(f.drop, f.sure(p.name), () => {
+      d.rebuild(() => void draft.projects.splice(draft.projects.indexOf(p), 1));
+      d.go({ at: 'home', tab: 'buildings' });
+    }),
+  ];
+}
+
+const HOME = { buildings, city, cv: curriculum, more } satisfies Record<
+  HomeTab,
+  (d: Desk) => HTMLElement[]
+>;
+
+/** El panel de lo que se está editando: pestañas y campos. */
+export function panelOf(d: Desk, place: Place): HTMLElement[] {
+  const { s, draft } = d;
+  d.form.clear();
+  const tabs = <T extends string>(names: Record<T, string>, now: T, to: (tab: T) => Place) =>
+    h(
+      'nav',
+      { class: 'tabs', 'aria-label': s.title },
+      ...keysOf(names).map((tab) => {
+        const b = button(names[tab], () => d.go(to(tab)));
+        b.setAttribute('aria-current', String(tab === now));
+        return b;
+      }),
+    );
+  const at = place.at === 'project' ? draft.projects.findIndex((p) => p.id === place.id) : -1;
+  const project = draft.projects[at];
+  if (place.at === 'home' || !project) {
+    const tab = place.at === 'home' ? place.tab : 'buildings';
+    return [
+      h('h2', { tabindex: '-1' }, s.tabs[tab]),
+      tabs(s.tabs, tab, (t) => ({ at: 'home', tab: t })),
+      ...HOME[tab](d),
+    ];
+  }
+  const path = `projects.${at}`;
+  const { id } = project;
+  const title = h('h2', { tabindex: '-1' }, project.name);
+  const inside =
+    place.tab === 'look'
+      ? look(d, project, path)
+      : place.tab === 'people'
+        ? people(d, project, path, place.agent)
+        : facts(d, project, path, title);
+  return [
+    button(s.back, () => d.go({ at: 'home', tab: 'buildings' }), 'back'),
+    title,
+    tabs(s.projectTabs, place.tab, (t) => ({ at: 'project', id, tab: t })),
+    ...inside,
+  ];
+}
+
+/** Dónde se corrige un error, según el sitio de la config que señala el servidor. */
+export function placeOf(path: string, draft: Draft): Place {
+  const [top, index, part, which] = path.split('.');
+  const project = top === 'projects' ? draft.projects[Number(index)] : undefined;
+  if (project) {
+    const { id } = project;
+    if (part === 'tower') return { at: 'project', id, tab: 'look' };
+    if (part === 'rooms') return { at: 'project', id, tab: 'people' };
+    if (part === 'agents') {
+      const agent = project.agents?.[Number(which)]?.id;
+      return { at: 'project', id, tab: 'people', ...(agent !== undefined && { agent }) };
+    }
+    return { at: 'project', id, tab: 'facts' };
+  }
+  if (top === 'projects') return { at: 'home', tab: 'buildings' };
+  return { at: 'home', tab: index === 'cv' ? 'cv' : 'city' };
+}
+
+/** Los enlaces se enseñan por tipo, y el servidor los señala por posición. */
+export function fieldPath(path: string, draft: Draft): string {
+  return path.replace(/^(.*\.links)\.(\d+)(?:\..*)?$/, (all, head: string, at: string) => {
+    const [top, index] = head.split('.');
+    const links = top === 'page' ? draft.page.links : draft.projects[Number(index)]?.links;
+    const kind = links?.[Number(at)]?.kind;
+    return kind ? `${head}.${kind}` : all;
+  });
+}

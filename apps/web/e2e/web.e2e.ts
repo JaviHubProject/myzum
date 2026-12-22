@@ -1,11 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parsePageConfig } from '@myzum/shared';
+import type { PageConfig as Draft } from '@myzum/shared';
 import { chromium } from 'playwright-core';
 import type { Browser, BrowserContextOptions, Page } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
+import { loadConfig } from '../../../tools/dev-seed/src/seed.ts';
 import { ORIGIN } from './server.ts';
 
 const DEMO = `${ORIGIN}/p/ada-demo`;
+const EXAMPLE = fileURLToPath(new URL('../../../examples/demo.myzum.yaml', import.meta.url));
 
 let browser: Browser;
 const open: { page: Page; problems: string[] }[] = [];
@@ -279,6 +285,120 @@ describe('visita', () => {
     const [mine] = open;
     await expect.poll(() => mine?.problems.length).toBe(1);
     expect(mine?.problems.pop()).toMatch(/^CSP: require-trusted-types-for/);
+  });
+
+  /** El editor con la página de ejemplo. La API de verdad se prueba en `apps/worker`. */
+  async function editor(options: BrowserContextOptions = {}) {
+    const demo = loadConfig(readFileSync(EXAMPLE, 'utf8'));
+    if (!demo.ok) throw new Error('la página de ejemplo no vale');
+    const saved: { body: Draft; revision: string | undefined }[] = [];
+    const page = await visit(`${ORIGIN}/health`, options);
+    await page.route('**/api/me', (route) =>
+      route.fulfill({ json: { canSignIn: true, user: { login: 'ada', csrf: 'x', slug: 'ada' } } }),
+    );
+    let answer: { status: number; json: unknown } = { status: 200, json: { revision: 8 } };
+    await page.route('**/api/my/page', (route) => {
+      if (route.request().method() === 'GET') {
+        const config = parsePageConfig(JSON.parse(demo.json)).data;
+        return route.fulfill({ json: { revision: 7, config } });
+      }
+      saved.push({
+        body: route.request().postDataJSON() as Draft,
+        revision: route.request().headers()['if-match'],
+      });
+      return route.fulfill(answer);
+    });
+    await page.goto(`${ORIGIN}/editar`);
+    await page.waitForSelector('.edit .scene canvas');
+    return { page, saved, reply: (next: typeof answer) => (answer = next) };
+  }
+
+  it('el editor cambia un edificio y un personaje con clics, y guarda', async () => {
+    const { page, saved } = await editor();
+    expect(await page.locator('.edit-top .save').isDisabled()).toBe(true);
+    await page.click('.buildings .open >> nth=0');
+    await page.click('.pictures >> text=Piña');
+    await page.click('.swatches >> nth=0 >> .swatch >> nth=3');
+    await page.click('.tabs >> text=Personajes');
+    await page.click('.crew button >> nth=0');
+    await page.fill('.person input >> nth=0', 'Grace');
+    await page.click('.person .pictures >> text=Robot');
+    await page.waitForSelector('.labels >> text=Grace');
+    await page.click('.edit-top .save');
+    await page.waitForSelector('.edit-status >> text=Todo guardado');
+    const [sent] = saved;
+    expect(sent?.revision).toBe('"7"');
+    expect(sent?.body.projects[0]?.tower).toMatchObject({ shape: 'pineapple', color: '#7fc8b8' });
+    expect(sent?.body.projects[0]?.agents?.[0]).toMatchObject({ name: 'Grace', look: 'robot' });
+    // Lo que se ha guardado lo admite el esquema de verdad.
+    expect(parsePageConfig(sent?.body).success).toBe(true);
+    // El siguiente guardado sale sobre la versión nueva.
+    await page.click('.back');
+    await page.click('.tabs >> text=Ciudad');
+    await page.click('.choices >> text=Simulación');
+    await page.keyboard.press('Control+s');
+    await expect.poll(() => saved.length).toBe(2);
+    expect(saved[1]?.revision).toBe('"8"');
+    expect(saved[1]?.body.visitors.defaultMode).toBe('sim');
+  });
+
+  it('el editor lleva al campo que falla, y deshacer vuelve atrás', async () => {
+    const { page, reply } = await editor();
+    await page.click('.tabs >> text=Ciudad');
+    const before = await page.getByLabel('Dirección', { exact: true }).inputValue();
+    await page.getByLabel('Dirección', { exact: true }).fill('X y');
+    await page.click('.tabs >> text=Edificios');
+    reply({
+      status: 400,
+      json: { error: 'invalid', issues: [{ path: 'page.slug', code: 'invalid_format' }] },
+    });
+    await page.click('.edit-top .save');
+    await page.waitForSelector('.wrong >> text=No es válido');
+    const focused = page.locator('.edit-panel :focus');
+    expect(await focused.inputValue()).toBe('X y');
+    expect(await focused.getAttribute('aria-invalid')).toBe('true');
+    await page.click('.undo');
+    expect(await page.getByLabel('Dirección', { exact: true }).inputValue()).toBe(before);
+    expect(await page.locator('.edit-top .save').isDisabled()).toBe(true);
+  });
+
+  it('el editor se maneja con el teclado y sus campos tienen nombre', async () => {
+    const { page } = await editor();
+    await page.locator('.buildings .open').first().focus();
+    await page.keyboard.press('Enter');
+    // El foco va al título del panel nuevo: el lector de pantalla dice dónde estás.
+    expect(await page.locator('.edit-panel h2').evaluate((h) => h === document.activeElement)).toBe(
+      true,
+    );
+    for (const tab of ['Personajes', 'Datos']) {
+      await page.click(`.tabs >> text=${tab}`);
+      const nameless = await page.evaluate(
+        () =>
+          [
+            ...document.querySelectorAll<HTMLInputElement>(
+              '.edit-panel :is(input,select,textarea)',
+            ),
+          ].filter((x) => !x.labels?.length).length,
+      );
+      expect(nameless).toBe(0);
+    }
+  });
+
+  it.each([
+    ['móvil', 360, 740],
+    ['móvil apaisado', 740, 360],
+  ])('el editor cabe en un %s', async (_name, width, height) => {
+    const { page } = await editor({ viewport: { width, height }, hasTouch: true });
+    await page.tap('.buildings .open >> nth=0');
+    await page.tap('.pictures >> text=Vela');
+    await page.tap('.edit-top .save', { trial: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+
+  it('sin haber entrado, el editor lleva a la portada', async () => {
+    const page = await visit(`${ORIGIN}/editar`);
+    await page.waitForSelector('.home');
+    expect(new URL(page.url()).pathname).toBe('/');
   });
 });
 

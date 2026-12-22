@@ -216,8 +216,39 @@ async function home(): Promise<void> {
   show(me, outcome);
 }
 
+/** El editor se descarga aparte: quien solo visita no lo paga. */
+async function edit(): Promise<void> {
+  const [me, { editorView }, { loadDraft }] = await Promise.all([
+    loadMe(),
+    import('./edit/editor.ts'),
+    import('./edit/api.ts'),
+  ]);
+  if (me && !me.user) return location.replace('/');
+  const loaded = me && (await loadDraft());
+  if (!me?.user || !loaded) {
+    const again = () => void edit();
+    return mount(STRINGS[locale].error.title, null, noticeView(locale, again));
+  }
+  const view = editorView({
+    locale,
+    user: me.user,
+    local: me.local ?? false,
+    calm: calm.matches,
+    loaded,
+    onLocale: () => {
+      locale = locale === 'es' ? 'en' : 'es';
+      root.lang = locale;
+      saveLocale(locale);
+      return locale;
+    },
+  });
+  app?.classList.add('night');
+  mount(BRAND, view, view.el);
+}
+
 async function start(): Promise<void> {
   if (location.pathname === '/') return home();
+  if (location.pathname === '/editar') return edit();
   const slug = slugFromPath(location.pathname);
   const result = slug ? await loadPage(slug) : ({ ok: false, reason: 'missing' } as const);
   if (!result.ok) {
@@ -242,7 +273,7 @@ addEventListener('popstate', () => {
 calm.addEventListener('change', () => {
   host?.dispose();
   host = null;
-  if (live) render();
+  if (live && page) render();
 });
 
 void start();
