@@ -258,7 +258,8 @@ export function editorView(o: EditorOptions): LiveView {
   };
   const watch = new ResizeObserver(frame);
   const guard = (e: BeforeUnloadEvent) => {
-    if (dirty && o.loaded.config !== null) e.preventDefault();
+    // Una ciudad recién empezada y sin tocar se puede dejar sin avisar.
+    if (dirty && (revision > 0 || !history.empty)) e.preventDefault();
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key.toLowerCase() !== 's' || !(e.ctrlKey || e.metaKey)) return;
