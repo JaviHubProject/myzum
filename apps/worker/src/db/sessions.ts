@@ -4,7 +4,7 @@ import type { AccountId } from '@myzum/shared';
 /** Sesiones abiertas a la vez por cuenta: las más antiguas se cierran. */
 export const MAX_SESSIONS = 10;
 
-/** Guarda la sesión y, de paso, tira las caducadas y las que sobran de esa cuenta. */
+/** Guarda la sesión y, de paso, tira todas las caducadas y las que sobran de esa cuenta. */
 export async function insertSession(
   db: D1Database,
   tokenHash: string,
@@ -13,7 +13,7 @@ export async function insertSession(
   expiresAt: number,
 ): Promise<void> {
   await db.batch([
-    db.prepare('DELETE FROM sessions WHERE expires_at <= ? AND account_id = ?').bind(now, account),
+    db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now),
     db
       .prepare(
         'INSERT INTO sessions (token_hash, account_id, created_at, expires_at) VALUES (?, ?, ?, ?)',

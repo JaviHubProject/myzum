@@ -24,7 +24,11 @@ let granted: unknown;
 const github = ((input: string, init: RequestInit = {}) => {
   calls.push({ url: input, init });
   if (input.includes('access_token')) return Promise.resolve(Response.json(granted));
-  if (input.endsWith('/user')) return Promise.resolve(Response.json(profile));
+  if (input.endsWith('/user')) {
+    return profile instanceof Error
+      ? Promise.reject(profile)
+      : Promise.resolve(Response.json(profile));
+  }
   return Promise.resolve(new Response(null, { status: 204 }));
 }) as typeof fetch;
 
@@ -39,7 +43,10 @@ class Browser {
   async go(path: string, init: RequestInit = {}): Promise<Response> {
     const ctx = createExecutionContext();
     const headers = new Headers(init.headers);
-    if (this.jar.size) headers.set('Cookie', [...this.jar].map((c) => c.join('=')).join('; '));
+    // Como un navegador: al volver de GitHub, lo `Strict` se queda en casa.
+    const back = path.startsWith('/auth/callback');
+    const sent = [...this.jar].filter(([name]) => !back || name !== '__Host-myzum-session');
+    if (sent.length) headers.set('Cookie', sent.map((c) => c.join('=')).join('; '));
     const res = await createApp(github).fetch(
       new Request(`${BASE}${path}`, { redirect: 'manual', ...init, headers }),
       { ...env, ALLOWED_HOSTS: 'myzum.test', ...APP, ...this.#vars },
@@ -168,6 +175,8 @@ describe('entrar con GitHub', () => {
     const out = new Browser({ INVITED_GITHUB_IDS: '41' });
     for (const [k, v] of b.jar) out.jar.set(k, v);
     expect((await out.me()).user).toBeNull();
+    // Borrada, no en pausa: volver a invitarla no la revive.
+    expect((await b.me()).user).toBeNull();
   });
 });
 
@@ -193,6 +202,15 @@ describe('ataques al volver de GitHub (T18)', () => {
       // El intento fallido también quema el viaje.
       expect(victim.jar.has('__Host-myzum-trip')).toBe(false);
     }
+    // Inventarse el viaje entero no hace que llamemos a GitHub con nuestro secreto.
+    for (const [trip, query] of [
+      ['a.b.', 'code=x&state=a'],
+      [`${'a'.repeat(43)}.${'b'.repeat(43)}.`, `code=${'x'.repeat(500)}&state=${'a'.repeat(43)}`],
+      [`${'a'.repeat(43)}.${'b'.repeat(43)}.`, `code=a%0d%0ab&state=${'a'.repeat(43)}`],
+    ] as const) {
+      victim.jar.set('__Host-myzum-trip', trip);
+      await fails(victim, `/auth/callback?${query}`);
+    }
     // Sin haber salido de aquí, nada.
     await fails(new Browser(), `/auth/callback?code=abc&state=${attacker}`);
     const forged = new Browser();
@@ -215,6 +233,14 @@ describe('ataques al volver de GitHub (T18)', () => {
     const b = new Browser();
     const state = (await b.leave()).searchParams.get('state')!;
     await fails(b, `/auth/callback?code=abc&state=${state}`);
+  });
+
+  it('si GitHub se corta a medias, su token también se revoca', async () => {
+    profile = new Error('sin red');
+    const b = new Browser();
+    const state = (await b.leave()).searchParams.get('state')!;
+    await fails(b, `/auth/callback?code=abc&state=${state}`);
+    expect(calls.filter((c) => c.init.method === 'DELETE')).toHaveLength(1);
   });
 
   it('ningún parámetro cambia a dónde se vuelve', async () => {
@@ -256,6 +282,15 @@ describe('sesión', () => {
     clock.mockReturnValue(real + SESSION_MS + 60_000);
     expect((await b.me()).user).toBeNull();
     clock.mockRestore();
+  });
+
+  it('al entrar cualquiera se tiran las caducadas de todos', async () => {
+    const b = new Browser();
+    await b.signIn();
+    await env.DB.prepare('UPDATE sessions SET created_at = 1, expires_at = 2').run();
+    profile = { id: 41, login: 'otra', type: 'User' };
+    await new Browser().signIn();
+    expect(await sessions()).toBe(1);
   });
 
   it('un token inventado, vacío o el propio hash no abren nada', async () => {

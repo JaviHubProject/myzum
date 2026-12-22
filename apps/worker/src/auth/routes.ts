@@ -4,7 +4,7 @@ import type { CookieOptions } from 'hono/utils/cookie';
 import { NO_STORE, notFound } from '../app.ts';
 import type { Env, ErrorBody } from '../app.ts';
 import { accountForGithub, slugOfAccount } from '../db/index.ts';
-import { authorizeUrl, identify, newTrip } from './github.ts';
+import { authorizeUrl, identify, isCode, isTrip, newTrip } from './github.ts';
 import type { GithubApp } from './github.ts';
 import {
   closeSession,
@@ -13,6 +13,7 @@ import {
   readSession,
   SESSION_COOKIE,
   SESSION_MS,
+  sessionMark,
   TRIP_COOKIE,
 } from './session.ts';
 import type { Session } from './session.ts';
@@ -53,8 +54,12 @@ const originOf = (c: Ctx) => `${new URL(c.req.url).protocol}//${c.get('host')}`;
  * siguiente petición, sin esperar a que caduque la sesión.
  */
 export async function sessionOf(c: Ctx): Promise<Session | null> {
-  const session = await readSession(c.env.DB, getCookie(c, SESSION_COOKIE), Date.now());
-  return session && isInvited(c.env, session.githubUserId) ? session : null;
+  const token = getCookie(c, SESSION_COOKIE);
+  const session = await readSession(c.env.DB, token, Date.now());
+  if (!session || !token || isInvited(c.env, session.githubUserId)) return session;
+  // Se borra de verdad: si se le vuelve a invitar, no revive.
+  await closeSession(c.env.DB, token);
+  return null;
 }
 
 /**
@@ -79,7 +84,8 @@ export function addAuthRoutes(app: App, send: typeof fetch): void {
     const github = githubApp(c.env);
     if (!github) return notFound(c);
     const trip = newTrip();
-    setCookie(c, TRIP_COOKIE, `${trip.state}.${trip.verifier}`, TRIP_OPTIONS);
+    const before = await sessionMark(getCookie(c, SESSION_COOKIE));
+    setCookie(c, TRIP_COOKIE, `${trip.state}.${trip.verifier}.${before}`, TRIP_OPTIONS);
     c.header('Cache-Control', 'no-store');
     return c.redirect(await authorizeUrl(github, trip, `${originOf(c)}/auth/callback`), 302);
   });
@@ -92,11 +98,12 @@ export function addAuthRoutes(app: App, send: typeof fetch): void {
       c.header('Cache-Control', 'no-store');
       return c.redirect(outcome ? `/?entrar=${outcome}` : '/', 302);
     };
-    const [state = '', verifier = ''] = (getCookie(c, TRIP_COOKIE) ?? '').split('.');
+    const [state = '', verifier = '', before = ''] = (getCookie(c, TRIP_COOKIE) ?? '').split('.');
     // De un solo uso, salga bien o mal.
     deleteCookie(c, TRIP_COOKIE, COOKIE);
     const { code, state: returned } = c.req.query();
-    if (!state || !verifier || !code || !returned || !(await sameText(state, returned))) {
+    const known = isTrip({ state, verifier }) && isCode(code) && returned !== undefined;
+    if (!known || !(await sameText(state, returned))) {
       return back('error');
     }
     const found = await identify(github, code, verifier, `${originOf(c)}/auth/callback`, send);
@@ -107,7 +114,7 @@ export function addAuthRoutes(app: App, send: typeof fetch): void {
 
     const now = Date.now();
     const account = await accountForGithub(c.env.DB, found.user, now);
-    const token = await openSession(c.env.DB, account, getCookie(c, SESSION_COOKIE), now);
+    const token = await openSession(c.env.DB, account, before, now);
     setCookie(c, SESSION_COOKIE, token, SESSION_OPTIONS);
     return back();
   });

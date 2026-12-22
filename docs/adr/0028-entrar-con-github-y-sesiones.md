@@ -18,12 +18,14 @@ parámetro decide el destino. El token de GitHub se usa para leer `/user` y se r
 Se guardan el id numérico y el nombre de usuario, nada más.
 
 **Solo con invitación.** `INVITED_GITHUB_IDS` lista **ids numéricos**, porque un nombre de usuario
-puede cambiar de manos. Se comprueba al entrar y en cada petición: quitar a alguien le cierra la
-sesión. Quien no está invitado no deja ni cuenta ni rastro. Vacía, no entra nadie.
+puede cambiar de manos. Se comprueba al entrar y en cada petición: quitar a alguien borra su
+sesión en cuanto la usa. Quien no está invitado no deja ni cuenta ni rastro. Vacía, no entra nadie.
 
 **Sesión.** Un token de 256 bits en una cookie `__Host-`, `HttpOnly`, `Secure` y
 `SameSite=Strict`. En D1 solo está su SHA-256. Dura siete días, sin renovarse. Al entrar se
 estrena token y se borra el anterior; al salir se borra en el servidor. Diez por cuenta como mucho.
+La vuelta de GitHub la empieza otra web y el navegador no envía ahí la cookie `Strict`, así que el
+hash de la sesión anterior viaja con el `state`.
 
 **Contra peticiones de otras webs.** Lo que cambia algo exige tres cosas: la cookie `Strict`, un
 `Origin` idéntico al nuestro y la cabecera `X-Myzum-CSRF`, que sale del token de sesión y solo
@@ -44,6 +46,8 @@ puede leer nuestra web en `/api/me`.
 - Al revocar solo el token, la persona no tiene que volver a autorizar la app cada vez.
 - Cambiar los invitados exige desplegar. Vale para unas pocas personas; el registro abierto es
   M7a.
+- Alguien sin cuenta puede hacer que preguntemos a GitHub por códigos inventados, si imita la forma
+  de un viaje. No escribe nada, pero gasta cuota: riesgo aceptado hasta tener límite de frecuencia.
 - Entrar desde un equipo compartido deja la sesión abierta hasta siete días si no se sale.
 
 ## Cómo se comprueba

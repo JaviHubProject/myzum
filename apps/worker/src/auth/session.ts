@@ -8,6 +8,7 @@ export const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 export const SESSION_COOKIE = '__Host-myzum-session';
 export const TRIP_COOKIE = '__Host-myzum-trip';
 const TOKEN = /^[\w-]{43}$/;
+const HASH = /^[0-9a-f]{64}$/;
 
 export interface Session {
   accountId: AccountId;
@@ -20,14 +21,21 @@ export interface Session {
 /** Sale del token de sesión, así que no hay que guardarlo, y conocerlo no permite entrar. */
 const csrfOf = (token: string) => sha256Base64url(`csrf:${token}`);
 
-/** Token nuevo en cada entrada: el que hubiera antes en el navegador deja de valer. */
+/**
+ * Con qué se reconoce una sesión al volver de GitHub. La cookie es `Strict` y ese viaje lo
+ * empieza otra web, así que el navegador no la envía: su hash viaja con el resto (ADR 0028).
+ */
+export const sessionMark = async (token: string | undefined): Promise<string> =>
+  token && TOKEN.test(token) ? sha256Hex(token) : '';
+
+/** Token nuevo en cada entrada: la sesión que hubiera antes en el navegador deja de valer. */
 export async function openSession(
   db: D1Database,
   accountId: AccountId,
-  before: string | undefined,
+  before: string,
   now: number,
 ): Promise<string> {
-  if (before) await closeSession(db, before);
+  if (HASH.test(before)) await deleteSession(db, before);
   const token = randomToken();
   await insertSession(db, await sha256Hex(token), accountId, now, now + SESSION_MS);
   return token;

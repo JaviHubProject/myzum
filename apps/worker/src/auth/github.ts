@@ -23,6 +23,11 @@ export interface Trip {
   verifier: string;
 }
 export const newTrip = (): Trip => ({ state: randomToken(), verifier: randomToken() });
+/** Lo que creamos nosotros mide siempre esto: con otra forma no se molesta a GitHub. */
+export const isTrip = (t: Trip): boolean =>
+  [t.state, t.verifier].every((part) => /^[\w-]{43}$/.test(part));
+export const isCode = (code: string | undefined): code is string =>
+  code !== undefined && /^[\w-]{1,128}$/.test(code);
 
 /** Dirección de GitHub a la que se manda a quien quiere entrar: con `state` y PKCE (T18). */
 export async function authorizeUrl(
@@ -68,6 +73,7 @@ export async function identify(
     return res.ok ? res.json() : null;
   };
 
+  let revoke = (): Promise<void> => Promise.resolve();
   try {
     const granted = await call(TOKEN, {
       method: 'POST',
@@ -80,9 +86,9 @@ export async function identify(
       }),
     });
     const token = field(granted, 'access_token');
-    if (typeof token !== 'string' || !/^[\w-]{1,255}$/.test(token)) return null;
+    if (typeof token !== 'string' || !/^[\w.~+/=-]{1,2048}$/.test(token)) return null;
 
-    const revoke = async (): Promise<void> => {
+    revoke = async () => {
       const basic = btoa(`${app.clientId}:${app.clientSecret}`);
       await call(`${API}/applications/${encodeURIComponent(app.clientId)}/token`, {
         method: 'DELETE',
@@ -108,6 +114,8 @@ export async function identify(
     }
     return { user: { id, login: login.data }, revoke };
   } catch {
+    // Sin red o con una respuesta rota: si ya había token, tampoco se queda vivo.
+    await revoke();
     return null;
   }
 }

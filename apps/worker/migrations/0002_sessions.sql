@@ -8,3 +8,5 @@ CREATE TABLE sessions (
 ) STRICT;
 
 CREATE INDEX sessions_by_account ON sessions (account_id, created_at);
+-- Para tirar las caducadas de cualquier cuenta sin recorrer la tabla.
+CREATE INDEX sessions_by_expiry ON sessions (expires_at);
