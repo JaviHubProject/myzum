@@ -25,7 +25,8 @@ sesión en cuanto la usa. Quien no está invitado no deja ni cuenta ni rastro. V
 `SameSite=Strict`. En D1 solo está su SHA-256. Dura siete días, sin renovarse. Al entrar se
 estrena token y se borra el anterior; al salir se borra en el servidor. Diez por cuenta como mucho.
 La vuelta de GitHub la empieza otra web y el navegador no envía ahí la cookie `Strict`, así que el
-hash de la sesión anterior viaja con el `state`.
+hash de la sesión anterior se guarda en la misma cookie que el `state` (a GitHub no le llega). Si se
+va a entrar desde un enlace de otra web, tampoco se conoce esa sesión, y dura hasta que caduca.
 
 **Contra peticiones de otras webs.** Lo que cambia algo exige tres cosas: la cookie `Strict`, un
 `Origin` idéntico al nuestro y la cabecera `X-Myzum-CSRF`, que sale del token de sesión y solo
