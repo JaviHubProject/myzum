@@ -12,6 +12,12 @@ import {
 } from 'three';
 import type { Material, Object3D } from 'three';
 import type { Orbit } from './orbit.ts';
+import { Pace } from './pace.ts';
+
+/** Píxeles que se pintan como mucho, aunque la pantalla tenga más. */
+const MOST_PIXELS = 4_000_000;
+/** Lo aprendido sobre este equipo vale para la siguiente escena. */
+let learned = 0;
 
 export interface ScreenPoint {
   x: number;
@@ -60,17 +66,26 @@ export class Stage {
   #shift = { x: 0, y: 0, ready: false };
   #frame = 0;
   #before = 0;
+  readonly #pace = new Pace(learned);
+  /** El fotograma anterior también se dibujó: solo entonces se puede medir. */
+  #running = false;
 
   constructor(orbit: Orbit, calm: boolean) {
     this.orbit = orbit;
     this.#calm = calm;
-    this.renderer = new WebGLRenderer({ antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer = new WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      // En portátiles con dos gráficas, la buena.
+      powerPreference: 'high-performance',
+    });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.02;
-    this.sun.castShadow = true;
+    // Casi nada se mueve: las sombras se calculan cuando cambia algo que las proyecta.
+    this.renderer.shadowMap.autoUpdate = false;
+    this.sun.castShadow = this.#pace.level.shadows;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0005;
     this.scene.add(new HemisphereLight('#fff6ec', '#7a6a8c', 1.75), this.sun, this.sun.target);
@@ -86,14 +101,28 @@ export class Stage {
     Object.assign(this.sun.shadow.camera, area);
     this.sun.shadow.camera.updateProjectionMatrix();
     this.sun.shadow.normalBias = 0.0035 * reach;
+    this.shade();
+    this.dirty = true;
+  }
+
+  /** Recalcula las sombras en el próximo dibujo. */
+  shade(): void {
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  /** Ajusta la resolución al tamaño, al equipo y a la pantalla. */
+  #fit(): void {
+    const { w, h } = this.#size;
+    const sharp = Math.min(devicePixelRatio, 2, Math.sqrt(MOST_PIXELS / (w * h)));
+    this.renderer.setPixelRatio(sharp * this.#pace.level.scale);
+    this.renderer.setSize(w, h, false);
     this.dirty = true;
   }
 
   resize(w: number, h: number, insets: Partial<Insets> = {}): void {
     this.#size = { w: Math.max(1, w), h: Math.max(1, h) };
     this.#insets = { top: 0, right: 0, bottom: 0, left: 0, ...insets };
-    this.renderer.setSize(this.#size.w, this.#size.h, false);
-    this.dirty = true;
+    this.#fit();
   }
 
   /** Coloca la cámara según la pose actual. Devuelve la distancia al objetivo. */
@@ -141,12 +170,22 @@ export class Stage {
     this.#before = performance.now();
     const loop = (now: number) => {
       this.#frame = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - this.#before) / 1000);
+      const took = now - this.#before;
+      const dt = Math.min(0.05, took / 1000);
       this.#before = now;
       this.onStep(dt);
       if (this.orbit.tick(dt, this.#calm)) this.dirty = true;
+      const measurable = this.#running && this.dirty;
+      this.#running = this.dirty;
       if (!this.dirty) return;
       this.dirty = false;
+      if (measurable && this.#pace.frame(took)) {
+        learned = this.#pace.index;
+        this.sun.castShadow = this.#pace.level.shadows;
+        this.shade();
+        this.#fit();
+        this.dirty = false;
+      }
       this.aim(dt);
       this.onAim();
       this.renderer.render(this.scene, this.camera);

@@ -11,6 +11,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshPhongMaterial,
   MeshStandardMaterial,
   Plane,
   PlaneGeometry,
@@ -281,19 +282,19 @@ export class City {
     bulbs.count = lamps.length;
     this.group.add(bulbs);
 
-    const water = new MeshStandardMaterial({
-      color: '#27367c',
-      roughness: 0.2,
-      metalness: 0.35,
-      envMap: this.#env,
-      envMapIntensity: 0.6,
+    // Medio lienzo es agua: con un material sencillo se ve casi igual y cuesta mucho menos.
+    const water = new MeshPhongMaterial({
+      color: '#1d2a72',
+      specular: '#8f7ab8',
+      shininess: 34,
       normalMap: this.#waves,
-      normalScale: new Vector2(0.03, 0.03),
+      normalScale: new Vector2(0.12, 0.12),
     });
     this.#waves.repeat.set(44, 44);
     const sea = new Mesh(new PlaneGeometry(1400, 1400), water);
     sea.rotation.x = -Math.PI / 2;
-    place(sea, 0, WATER, 0);
+    sea.position.y = WATER;
+    this.group.add(sea);
 
     this.#skyline(district, rng);
   }
@@ -377,6 +378,8 @@ export class City {
       b.geometry(hull, ['#ff8a5c', '#ffffff', '#ffd24a'][i % 3] ?? '#ffffff', 0, 0.2, 0);
       b.geometry(new BoxGeometry(1.7, 0.75, 1.1), '#fbf7ff', -0.4, 0.85, 0);
       const mesh = b.mesh(this.#solid);
+      // Se mueve, y las sombras de la ciudad están quietas.
+      mesh.castShadow = false;
       this.group.add(mesh);
       this.#boats.push({ mesh, z, reach, speed: 1.6 + rng.next(), at: rng.next() * reach * 4 });
     });
