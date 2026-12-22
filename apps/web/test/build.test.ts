@@ -48,9 +48,10 @@ describe('web compilada', () => {
   it('el HTML cumple la CSP: sin scripts, estilos ni manejadores en línea', () => {
     const html = text(/^index\.html$/)[0]!.bytes.toString();
     expect(html).not.toMatch(/<style|\sstyle=|\son[a-z]+=|javascript:/i);
-    const scripts = html.match(/<script[^>]*>[^<]*/g) ?? [];
-    expect(scripts).toHaveLength(1);
-    expect(scripts[0]).toMatch(/src="\/assets\/app\/[^"]+">$/);
+    // Un solo script, vacío y propio: se exige la etiqueta exacta en vez de buscar las malas.
+    const [, script, ...more] = html.toLowerCase().split('<script');
+    expect(script).toMatch(/^ type="module" crossorigin src="\/assets\/app\/[^"]+"><\/script>/);
+    expect(more).toEqual([]);
   });
 
   it('publica la licencia de la fuente junto a ella (OFL-1.1)', () => {
