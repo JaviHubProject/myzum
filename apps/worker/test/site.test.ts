@@ -7,8 +7,9 @@ const asked: string[] = [];
 const ASSETS = {
   fetch: async (url: URL) => {
     asked.push(url.pathname);
-    if (url.pathname === '/index.html') return new Response('<div id="app">');
-    if (url.pathname === '/assets/pages/ada-demo.json') {
+    if (url.pathname === '/index.html') return new Response('genérico');
+    if (url.pathname === '/pages/ada-demo.html') return new Response('de Ada');
+    if (url.pathname === '/pages/ada-demo.json') {
       return new Response(PAGE, { headers: { 'X-Extra': '1', 'Cache-Control': 'public' } });
     }
     return new Response('', { status: 404 });
@@ -33,6 +34,20 @@ describe('sitio personal (ADR 0027)', () => {
     expect(res.headers.get('X-Extra')).toBeNull();
     expect(res.headers.get('Strict-Transport-Security')).toBe('max-age=31536000');
     expect(res.headers.get('Content-Security-Policy')).toContain("trusted-types 'none'");
+  });
+
+  it('cada página lleva su propio HTML y las demás, el genérico', async () => {
+    expect(await (await get('/p/ada-demo')).text()).toBe('de Ada');
+    for (const slug of ['otra', '..%2Fpages%2Fada-demo', 'ADA-DEMO']) {
+      const res = await get(`/p/${slug}`);
+      expect([res.status, await res.text()], slug).toEqual([200, 'genérico']);
+    }
+  });
+
+  it('los archivos de páginas no se pueden pedir directamente', async () => {
+    for (const path of ['/pages/ada-demo.json', '/pages/ada-demo.html']) {
+      expect((await get(path)).status, path).toBe(404);
+    }
   });
 
   it('/ lleva a tu página; sin configurar, no existe', async () => {

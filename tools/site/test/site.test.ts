@@ -71,7 +71,7 @@ describe('site:deploy', () => {
       .map((f) => readFileSync(join(out, f), 'utf8'))
       .join('\n');
     rmSync(out, { recursive: true, force: true });
-    expect(code).toContain('/assets/pages/');
+    expect(code).toContain('/pages/');
     for (const none of ['cloudflare:workers', '.prepare(', 'idFromName', 'DEV_SEED', '__dev']) {
       expect(code, none).not.toContain(none);
     }

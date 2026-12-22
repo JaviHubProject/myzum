@@ -16,7 +16,7 @@ Un segundo modo de desplegar Myzum, el **sitio personal**:
 
 - `pnpm site:build` lee tus `local/*.myzum.yaml`, los valida y escribe el resultado de
   `projectPublicPage`, **la misma proyección que usa el servidor**, en
-  `dist/assets/pages/<slug>.json`. Los proyectos ocultos, los orígenes y tu login se quedan en
+  `dist/pages/<slug>.json`. Los proyectos ocultos, los orígenes y tu login se quedan en
   tu equipo: ni siquiera se suben.
 - `src/site-entry.ts` es otro punto de entrada del Worker: las mismas cabeceras, la misma lista
   blanca de Host y el mismo HTML, y `GET /api/p/:slug` lee ese archivo. `/` lleva a la página de
@@ -40,8 +40,12 @@ Un segundo modo de desplegar Myzum, el **sitio personal**:
 - Para cambiar algo hay que volver a desplegar.
 - No hay actividad en directo: eso necesita la plataforma completa (M5 y M6). El archivo de
   configuración es el mismo, así que pasar de uno a otro no obliga a reescribir nada.
-- Los JSON publicados también se pueden pedir en `/assets/pages/<slug>.json`. Son lo mismo que
-  devuelve la API, y no se listan en ningún sitio.
+- **Solo el primer despliegue** se sube cerrado (todo da 421), porque aún no se sabe la
+  dirección. Después se recuerda, y actualizar no corta el servicio.
+- `/p/<slug>` lleva el título y la descripción de esa página en su HTML, para las vistas previas
+  al compartir. A diferencia de la plataforma (ADR 0025), el HTML sí dice qué páginas existen;
+  aquí son todas del mismo dueño y todas públicas.
+- Las páginas están fuera de `/assets/`, así que solo salen a través del Worker.
 
 ## Cómo se comprueba
 

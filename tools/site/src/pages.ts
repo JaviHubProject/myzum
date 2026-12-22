@@ -36,7 +36,7 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ENTITIES[c]
 const TITLE = '<title>Cargando…</title>';
 
 /**
- * Título y descripción de la portada dentro del HTML, para que el enlace se vea bien al
+ * Título y descripción de una página dentro de su HTML, para que el enlace se vea bien al
  * compartirlo: quien genera la vista previa no ejecuta JavaScript. Es el único sitio de Myzum
  * donde un texto del dueño entra en HTML, y entra escapado.
  */

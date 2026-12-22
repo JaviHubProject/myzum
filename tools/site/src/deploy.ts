@@ -4,10 +4,11 @@
  *
  *   --dry-run        compila y comprueba, sin subir nada
  *   --yes            sin preguntar
- *   --host <host>    si usas un dominio propio en vez de *.workers.dev
+ *   --host <host>    si usas un dominio propio en vez de *.workers.dev, o si has cambiado de
+ *                    cuenta o de subdominio
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +19,8 @@ import { hostFrom } from './pages.ts';
 
 const WORKER = fileURLToPath(new URL('../../../apps/worker/', import.meta.url));
 const SITE = fileURLToPath(new URL('../../../apps/web/.site.json', import.meta.url));
+/** Dirección del último despliegue correcto (ignorado por git; `site:build` no lo toca). */
+const HOST = fileURLToPath(new URL('../../../apps/web/.site-host', import.meta.url));
 const WRANGLER = realpathSync(join(WORKER, 'node_modules/wrangler/bin/wrangler.js'));
 
 const { values } = parseArgs({
@@ -48,13 +51,19 @@ function deploy(host: string, extra: string[] = []): string {
     {
       cwd: WORKER,
       encoding: 'utf8',
-      // La entrada sigue siendo la terminal, por si Wrangler pregunta algo (el subdominio).
-      stdio: ['inherit', 'pipe', 'inherit'],
+      // Hay que leer lo que imprime, así que Wrangler no puede preguntar nada.
+      stdio: ['ignore', 'pipe', 'inherit'],
       env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
     },
   );
   process.stdout.write(run.stdout);
-  if (run.status !== 0) stop('Wrangler ha fallado. Si es por la sesión: `pnpm site:login`.');
+  if (run.status !== 0) {
+    stop(
+      'Wrangler ha fallado. Lo habitual la primera vez:\n' +
+        '    · sin sesión: `pnpm site:login`\n' +
+        '    · sin subdominio workers.dev: entra una vez en Cloudflare → Workers & Pages',
+    );
+  }
   return run.stdout;
 }
 
@@ -73,11 +82,15 @@ if (!values.yes) {
   if (!/^s[ií]?$/i.test(answer.trim())) stop('Cancelado: no se ha subido nada.');
 }
 
-// La primera vez no se sabe la dirección: se sube cerrado (todo da 421) y después se abre.
-const host = values.host ?? hostFrom(deploy(''));
+// Solo la primera vez, cuando aún no se sabe la dirección, se sube cerrado (todo da 421) y
+// después se abre. Desde entonces se sube directamente abierto: la web no se cae al actualizar.
+const saved = existsSync(HOST) ? readFileSync(HOST, 'utf8').trim() : '';
+const known = values.host ?? (isSafeHost(saved) ? saved : null);
+const host = known ?? hostFrom(deploy(''));
 if (!host) stop('No encuentro la dirección en la salida de Wrangler: repite con --host.');
 else {
   deploy(host);
+  writeFileSync(HOST, `${host}\n`);
   const url = `https://${host}/`;
   // Cloudflare tarda unos segundos en repartir la versión nueva.
   for (let i = 0; i < 20; i++) {

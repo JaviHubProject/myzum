@@ -13,7 +13,11 @@ export interface SiteEnv extends BaseEnv {
  * equipo: aquí solo se leen archivos, y no hay ninguna ruta que escriba.
  */
 export function createSite() {
-  const app = createBase<SiteEnv>();
+  // Cada página tiene su HTML, con su título para las vistas previas; el resto, el genérico.
+  const app = createBase<SiteEnv>((raw) => {
+    const slug = pageSlug.safeParse(raw);
+    return [...(slug.success ? [`/pages/${slug.data}.html`] : []), '/index.html'];
+  });
 
   app.get('/', (c) => {
     const home = pageSlug.safeParse(c.env.HOME_SLUG);
@@ -24,7 +28,7 @@ export function createSite() {
     // El slug validado es lo único que entra en la ruta: ni barras, ni puntos.
     const slug = pageSlug.safeParse(c.req.param('slug'));
     if (!slug.success) return notFound(c);
-    const file = await c.env.ASSETS.fetch(new URL(`/assets/pages/${slug.data}.json`, c.req.url));
+    const file = await c.env.ASSETS.fetch(new URL(`/pages/${slug.data}.json`, c.req.url));
     if (!file.ok || !file.body) return notFound(c);
     return c.body(file.body, 200, { 'Content-Type': 'application/json', ...PUBLIC_PAGE_CACHE });
   });

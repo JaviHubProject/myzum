@@ -50,8 +50,13 @@ export const notFound = (c: Context) => c.json<ErrorBody>({ error: 'not_found' }
 /** Lo que necesita cualquier Myzum, tenga o no base de datos (ADR 0027). */
 export type BaseEnv = Pick<Env, 'ASSETS' | 'ALLOWED_HOSTS' | 'HSTS_HOST'>;
 
-/** Cabeceras, lista blanca de Host, tope de cuerpo, HTML y errores: igual en todos. */
-export function createBase<E extends BaseEnv>() {
+/**
+ * Cabeceras, lista blanca de Host, tope de cuerpo, HTML y errores: igual en todos. `shells` da
+ * los HTML que se prueban para un slug, por orden; la plataforma usa siempre el genérico.
+ */
+export function createBase<E extends BaseEnv>(
+  shells: (slug: string) => readonly string[] = () => ['/index.html'],
+) {
   const app = new Hono<{ Bindings: E; Variables: { host: string } }>();
 
   // 1. Cabeceras de seguridad en TODAS las respuestas, también 404, 421 y 500.
@@ -91,9 +96,11 @@ export function createBase<E extends BaseEnv>() {
   // existe, así que no puede revelarlo. Los datos los pide el navegador a /api/p/:slug.
   // Respuesta nueva: de los estáticos solo se copia el cuerpo, ninguna cabecera.
   app.get('/p/:slug', async (c) => {
-    const shell = await c.env.ASSETS.fetch(new URL('/index.html', c.req.url));
-    if (!shell.ok || !shell.body) throw new Error('falta la web compilada');
-    return c.body(shell.body, 200, SHELL_HEADERS);
+    for (const path of shells(c.req.param('slug'))) {
+      const shell = await c.env.ASSETS.fetch(new URL(path, c.req.url));
+      if (shell.ok && shell.body) return c.body(shell.body, 200, SHELL_HEADERS);
+    }
+    throw new Error('falta la web compilada');
   });
 
   app.notFound(notFound);
