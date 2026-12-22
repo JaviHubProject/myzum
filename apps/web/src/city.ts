@@ -1,8 +1,9 @@
 import type { CityView, OfficeOptions, OfficeView } from '@myzum/engine/three';
 import type { Locale, PublicPage, PublicProject } from '@myzum/shared';
+import type { Activity } from './activity.ts';
 import type { LiveView } from './cards-view.ts';
 import { h } from './dom.ts';
-import { linkList, stackList } from './extras.ts';
+import { linkList, paintHealth, stackList } from './extras.ts';
 import { moveScene } from './gestures.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 
@@ -55,6 +56,7 @@ export interface CityViewOptions {
   locale: Locale;
   /** Proyecto destacado al empezar. */
   front: number;
+  activity: Activity;
   onFront: (index: number) => void;
   onEnter: (project: PublicProject) => void;
   /** Este navegador no puede con la ciudad. */
@@ -95,7 +97,16 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
     const p = projects[chosen];
     if (p) o.onEnter(p);
   });
-  const card = h('div', { class: 'chosen', 'aria-live': 'polite' }, name, summary, extras, enter);
+  const state = h('p', { class: 'state' });
+  const card = h(
+    'div',
+    { class: 'chosen', 'aria-live': 'polite' },
+    state,
+    name,
+    summary,
+    extras,
+    enter,
+  );
 
   const names = projects.map((p, i) => {
     const b = h('button', { type: 'button' }, p.name);
@@ -137,6 +148,7 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
     const b = names[i];
     if (b) list.scrollTo({ left: b.offsetLeft - (list.clientWidth - b.offsetWidth) / 2 });
     glow(-1);
+    refresh();
   }
 
   /** Ilumina la torre bajo el puntero o, si no hay, la elegida. */
@@ -146,6 +158,13 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
     tags.forEach((t, k) => t.classList.toggle('on', k === lit));
     scene.classList.toggle('over', i >= 0);
     city?.select(lit);
+  }
+
+  /** Filo de cada torre y estado del proyecto elegido. */
+  let unlisten: () => void = () => undefined;
+  function refresh(): void {
+    projects.forEach((p, i) => city?.light(i, o.activity.on ? o.activity.health(p.id) : 'ok'));
+    paintHealth(state, projects[chosen]?.id ?? '', o.activity, o.locale);
   }
 
   /** Coloca los nombres y esconde los que pisarían a otro: manda el elegido. */
@@ -216,18 +235,22 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
       gestures.signal,
     );
     choose(chosen);
+    refresh();
   }
 
   return {
     el,
+    refresh,
     start: () => {
       choose(chosen);
+      unlisten = o.activity.listen(refresh);
       open().catch(() => {
         if (!closed) o.onFail();
       });
     },
     stop: () => {
       closed = true;
+      unlisten();
       gestures.abort();
       observer?.disconnect();
       host.onFrame = () => undefined;
