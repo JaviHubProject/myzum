@@ -1,4 +1,11 @@
-import type { AgentRole, Locale, LocalizedText, VisitorMode } from '@myzum/shared';
+import type {
+  AgentRole,
+  Locale,
+  LocalizedText,
+  PageLinkKind,
+  ProjectLinkKind,
+  VisitorMode,
+} from '@myzum/shared';
 import type { AgentState } from '@myzum/engine';
 import type { View } from './header.ts';
 
@@ -6,6 +13,10 @@ interface Strings {
   projects: string;
   skip: string;
   pageOf: (name: string) => string;
+  /** Texto de cada enlace: lo pone la web, no el dueño (ADR 0026). */
+  links: Record<PageLinkKind | ProjectLinkKind, string>;
+  linksOf: (name: string) => string;
+  stack: string;
   view: string;
   views: Record<View, string>;
   visitMode: string;
@@ -53,6 +64,20 @@ export const STRINGS: Record<Locale, Strings> = {
     projects: 'Proyectos',
     skip: 'Ir a los proyectos',
     pageOf: (name) => `Página de ${name}`,
+    links: {
+      code: 'Código',
+      site: 'Ver la web',
+      docs: 'Documentación',
+      video: 'Vídeo',
+      github: 'GitHub',
+      gitlab: 'GitLab',
+      linkedin: 'LinkedIn',
+      web: 'Web',
+      blog: 'Blog',
+      cv: 'CV',
+    },
+    linksOf: (name) => `Enlaces de ${name}`,
+    stack: 'Tecnologías',
     view: 'Vista',
     views: { city: 'Ciudad', cards: 'Tarjetas', text: 'Texto' },
     visitMode: 'Cuánto detalle quieres ver',
@@ -122,6 +147,20 @@ export const STRINGS: Record<Locale, Strings> = {
     projects: 'Projects',
     skip: 'Skip to projects',
     pageOf: (name) => `${name}’s page`,
+    links: {
+      code: 'Code',
+      site: 'Visit the site',
+      docs: 'Docs',
+      video: 'Video',
+      github: 'GitHub',
+      gitlab: 'GitLab',
+      linkedin: 'LinkedIn',
+      web: 'Website',
+      blog: 'Blog',
+      cv: 'CV',
+    },
+    linksOf: (name) => `${name} links`,
+    stack: 'Technologies',
     view: 'View',
     views: { city: 'City', cards: 'Cards', text: 'Text' },
     visitMode: 'How much detail you want to see',

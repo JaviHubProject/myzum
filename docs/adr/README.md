@@ -26,3 +26,4 @@ sustituidas por la nueva.
 | [0017](0017-adopcion-de-tiag.md)                                 | Adopción del Modelo TIAG y permisos de los agentes                                      |
 | [0024](0024-threejs-para-lobby-y-oficinas.md)                    | Lobby con dos vistas y Three.js para la ciudad y las oficinas (0018 a 0023, reservados) |
 | [0025](0025-html-por-el-worker-y-assets-directos.md)             | El HTML sale del Worker, con la CSP; `/assets/*`, directo y gratis                      |
+| [0026](0026-enlaces-y-tecnologias.md)                            | Enlaces externos y tecnologías: solo https, tipos cerrados y texto puesto por Myzum     |

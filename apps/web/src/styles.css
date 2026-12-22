@@ -259,6 +259,72 @@ main#proyectos {
   margin-top: 1.5rem;
 }
 
+/* Enlaces y tecnologías, donde salgan. */
+.links,
+.stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.1rem;
+}
+
+.links a {
+  display: inline-block;
+  padding: 0.3rem 0;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 0.28em;
+  pointer-events: auto;
+}
+
+.links a:hover {
+  text-decoration-thickness: 4px;
+}
+
+.stack {
+  gap: 0.35rem;
+}
+
+.stack li {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.project .stack,
+.project .links {
+  margin-top: 0.9rem;
+}
+
+.panel .stack li {
+  border-color: #ffffff3d;
+}
+
+.extras {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.extras:empty {
+  display: none;
+}
+
+.lobby > .links {
+  position: relative;
+  z-index: 1;
+  justify-content: center;
+}
+
+.card-stack {
+  flex: none;
+  overflow: hidden;
+  font-size: 0.85em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Cabecera, igual en todas las vistas. */
 .top {
   display: grid;
@@ -591,11 +657,21 @@ main#proyectos {
   cursor: pointer;
 }
 
-.city .lobby-title {
+.heading {
   position: absolute;
   top: 4.6rem;
   left: 1.4rem;
+  display: grid;
+  gap: 0.5rem;
   max-width: min(26rem, 60vw);
+}
+
+.city > .heading {
+  position: absolute;
+}
+
+.city .lobby-title {
+  position: static;
   padding: 0;
   font-size: clamp(1.4rem, 2.4vw, 2rem);
   text-align: left;
@@ -896,8 +972,9 @@ main#proyectos {
     padding-top: 11.6rem;
   }
 
-  .city .lobby-title {
+  .heading {
     top: 11.6rem;
+    max-width: 88vw;
   }
 
   .chosen p {
@@ -908,7 +985,8 @@ main#proyectos {
     -webkit-line-clamp: 2;
   }
 
-  .city .tip {
+  .city .tip,
+  .extras .stack {
     display: none;
   }
 
@@ -940,7 +1018,7 @@ main#proyectos {
     justify-self: end;
   }
 
-  .city .lobby-title {
+  .heading {
     display: none;
   }
 

@@ -34,3 +34,21 @@ export function h<K extends SafeTag>(
   el.append(...children.filter((c) => c !== null));
   return el;
 }
+
+/**
+ * Lo mismo que exige el servidor (ADR 0026), repetido aquí: solo https, con dominio y sin
+ * credenciales, espacios ni comillas.
+ */
+const OUTSIDE =
+  /^https:\/\/[a-z0-9.-]+\.[a-z0-9-]+(?::\d{1,5})?(?:[/?#][\w\-.~:/?#@!$&()*+,;=%]*)?$/;
+
+/** Único sitio que crea un enlace a otra web. Sin dirección válida, solo queda el texto. */
+export function outside(url: string, text: string): HTMLElement {
+  if (!OUTSIDE.test(url)) return h('span', {}, text);
+  const a = document.createElement('a');
+  a.setAttribute('href', url);
+  a.setAttribute('target', '_blank');
+  a.setAttribute('rel', 'noopener noreferrer');
+  a.append(text);
+  return a;
+}

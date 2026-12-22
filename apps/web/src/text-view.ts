@@ -1,5 +1,6 @@
 import type { Locale, LocalizedText, PublicPage, PublicProject } from '@myzum/shared';
 import { h } from './dom.ts';
+import { linkList, stackList } from './extras.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 import { officeOf } from './office.ts';
 import type { RoomView } from './office.ts';
@@ -47,6 +48,8 @@ function projectSection(project: PublicProject, locale: Locale): HTMLElement {
       { class: 'summary', ...langAttr(project.summary, locale) },
       textIn(project.summary, locale),
     ),
+    stackList(project.stack, locale),
+    linkList(project.links, project.name, locale),
     rooms.length
       ? h('ul', { class: 'rooms', role: 'list' }, ...rooms.map((r) => roomRow(r, locale)))
       : h('p', { class: 'no-office' }, STRINGS[locale].noOffice),
@@ -87,6 +90,7 @@ export function textView(data: PublicPage, locale: Locale): HTMLElement {
           )
         : null,
       h('p', { class: 'owner' }, s.pageOf(page.displayName)),
+      linkList(page.links, page.displayName, locale),
     ),
     h(
       'main',

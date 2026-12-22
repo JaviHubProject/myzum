@@ -3,6 +3,7 @@ import type { OfficeOptions as SceneOptions, OfficeView, ScreenPoint } from '@my
 import type { Locale, PublicProject } from '@myzum/shared';
 import type { LiveView } from './cards-view.ts';
 import { h } from './dom.ts';
+import { linkList, stackList } from './extras.ts';
 import { moveScene } from './gestures.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 import { officeOf } from './office.ts';
@@ -115,6 +116,8 @@ export function officeView(
       { lang: summaryLang === o.locale ? null : summaryLang },
       textIn(project.summary, o.locale),
     ),
+    stackList(project.stack, o.locale),
+    linkList(project.links, project.name, o.locale),
     doing,
     h('ul', { class: 'places', role: 'list' }, ...rooms),
     whole,
