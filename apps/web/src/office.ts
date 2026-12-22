@@ -1,11 +1,12 @@
 import { layoutOffice, PRESETS } from '@myzum/engine';
 import type { OfficeLayout } from '@myzum/engine';
-import type { AgentRole, LocalizedText, PublicProject, RoomKind } from '@myzum/shared';
+import type { AgentLook, AgentRole, LocalizedText, PublicProject, RoomKind } from '@myzum/shared';
 
 export interface AgentView {
   id: string;
   name: string;
   role: AgentRole;
+  look?: AgentLook | undefined;
 }
 export interface RoomView {
   id: string;
@@ -31,7 +32,7 @@ export function officeOf(project: PublicProject): RoomView[] {
   if (project.agents) {
     for (const a of project.agents) {
       const room = rooms.find((r) => r.id === a.room);
-      room?.agents.push({ id: a.id, name: a.name, role: a.role });
+      room?.agents.push({ id: a.id, name: a.name, role: a.role, look: a.look });
     }
     return rooms;
   }

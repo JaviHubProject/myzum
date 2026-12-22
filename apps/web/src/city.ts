@@ -1,5 +1,5 @@
 import type { CityView, OfficeOptions, OfficeView } from '@myzum/engine/three';
-import type { Locale, PublicPage, PublicProject } from '@myzum/shared';
+import type { CityTime, Locale, PublicPage, PublicProject } from '@myzum/shared';
 import type { Activity } from './activity.ts';
 import type { LiveView } from './cards-view.ts';
 import { h } from './dom.ts';
@@ -8,10 +8,10 @@ import { moveScene } from './gestures.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 
 export interface HostOptions {
-  /** Ids de los proyectos, en el orden de las torres. */
-  projects: readonly string[];
+  /** Los proyectos, en el orden de las torres. */
+  projects: readonly Pick<PublicProject, 'id' | 'tower'>[];
   activity: Activity;
-  theme: { accent: string; sky: string };
+  theme: { accent: string; sky: string; time: CityTime };
   calm: boolean;
 }
 
@@ -34,14 +34,16 @@ export class CityHost {
   /** Filo de cada torre. También con una abierta: las vecinas se siguen viendo. */
   readonly paint = (): void => {
     const { projects, activity } = this.#options;
-    projects.forEach((id, i) => this.#city?.light(i, activity.on ? activity.health(id) : 'idle'));
+    projects.forEach(({ id }, i) =>
+      this.#city?.light(i, activity.on ? activity.health(id) : 'idle'),
+    );
   };
 
   open(): Promise<CityView> {
     this.#opening ??= import('@myzum/engine/three').then(({ openCity }) => {
       const { projects, theme, calm, activity } = this.#options;
       const onFrame = () => this.onFrame();
-      const city = openCity({ count: projects.length, theme, calm, onFrame });
+      const city = openCity({ towers: projects.map((p) => p.tower ?? {}), theme, calm, onFrame });
       if (this.#closed) city.dispose();
       else {
         this.#city = city;

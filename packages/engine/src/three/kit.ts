@@ -2,7 +2,7 @@ import { Box3, Color, Mesh, MeshStandardMaterial, TextureLoader, Vector3 } from 
 import type { AnimationClip, Object3D } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import type { AgentRole } from '@myzum/shared';
+import type { AgentLook, AgentRole } from '@myzum/shared';
 
 /** Personaje de cada rol y, si lo lleva, su accesorio (docs/assets.md, "Huecos reservados"). */
 export const LOOKS: Record<AgentRole, { character: string; accessory?: 'glasses' | 'shield' }> = {
@@ -13,6 +13,21 @@ export const LOOKS: Record<AgentRole, { character: string; accessory?: 'glasses'
   security: { character: 'character-male-c', accessory: 'shield' },
   observability: { character: 'character-worker', accessory: 'glasses' },
 };
+
+/** Personaje de cada aspecto que puede elegir el dueño (ADR 0029). */
+export const CHARACTERS: Record<AgentLook, string> = {
+  'woman-1': 'character-female-a',
+  'woman-2': 'character-female-d',
+  'man-1': 'character-male-a',
+  'man-2': 'character-male-c',
+  worker: 'character-worker',
+  robot: 'character-robot',
+};
+
+type Dressed = { role: AgentRole; look?: AgentLook | undefined };
+/** El personaje lo elige el dueño; el accesorio va con el papel. */
+export const characterOf = (a: Dressed): string =>
+  a.look ? CHARACTERS[a.look] : LOOKS[a.role].character;
 
 /** Un mueble con los triángulos sueltos: se copian y se funden en la malla de la oficina. */
 export interface Model {
@@ -84,11 +99,10 @@ function gltfLoader(base: string): GLTFLoader {
 }
 
 /** Descarga los modelos de un preset: los muebles y solo los personajes que hacen falta. */
-export async function loadKit(base: string, roles: Iterable<AgentRole>): Promise<Kit> {
+export async function loadKit(base: string, agents: readonly Dressed[]): Promise<Kit> {
   const loader = gltfLoader(base);
-  const looks = [...new Set(roles)].map((role) => LOOKS[role]);
-  const characterIds = [...new Set(looks.map((l) => l.character))];
-  const accessoryIds = [...new Set(looks.flatMap((l) => (l.accessory ? [l.accessory] : [])))];
+  const characterIds = [...new Set(agents.map(characterOf))];
+  const accessoryIds = [...new Set(agents.flatMap(({ role }) => LOOKS[role].accessory ?? []))];
   const files = { glasses: 'aid-glasses', shield: 'shield-round' } as const;
 
   const [furniture, characters, accessories] = await Promise.all([

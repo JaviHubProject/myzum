@@ -1,7 +1,9 @@
-import { LIMITS } from '@myzum/shared';
+import { LIMITS, towerShape } from '@myzum/shared';
 import { describe, expect, it } from 'vitest';
 import { layoutDistrict } from '../src/core/district.ts';
-import { DESIGNS } from '../src/three/towers.ts';
+import { designOf, SHAPES } from '../src/three/towers.ts';
+
+const DESIGNS = SHAPES.map((shape) => designOf([{ shape }], 0).design);
 
 const BASE = Math.max(
   ...DESIGNS.flatMap((d) => d.sections.flatMap((s) => s.outline.flat().map(Math.abs))),
@@ -43,6 +45,23 @@ describe('reparto del distrito', () => {
 });
 
 describe('torres', () => {
+  it('hay una por cada forma que admite la config, y sin elegir se reparten en orden', () => {
+    expect([...SHAPES].sort()).toEqual([...towerShape.options].sort());
+    const none = Array.from({ length: 13 }, () => ({}));
+    const got = none.map((_, i) => designOf(none, i));
+    expect(got.map((g) => DESIGNS.indexOf(g.design))).toEqual([
+      0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0,
+    ]);
+    expect(got.map((g) => g.lap)).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2]);
+  });
+
+  it('elegir una forma no cambia la de las demás, y dos iguales no se confunden', () => {
+    const looks = [{}, { shape: 'spire' as const }, {}];
+    const got = looks.map((_, i) => designOf(looks, i));
+    expect(got.map((g) => DESIGNS.indexOf(g.design))).toEqual([0, 0, 2]);
+    expect(got.map((g) => g.lap)).toEqual([0, 1, 0]);
+  });
+
   it('todas pasan de la planta de la oficina y cierran por arriba y por abajo', () => {
     for (const { sections } of DESIGNS) {
       expect(sections[0]!.from).toBe(0);

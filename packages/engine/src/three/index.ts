@@ -17,10 +17,7 @@ export async function openOffice(o: OfficeOptions): Promise<OfficeView> {
   const from = { span: 26, elevation: 1.05, azimuth: HOME.azimuth - 0.7 };
   const stage = new Stage(new Orbit(o.calm ? {} : from), o.calm);
   try {
-    const kit = await loadKit(
-      o.assets,
-      o.layout.preset.agents.map((a) => a.role),
-    );
+    const kit = await loadKit(o.assets, o.layout.preset.agents);
     const office = new LiveOffice(o.layout, kit, o.theme, o.seed);
     stage.scene.add(office.model.group);
     stage.light(0, 0, 0, (o.layout.preset.size.w * CELL) / 2 + 3.5);

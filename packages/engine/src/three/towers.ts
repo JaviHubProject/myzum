@@ -14,6 +14,7 @@ import {
   SRGBColorSpace,
   Vector2,
 } from 'three';
+import type { TowerLook, TowerShape } from '@myzum/shared';
 import type { Rng } from '../core/rng.ts';
 import type { Builder } from './builder.ts';
 
@@ -118,8 +119,8 @@ const HULL = 10; // lado de la planta de una oficina
 const LEAVES = ['#5fbf6d', '#3f9d55', '#8ad07a'];
 
 /** Seis edificios distintos. Con más proyectos se repiten, con otra altura y otro tono. */
-export const DESIGNS: readonly Design[] = [
-  {
+const DESIGNS: Record<TowerShape, Design> = {
+  spire: {
     // Aguja: retranqueo y pirámide.
     sections: [
       { outline: rect(HULL + 3, HULL + 4, 1.6), from: 0, to: 33 },
@@ -134,7 +135,7 @@ export const DESIGNS: readonly Design[] = [
       b.box(0.25, 4, 0.25, '#f4f1ff', 0, 10, 0);
     },
   },
-  {
+  prow: {
     // Proa: planta redondeada con lamas.
     sections: [{ outline: rounded(HULL + 4, HULL + 3, 4.4), from: 0, to: 31 }],
     facade: 'bands',
@@ -145,12 +146,12 @@ export const DESIGNS: readonly Design[] = [
       b.geometry(new CylinderGeometry(1.5, 1.5, 0.3, 20), '#f7efe8', 0, 2.4, 0);
     },
   },
-  {
+  antenna: {
     // Nodo: antenas y parabólica.
     sections: [{ outline: rect(HULL + 2.6, HULL + 2.6, 0.5), from: 0, to: 26 }],
     facade: 'fins',
     tint: '#9fc0f5',
-    crown: (b) => {
+    crown: (b, accent) => {
       b.box(HULL - 1, 1.6, HULL - 2, '#c9d6ee', 0, 0.8, 0);
       for (const x of [-3.6, -1.2, 1.2, 3.6]) {
         b.geometry(new CylinderGeometry(0.8, 0.8, 0.5, 16), '#8ea3c7', x, 1.85, -1);
@@ -158,10 +159,10 @@ export const DESIGNS: readonly Design[] = [
       b.box(0.22, 9, 0.22, '#f3f6ff', -3.8, 4.5, 3.8);
       for (const y of [3, 5, 7]) b.box(1.6, 0.12, 0.12, '#f3f6ff', -3.8, y, 3.8);
       const dish = new SphereGeometry(1.5, 16, 8, 0, Math.PI * 2, 0, 1.1).rotateX(Math.PI * 0.8);
-      b.geometry(dish, '#ffffff', 3.2, 3.6, 3.4);
+      b.geometry(dish, accent, 3.2, 3.6, 3.4);
     },
   },
-  {
+  terrace: {
     // Terrazas: dos cuerpos y un jardín arriba.
     sections: [
       { outline: rect(HULL + 4.4, HULL + 4.4, 0.8), from: 0, to: 19 },
@@ -169,8 +170,9 @@ export const DESIGNS: readonly Design[] = [
     ],
     facade: 'bands',
     tint: '#a9dcb8',
-    crown: (b, _accent, rng) => {
-      b.box(HULL - 0.6, 0.4, HULL - 0.6, '#7b5b43', 0, 0.2, 0);
+    crown: (b, accent, rng) => {
+      b.box(HULL + 0.2, 0.3, HULL + 0.2, accent, 0, 0.15, 0);
+      b.box(HULL - 0.6, 0.5, HULL - 0.6, '#7b5b43', 0, 0.25, 0);
       for (let i = 0; i < 14; i++) {
         const leaf = new IcosahedronGeometry(0.6 + rng.next() * 0.55, 0);
         const at = () => (rng.next() - 0.5) * (HULL - 0.5);
@@ -178,7 +180,7 @@ export const DESIGNS: readonly Design[] = [
       }
     },
   },
-  {
+  sail: {
     // Vela: tejado en diagonal.
     sections: [{ outline: rect(HULL + 2.4, HULL + 2.4), from: 0, to: 33 }],
     facade: 'fins',
@@ -206,12 +208,13 @@ export const DESIGNS: readonly Design[] = [
       b.geometry(g, accent, 0, 0, 0);
     },
   },
-  {
+  pineapple: {
     // Piña: tres coronas de hojas.
     sections: [{ outline: rect(HULL + 3, HULL + 3, 3.1), from: 0, to: 23 }],
     facade: 'grid',
     tint: '#ffd978',
-    crown: (b) => {
+    crown: (b, accent) => {
+      b.geometry(new CylinderGeometry(3.6, 4, 0.6, 8), accent, 0, 0.3, 0);
       for (let ring = 0; ring < 3; ring++) {
         for (let i = 0; i < 8; i++) {
           const turn = ((i + ring * 0.5) / 8) * Math.PI * 2;
@@ -226,7 +229,20 @@ export const DESIGNS: readonly Design[] = [
       }
     },
   },
-];
+};
+
+/** El orden en que se reparten entre los proyectos que no eligen. */
+export const SHAPES = Object.keys(DESIGNS) as TowerShape[];
+const shapeAt = (looks: readonly TowerLook[], i: number): TowerShape =>
+  looks[i]?.shape ?? SHAPES[i % SHAPES.length] ?? 'spire';
+
+/** Diseño de una torre y cuántas iguales hay antes: las repetidas cambian de altura y tono. */
+export function designOf(looks: readonly TowerLook[], i: number): { design: Design; lap: number } {
+  const shape = shapeAt(looks, i);
+  let lap = 0;
+  for (let k = 0; k < i; k++) if (shapeAt(looks, k) === shape) lap += 1;
+  return { design: DESIGNS[shape], lap };
+}
 
 /** Fachada de 8 módulos por 16 plantas: el color y, aparte, las ventanas encendidas. */
 export function facadeTextures(style: Facade, rng: Rng): [CanvasTexture, CanvasTexture] {

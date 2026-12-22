@@ -3,6 +3,7 @@ import { githubLogin, localId, pageSlug } from '../ids.ts';
 import { pageLinks, projectLinks, stack } from '../links.ts';
 import { visitorMode } from '../modes.ts';
 import { agentRole, presetId, roomKind } from '../presets.ts';
+import { agentLook, cityTime, towerLook } from '../looks.ts';
 import { hexColor, localizedText, safeText } from '../text.ts';
 
 /** Límites de escala (requisito: 30–50 proyectos por página sin rediseño). */
@@ -26,6 +27,8 @@ export const pageTheme = z.strictObject({
   bgTo: hexColor.default(DEFAULT_THEME.bgTo),
   accent: hexColor.default(DEFAULT_THEME.accent),
   font: z.enum(['outfit']).default(DEFAULT_THEME.font),
+  /** Hora del día en la ciudad; si falta, de noche (ADR 0029). */
+  time: cityTime.optional(),
 });
 
 /**
@@ -76,6 +79,8 @@ export const agentOverride = z.strictObject({
   id: localId,
   role: agentRole,
   name: safeText(30),
+  /** Personaje (ADR 0029). Si falta, el de su papel. */
+  look: agentLook.optional(),
   /** Sala donde tiene su puesto. */
   room: localId,
 });
@@ -93,6 +98,8 @@ const project = z.strictObject({
   /** Enlaces externos y tecnologías (ADR 0026). */
   links: projectLinks.optional(),
   stack: stack.optional(),
+  /** Aspecto de su torre (ADR 0029). */
+  tower: towerLook.optional(),
   order: z.number().int().min(0).max(10_000),
   visibility: z.enum(['public', 'hidden']).default('public'),
   preset: presetId,

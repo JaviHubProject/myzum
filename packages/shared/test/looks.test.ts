@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { agentLook, cityTime, pageConfig, towerLook } from '../src/index.ts';
+import { demoConfig } from './fixtures.ts';
+
+describe('aspecto (ADR 0029)', () => {
+  it('todo es opcional: una config de antes sigue valiendo y no cambia', () => {
+    const before = pageConfig.parse(demoConfig());
+    expect(before.projects.every((p) => p.tower === undefined)).toBe(true);
+    expect(before.page.theme.time).toBeUndefined();
+    expect(towerLook.parse({})).toEqual({});
+  });
+
+  it.each([
+    { shape: 'castle' },
+    { shape: 'SPIRE' },
+    { shape: '__proto__' },
+    { color: 'red' },
+    { color: '#fff' },
+    { color: 'url(https://evil.test)' },
+    { trim: '#ffffff; background: url(x)' },
+    { model: 'https://evil.test/x.glb' },
+  ])('una torre no admite %j', (look) => {
+    expect(towerLook.safeParse(look).success).toBe(false);
+  });
+
+  it('un personaje o una hora fuera de la lista tampoco', () => {
+    for (const v of ['../character', 'character-robot', 'constructor', '', null]) {
+      expect(agentLook.safeParse(v).success, String(v)).toBe(false);
+      expect(cityTime.safeParse(v).success, String(v)).toBe(false);
+    }
+  });
+});

@@ -81,9 +81,9 @@ function render(): void {
     host = null;
   } else if (screen.kind !== 'text') {
     host ??= new CityHost({
-      projects: data.projects.map((p) => p.id),
+      projects: data.projects,
       activity,
-      theme: { accent, sky: night },
+      theme: { accent, sky: night, time: data.page.theme.time ?? 'night' },
       calm: calm.matches,
     });
   }
