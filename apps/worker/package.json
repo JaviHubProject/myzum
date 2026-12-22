@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@myzum/shared": "workspace:*",
-    "hono": "4.13.24"
+    "hono": "4.13.27"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.11.3",
