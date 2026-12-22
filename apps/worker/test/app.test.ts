@@ -15,7 +15,7 @@ describe('Worker (integración en workerd)', () => {
     expect(await res.json()).toEqual({ status: 'ok' });
   });
 
-  it.each(['/', '/no-existe', '/health/extra', '/HEALTH'])(
+  it.each(['/no-existe', '/health/extra', '/HEALTH', '/auth', '/auth/otra', '/api/me/otra'])(
     'una ruta desconocida (%s) da un 404 genérico',
     async (path) => {
       const res = await exports.default.fetch(`${BASE}${path}`);

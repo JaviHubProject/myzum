@@ -69,6 +69,22 @@ interface Strings {
   noOffice: string;
   noProjects: string;
   otherLanguage: string;
+  /** La portada de la plataforma. */
+  home: {
+    title: string;
+    text: string;
+    signIn: string;
+    privacy: string;
+    closed: string;
+    notInvited: string;
+    failed: string;
+    hello: (login: string) => string;
+    ready: string;
+    noCity: string;
+    myCity: string;
+    signOut: string;
+    stillIn: string;
+  };
   missing: { title: string; text: string };
   error: { title: string; text: string; retry: string };
 }
@@ -185,6 +201,22 @@ export const STRINGS: Record<Locale, Strings> = {
     noOffice: 'Este tipo de oficina todavía no está construido.',
     noProjects: 'Aún no hay proyectos públicos en esta página.',
     otherLanguage: 'English',
+    home: {
+      title: 'Tu trabajo, en una ciudad que se puede visitar',
+      text: 'Cada proyecto es una torre y, dentro, una oficina con los agentes que lo hacen. Tú decides qué se enseña y compartes un enlace.',
+      signIn: 'Entrar con GitHub',
+      privacy:
+        'De GitHub solo guardamos tu nombre de usuario y su número. Ni tu correo ni tu código.',
+      closed: 'En esta instancia no se puede entrar.',
+      notInvited: 'De momento solo se entra con invitación, y esta cuenta de GitHub no la tiene.',
+      failed: 'No se ha podido entrar con GitHub. Vuelve a intentarlo.',
+      hello: (login) => `Hola, ${login}`,
+      ready: 'Tu ciudad está publicada.',
+      noCity: 'Todavía no tienes una ciudad.',
+      myCity: 'Ver mi ciudad',
+      signOut: 'Salir',
+      stillIn: 'No se ha podido cerrar la sesión. Vuelve a intentarlo.',
+    },
     missing: {
       title: 'Aquí no hay ninguna página',
       text: 'Comprueba que la dirección está bien escrita.',
@@ -305,6 +337,22 @@ export const STRINGS: Record<Locale, Strings> = {
     noOffice: 'This kind of office has not been built yet.',
     noProjects: 'There are no public projects on this page yet.',
     otherLanguage: 'Español',
+    home: {
+      title: 'Your work, in a city people can visit',
+      text: 'Every project is a tower and, inside it, an office with the agents that build it. You decide what is shown and share a link.',
+      signIn: 'Sign in with GitHub',
+      privacy:
+        'From GitHub we only keep your username and its number. Not your email, not your code.',
+      closed: 'You cannot sign in to this instance.',
+      notInvited: 'Sign in is by invitation for now, and this GitHub account does not have one.',
+      failed: 'We could not sign you in with GitHub. Please try again.',
+      hello: (login) => `Hello, ${login}`,
+      ready: 'Your city is published.',
+      noCity: 'You do not have a city yet.',
+      myCity: 'See my city',
+      signOut: 'Sign out',
+      stillIn: 'We could not sign you out. Please try again.',
+    },
     missing: {
       title: 'There is no page here',
       text: 'Check that the address is spelled correctly.',
