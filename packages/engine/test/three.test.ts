@@ -1,0 +1,84 @@
+import { AGENT_ROLES } from '@myzum/shared';
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import { describe, expect, it } from 'vitest';
+import assets from '../presets/web-app.assets.json' with { type: 'json' };
+import { Builder } from '../src/three/builder.ts';
+import { flatten, LOOKS } from '../src/three/kit.ts';
+import { HOME, Orbit } from '../src/three/orbit.ts';
+
+describe('modelos', () => {
+  it('cada rol tiene un personaje que el pipeline compila', () => {
+    for (const role of AGENT_ROLES) {
+      expect(assets.characters.models, role).toContain(LOOKS[role].character);
+    }
+  });
+
+  it('funde un mueble girado y escalado, apoyado en el suelo y centrado', () => {
+    // Como los de Kenney: origen en una esquina y hundido, con el nodo desplazado.
+    const box = new Mesh(new BoxGeometry(2, 1, 1), new MeshStandardMaterial({ name: 'wood' }));
+    box.position.set(5, 0.25, -3);
+    const model = flatten(new Group().add(box));
+    expect(model.size.toArray()).toEqual([2, 1, 1]);
+    const b = new Builder('#ffd24a');
+    b.put(model, { x: 10, z: 20, rot: Math.PI / 2, scale: 0.5 });
+    b.put(model, { x: 0, z: 0 });
+    expect(b.vertices).toBe(72);
+    const mesh = b.mesh(new MeshStandardMaterial());
+    const at = mesh.geometry.getAttribute('position');
+    const xs: number[] = [];
+    const ys: number[] = [];
+    const zs: number[] = [];
+    for (let i = 0; i < 36; i++) {
+      xs.push(at.getX(i));
+      ys.push(at.getY(i));
+      zs.push(at.getZ(i));
+    }
+    // Girado un cuarto de vuelta, el largo (1) queda en z y el fondo (0,5) en x.
+    expect([Math.min(...xs), Math.max(...xs)].map((v) => +v.toFixed(4))).toEqual([9.75, 10.25]);
+    expect([Math.min(...ys), Math.max(...ys)].map((v) => +v.toFixed(4))).toEqual([0, 0.5]);
+    expect([Math.min(...zs), Math.max(...zs)].map((v) => +v.toFixed(4))).toEqual([19.5, 20.5]);
+  });
+});
+
+describe('cámara', () => {
+  const settle = (o: Orbit) => {
+    for (let i = 0; i < 600; i++) o.tick(1 / 60, false);
+  };
+
+  it('llega al destino con suavidad y luego se queda quieta', () => {
+    const o = new Orbit({ span: 26 });
+    expect(o.tick(1 / 60, false)).toBe(true);
+    expect(o.now.span).toBeGreaterThan(HOME.span);
+    settle(o);
+    expect(o.now.span).toBe(HOME.span);
+    expect(o.tick(1 / 60, false)).toBe(false);
+  });
+
+  it('con movimiento reducido llega en un fotograma', () => {
+    const o = new Orbit();
+    o.focus(3, -2, 5);
+    o.tick(1 / 60, true);
+    expect(o.now).toMatchObject({ x: 3, z: -2, span: 5 });
+  });
+
+  it('no deja meterse bajo el suelo, volcar ni alejarse sin fin', () => {
+    const o = new Orbit();
+    o.drag(0, -9999);
+    expect(o.goal.elevation).toBeGreaterThan(0.1);
+    o.drag(0, 9999);
+    expect(o.goal.elevation).toBeLessThan(Math.PI / 2);
+    o.zoom(1000);
+    expect(o.goal.span).toBeGreaterThan(1);
+    o.zoom(0.0001);
+    expect(o.goal.span).toBeLessThan(40);
+  });
+
+  it('al volver a la vista general se conserva el giro elegido', () => {
+    const o = new Orbit();
+    o.drag(200, 0);
+    const { azimuth } = o.goal;
+    o.focus(4, 4, 4);
+    o.home();
+    expect(o.goal).toMatchObject({ azimuth, x: 0, z: 0, span: HOME.span });
+  });
+});

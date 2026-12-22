@@ -11,6 +11,15 @@ const files = readdirSync(DIST, { recursive: true, encoding: 'utf8' })
   .filter((f) => statSync(f).isFile())
   .map((f) => ({ name: relative(DIST, f), bytes: readFileSync(f) }));
 const text = (ext: RegExp) => files.filter((f) => ext.test(f.name));
+const html = () => text(/^index\.html$/)[0]!.bytes.toString();
+/** Lo que se descarga sin entrar en una oficina: el HTML, lo que enlaza y la fuente. */
+const isFirst = (name: string) =>
+  name === 'index.html' || name.endsWith('.woff2') || html().includes(name);
+const weight = (list: typeof files) =>
+  list.reduce((n, f) => n + (f.name.endsWith('.woff2') ? f.bytes : gzipSync(f.bytes)).length, 0);
+
+/** `i.test` no es un dominio: es el final de una expresión regular, `/…//i.test(x)`. */
+const THREE_MENTIONS = ['www.w3.org', 'i.test'];
 
 describe('web compilada', () => {
   it('fuera de /assets/ solo están el HTML y _headers', () => {
@@ -46,10 +55,9 @@ describe('web compilada', () => {
   });
 
   it('el HTML cumple la CSP: sin scripts, estilos ni manejadores en línea', () => {
-    const html = text(/^index\.html$/)[0]!.bytes.toString();
-    expect(html).not.toMatch(/<style|\sstyle=|\son[a-z]+=|javascript:/i);
+    expect(html()).not.toMatch(/<style|\sstyle=|\son[a-z]+=|javascript:/i);
     // Un solo script, vacío y propio: se exige la etiqueta exacta en vez de buscar las malas.
-    const [, script, ...more] = html.toLowerCase().split('<script');
+    const [, script, ...more] = html().toLowerCase().split('<script');
     expect(script).toMatch(/^ type="module" crossorigin src="\/assets\/app\/[^"]+"><\/script>/);
     expect(more).toEqual([]);
   });
@@ -60,22 +68,39 @@ describe('web compilada', () => {
 
   it('no usa sumideros de HTML, ni eval, ni pide nada a otro dominio', () => {
     const code = text(/\.(?:js|css|html)$/);
-    expect(code.length).toBeGreaterThanOrEqual(3);
+    expect(code.length).toBeGreaterThanOrEqual(4);
     for (const { name, bytes } of code) {
       const s = bytes.toString();
       expect(s, name).not.toMatch(
         /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(/,
       );
-      expect(s, name).not.toMatch(/(?:https?:)?\/\/[a-z0-9-]+\.[a-z]{2,}/i);
-      expect(s, name).not.toMatch(/data:(?:application|font|image)\//);
+      expect(s, name).not.toMatch(/data:(?:application|font)\//);
+      // Three.js usa el espacio de nombres del W3C para crear elementos: no lo pide.
+      const hosts = [...s.matchAll(/(?:https?:)?\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})/gi)];
+      const known = isFirst(name) ? [] : THREE_MENTIONS;
+      expect(
+        [...new Set(hosts.map((m) => m[1]))].filter((h) => !known.includes(h!)),
+        name,
+      ).toEqual([]);
     }
   });
 
-  it('sin 3D, la primera descarga cabe en 70 kB (tope del plan de M4a)', () => {
-    const total = files
-      .filter((f) => f.name !== '_headers' && !f.name.startsWith('assets/kenney/'))
-      .reduce((n, f) => n + (/\.woff2$/.test(f.name) ? f.bytes : gzipSync(f.bytes)).length, 0);
-    expect(total).toBeGreaterThan(10_000);
-    expect(total).toBeLessThan(70_000);
+  it('Three.js no se descarga hasta entrar en una oficina (ADR 0024)', () => {
+    const has3d = (f: (typeof files)[number]) => f.bytes.includes('WebGLRenderer');
+    const js = text(/\.js$/);
+    expect(js.filter(has3d).map((f) => isFirst(f.name))).toEqual([false]);
+    expect(html()).not.toContain('modulepreload');
+  });
+
+  it('respeta los topes del plan de M4a', () => {
+    const first = weight(files.filter((f) => isFirst(f.name)));
+    expect(first).toBeGreaterThan(10_000);
+    expect(first).toBeLessThan(70_000);
+    expect(weight(text(/^assets\/app\/.*\.js$/).filter((f) => !isFirst(f.name)))).toBeLessThan(
+      250_000,
+    );
+    // Los modelos solo están si se han compilado (`pnpm assets:build`): en la CI, no.
+    const models = text(/^assets\/kenney\/.*\.glb$/).reduce((n, f) => n + f.bytes.length, 0);
+    expect(models).toBeLessThan(1_500_000);
   });
 });

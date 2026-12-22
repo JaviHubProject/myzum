@@ -1,4 +1,5 @@
 import type { AgentRole, Locale, LocalizedText, VisitorMode } from '@myzum/shared';
+import type { AgentState } from '@myzum/engine';
 import type { View } from './header.ts';
 
 interface Strings {
@@ -16,6 +17,18 @@ interface Strings {
   tipOne: string;
   pause: string;
   resume: string;
+  office: {
+    scene: (project: string) => string;
+    back: string;
+    whole: string;
+    loading: string;
+    tip: string;
+    /** Aviso de que lo que se ve es ambiente y no datos del repositorio. */
+    ambient: string;
+    doing: Record<AgentState, string>;
+    failed: string;
+    asText: string;
+  };
   roles: Record<AgentRole, string>;
   commonRoom: string;
   emptyRoom: string;
@@ -41,6 +54,25 @@ export const STRINGS: Record<Locale, Strings> = {
     tipOne: 'Pulsa la tarjeta para abrirla.',
     pause: 'Parar el giro',
     resume: 'Volver a girar',
+    office: {
+      scene: (project) => `Oficina de ${project} en 3D`,
+      back: 'Volver a las tarjetas',
+      whole: 'Ver toda la oficina',
+      loading: 'Montando la oficina…',
+      tip: 'Arrastra para girar. Rueda o pellizco para acercarte.',
+      ambient:
+        'Los agentes están en reposo. Lo que hacen todavía no refleja lo que pasa en el repositorio.',
+      doing: {
+        seated: 'En su mesa',
+        walking: 'De paseo por la oficina',
+        running: 'Con prisa',
+        interacting: 'Preparando un café',
+        emote: 'Celebrando algo',
+        idle: 'Estirando las piernas',
+      },
+      failed: 'No se ha podido abrir la oficina en 3D.',
+      asText: 'Verla en texto',
+    },
     mode: {
       full: 'Modo completo: ves lo que su dueño ha decidido enseñar.',
       safe: 'Modo seguro: no se enseñan autores, ramas ni alertas.',
@@ -83,6 +115,24 @@ export const STRINGS: Record<Locale, Strings> = {
     tipOne: 'Press the card to open it.',
     pause: 'Stop spinning',
     resume: 'Spin again',
+    office: {
+      scene: (project) => `${project} office in 3D`,
+      back: 'Back to the cards',
+      whole: 'See the whole office',
+      loading: 'Setting up the office…',
+      tip: 'Drag to turn. Scroll or pinch to get closer.',
+      ambient: 'The agents are idling. What they do does not reflect the repository yet.',
+      doing: {
+        seated: 'At their desk',
+        walking: 'Walking around the office',
+        running: 'In a hurry',
+        interacting: 'Making coffee',
+        emote: 'Celebrating something',
+        idle: 'Stretching their legs',
+      },
+      failed: 'The 3D office could not be opened.',
+      asText: 'See it as text',
+    },
     mode: {
       full: 'Full mode: you see what the owner chose to show.',
       safe: 'Safe mode: no authors, branches or alerts are shown.',

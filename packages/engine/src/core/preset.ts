@@ -28,6 +28,8 @@ export interface FurnitureDef {
   blocks: boolean;
   /** Va encima de otro mueble (monitor sobre escritorio): solo decoración. */
   onTop?: boolean;
+  /** Ajuste visual en celdas. No cambia la huella ni el pathfinding. */
+  offset?: { x: number; z: number };
 }
 
 export type ProceduralKind = 'rack' | 'belt' | 'vault' | 'beacon';

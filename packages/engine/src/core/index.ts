@@ -2,6 +2,7 @@
 export * from './agent.ts';
 export * from './astar.ts';
 export * from './grid.ts';
+export * from './layout.ts';
 export * from './preset.ts';
 export * from './reactions.ts';
 export * from './rng.ts';
