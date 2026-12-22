@@ -13,14 +13,15 @@ repo. Ver [docs/assets.md](docs/assets.md).
 
 <!-- assets:begin -->
 
-| Ruta (glob)                                      | Nombre                                          | Autor                  | Licencia                   | Origen                                   |
-| ------------------------------------------------ | ----------------------------------------------- | ---------------------- | -------------------------- | ---------------------------------------- |
-| `assets/brand/**`                                | Nombre, logo e icono de Myzum (marca reservada) | Javier Conde           | LicenseRef-Myzum-Trademark | [TRADEMARK.md](TRADEMARK.md)             |
-| `prototipos/oficina-3d/m/**`                     | Furniture Kit 2.0 (convertido a glTF JSON)      | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/furniture-kit   |
-| `prototipos/oficina-3d/c/**`                     | Mini Characters 2.0 (convertido a glTF JSON)    | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/mini-characters |
-| `apps/web/public/assets/kenney/*/furniture.glb`  | Furniture Kit 2.0 (optimizado)                  | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/furniture-kit   |
-| `apps/web/public/assets/kenney/*/characters/**`  | Mini Characters 2.0 (optimizado)                | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/mini-characters |
-| `apps/web/public/assets/kenney/*/accessories/**` | Mini Characters 2.0, accesorios (optimizado)    | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/mini-characters |
+| Ruta (glob)                                      | Nombre                                                    | Autor                  | Licencia                   | Origen                                   |
+| ------------------------------------------------ | --------------------------------------------------------- | ---------------------- | -------------------------- | ---------------------------------------- |
+| `assets/brand/**`                                | Nombre, logo e icono de Myzum (marca reservada)           | Javier Conde           | LicenseRef-Myzum-Trademark | [TRADEMARK.md](TRADEMARK.md)             |
+| `prototipos/myzum/muebles.json`                  | Furniture Kit 2.0 (convertido a JSON propio)              | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/furniture-kit   |
+| `prototipos/myzum/personajes.json`               | Mini Characters 2.0 (GLB en JSON, animaciones recortadas) | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/mini-characters |
+| `prototipos/myzum/Textures/**`                   | Mini Characters 2.0 (textura)                             | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/mini-characters |
+| `apps/web/public/assets/kenney/*/furniture.glb`  | Furniture Kit 2.0 (optimizado)                            | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/furniture-kit   |
+| `apps/web/public/assets/kenney/*/characters/**`  | Mini Characters 2.0 (optimizado)                          | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/mini-characters |
+| `apps/web/public/assets/kenney/*/accessories/**` | Mini Characters 2.0, accesorios (optimizado)              | Kenney (www.kenney.nl) | CC0-1.0                    | https://kenney.nl/assets/mini-characters |
 
 <!-- assets:end -->
 
