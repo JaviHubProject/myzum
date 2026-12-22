@@ -123,6 +123,17 @@ pnpm site:login                                             # tu sesión de Clou
 pnpm site:deploy                                            # enseña qué se publica y pregunta
 ```
 
+Si prefieres hacerlo con clics, abre el editor sobre ese mismo archivo. Cambias los edificios, los
+personajes, los colores y el CV con la ciudad delante, y guardas:
+
+```bash
+pnpm build:web
+node tools/site/src/edit.ts        # y abre http://localhost:8788
+```
+
+Solo escucha en el equipo donde lo lanzas. Desde otro, antes: `ssh -L 8788:127.0.0.1:8788
+usuario@equipo` (ADR 0032).
+
 Para que el proyector enseñe tu CV, deja el PDF como `local/mi-portfolio.cv.pdf` (necesita
 `poppler-utils`). Será público: si lleva tu correo o tu teléfono, `site:deploy` te avisa.
 

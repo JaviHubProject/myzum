@@ -1,7 +1,8 @@
 import type { Context, Hono } from 'hono';
 import { deleteCookie } from 'hono/cookie';
-import { NO_STORE } from '../app.ts';
-import type { Env, ErrorBody } from '../app.ts';
+import { NO_STORE } from '../base.ts';
+import type { Env } from '../app.ts';
+import type { ErrorBody } from '../base.ts';
 import { ownerOf, SESSION_CLEAR, sessionOf } from '../auth/routes.ts';
 import { SESSION_COOKIE } from '../auth/session.ts';
 import type { Session } from '../auth/session.ts';

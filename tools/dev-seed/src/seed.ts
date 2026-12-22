@@ -1,5 +1,5 @@
 import { parsePageConfig } from '@myzum/shared';
-import { parse } from 'yaml';
+import { parse, stringify } from 'yaml';
 
 /** Lee `CLAVE=valor` de un `.dev.vars` (comentarios y comillas opcionales). */
 export function parseDevVars(text: string): Record<string, string> {
@@ -41,6 +41,9 @@ export function loadConfig(yamlText: string): LoadedConfig {
     json: JSON.stringify(raw),
   };
 }
+
+/** La config como `.myzum.yaml`, para guardar lo que se edita en la web. */
+export const toYaml = (config: unknown): string => stringify(config, { lineWidth: 100 });
 
 /** Hosts locales admitidos, comparados con el hostname ya analizado por `URL`. */
 export const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'] as const;

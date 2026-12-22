@@ -1,6 +1,6 @@
 /** Ruta de siembra local (ADR 0016). Solo la importa src/dev-entry.ts. */
 import type { Hono } from 'hono';
-import { notFound } from '../app.ts';
+import { notFound } from '../base.ts';
 import type { Env } from '../app.ts';
 import { createAccount, createPage, pageIdBySlug } from '../db/index.ts';
 import { putPageConfig } from '../page/page-stub.ts';
