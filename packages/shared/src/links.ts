@@ -15,15 +15,33 @@ export const PAGE_LINKS = ['github', 'gitlab', 'linkedin', 'web', 'blog', 'cv'] 
 export type ProjectLinkKind = (typeof PROJECT_LINKS)[number];
 export type PageLinkKind = (typeof PAGE_LINKS)[number];
 
-const oneOfEach = (links: readonly { kind: string }[]) =>
+/**
+ * Un enlace que se anuncia con el nombre de un servicio solo puede ir a ese servicio. En los
+ * demás tipos la web enseña el dominio junto al texto.
+ */
+export const SERVICE_HOSTS: Partial<Record<PageLinkKind | ProjectLinkKind, RegExp>> = {
+  github: /^https:\/\/github\.com(?:\/|$)/,
+  gitlab: /^https:\/\/gitlab\.com(?:\/|$)/,
+  linkedin: /^https:\/\/(?:[a-z]{2,3}\.)?linkedin\.com(?:\/|$)/,
+};
+
+interface Link {
+  kind: PageLinkKind | ProjectLinkKind;
+  url: string;
+}
+const oneOfEach = (links: readonly Link[]) =>
   new Set(links.map((l) => l.kind)).size === links.length;
+const goesWhereItSays = (l: Link) => SERVICE_HOSTS[l.kind]?.test(l.url) ?? true;
+const WRONG_HOST = 'enlace: la dirección no es de ese servicio';
 
 export const projectLinks = z
   .array(z.strictObject({ kind: z.enum(PROJECT_LINKS), url: httpsUrl }))
   .max(PROJECT_LINKS.length)
   .refine(oneOfEach, 'enlaces: uno de cada tipo');
 export const pageLinks = z
-  .array(z.strictObject({ kind: z.enum(PAGE_LINKS), url: httpsUrl }))
+  .array(
+    z.strictObject({ kind: z.enum(PAGE_LINKS), url: httpsUrl }).refine(goesWhereItSays, WRONG_HOST),
+  )
   .max(PAGE_LINKS.length)
   .refine(oneOfEach, 'enlaces: uno de cada tipo');
 

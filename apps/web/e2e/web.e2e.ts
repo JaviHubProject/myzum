@@ -144,7 +144,11 @@ describe('visita', () => {
         .evaluateAll((all) => all.map((a) => [a.textContent, a.getAttribute('rel')].join('|')));
     const rel = 'noopener noreferrer';
     const own = [`GitHub|${rel}`, `LinkedIn|${rel}`];
-    expect(await links()).toEqual([...own, `Código|${rel}`, `Ver la web|${rel}`]);
+    expect(await links()).toEqual([
+      ...own,
+      `Código (github.com)|${rel}`,
+      `Ver la web (tienda.example)|${rel}`,
+    ]);
     await page.click('.links >> text=GitHub', { trial: true }); // nada lo tapa
     await page.click('.top >> text=Tarjetas');
     expect(await links()).toEqual(own);

@@ -15,8 +15,11 @@ colar `javascript:` o de llevar a quien visita a otro sitio sin que lo sepa.
 
 - La página lleva hasta 6 `links` y cada proyecto hasta 4, más `stack` (hasta 8 textos cortos).
   Cada enlace tiene un **tipo de una lista cerrada** (`code`, `site`, `github`, `linkedin`…),
-  uno por tipo. El texto que se ve lo pone Myzum según el tipo, nunca el dueño: no puede haber
-  un enlace que diga una cosa y lleve a otra.
+  uno por tipo. El texto que se ve lo pone Myzum según el tipo, nunca el dueño.
+- **Un enlace no puede decir una cosa y llevar a otra:** los que llevan el nombre de un servicio
+  (`github`, `gitlab`, `linkedin`) solo valen si la dirección es de ese servicio, y en los demás
+  se enseña el dominio junto al texto. Lo pidió la revisión de seguridad: sin esto, "GitHub"
+  podía llevar a un dominio parecido con el aval de Myzum.
 - La URL se valida con una lista blanca de caracteres: solo `https`, dominio con punto, sin
   credenciales, sin espacios ni comillas y 300 caracteres como máximo. Los dominios con
   acentos van en punycode, para que se vea la suplantación.

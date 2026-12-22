@@ -46,6 +46,26 @@ describe('enlaces externos (ADR 0026)', () => {
     expect(pageLinks.safeParse([{ kind: 'github', url, text: 'Mi banco' }]).success).toBe(false);
   });
 
+  it.each([
+    ['github', 'https://github-login.evil.example/ada'],
+    ['github', 'https://github.com.evil.example/ada'],
+    ['github', 'https://gist.github.com/ada'],
+    ['gitlab', 'https://evil.example/gitlab.com/'],
+    ['linkedin', 'https://linkedin.com.evil.example/in/ada'],
+    ['linkedin', 'https://notlinkedin.com/in/ada'],
+  ])('un enlace de %s no puede llevar a %s', (kind, url) => {
+    expect(pageLinks.safeParse([{ kind, url }]).success).toBe(false);
+  });
+
+  it.each([
+    ['linkedin', 'https://www.linkedin.com/in/ada'],
+    ['linkedin', 'https://es.linkedin.com/in/ada'],
+    ['gitlab', 'https://gitlab.com/ada'],
+    ['blog', 'https://ada.example'],
+  ])('un enlace de %s sí puede llevar a %s', (kind, url) => {
+    expect(pageLinks.safeParse([{ kind, url }]).success).toBe(true);
+  });
+
   it('son opcionales: una config de antes sigue valiendo', () => {
     expect(pageConfig.safeParse(demoConfig()).success).toBe(true);
   });

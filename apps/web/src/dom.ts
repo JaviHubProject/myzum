@@ -36,11 +36,11 @@ export function h<K extends SafeTag>(
 }
 
 /**
- * Lo mismo que exige el servidor (ADR 0026), repetido aquí: solo https, con dominio y sin
- * credenciales, espacios ni comillas.
+ * Copia de `HTTPS_URL` (`@myzum/shared`), que no se importa para no traerse zod al navegador.
+ * Un test comprueba que son la misma.
  */
-const OUTSIDE =
-  /^https:\/\/[a-z0-9.-]+\.[a-z0-9-]+(?::\d{1,5})?(?:[/?#][\w\-.~:/?#@!$&()*+,;=%]*)?$/;
+export const OUTSIDE =
+  /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9](?::\d{1,5})?(?:[/?#][A-Za-z0-9\-._~:/?#@!$&()*+,;=%]*)?$/;
 
 /** Único sitio que crea un enlace a otra web. Sin dirección válida, solo queda el texto. */
 export function outside(url: string, text: string): HTMLElement {

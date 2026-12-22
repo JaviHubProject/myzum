@@ -1,7 +1,8 @@
+import { HTTPS_URL } from '@myzum/shared';
 import type { PublicPage, PublicProject } from '@myzum/shared';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadPage, slugFromPath } from '../src/api.ts';
-import { h, outside } from '../src/dom.ts';
+import { h, OUTSIDE, outside } from '../src/dom.ts';
 import { officeOf } from '../src/office.ts';
 import { noticeView, textView } from '../src/text-view.ts';
 import { MIN_CONTRAST, palette, worstContrast } from '../src/theme.ts';
@@ -60,6 +61,10 @@ describe('h()', () => {
 });
 
 describe('outside()', () => {
+  it('exige exactamente lo mismo que el servidor', () => {
+    expect(OUTSIDE.source).toBe(HTTPS_URL.source);
+  });
+
   it('abre fuera sin contar de dónde se viene', () => {
     const a = asFake(outside('https://github.com/ada/x?y=1#z', 'Código'));
     expect(a.tag).toBe('a');
@@ -185,7 +190,7 @@ describe('modo texto', () => {
     const out = el.all((e) => e.attrs['target'] === '_blank');
     expect(out.map((e) => [e.text, e.attrs['href']])).toEqual([
       ['LinkedIn', 'https://www.linkedin.com/in/ada'],
-      ['Código', 'https://github.com/ada/x'],
+      ['Código (github.com)', 'https://github.com/ada/x'],
     ]);
     expect(el.text).toContain('Rust');
   });
