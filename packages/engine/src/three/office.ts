@@ -27,6 +27,10 @@ import type { Kit } from './kit.ts';
 export const CELL = 0.5;
 const WALL = 0.6; // altura de los tabiques con su cristal
 const GREEN = '#4ade80';
+/** Luz apagada. */
+const OFF = '#20263a';
+/** Sin actividad que seguir: ni bien ni mal. */
+export const NEUTRAL = '#d8cff0';
 const AMBER = '#ffc53d';
 const RED = '#ff3650';
 /** Modelos que Kenney hizo para una mesa y aquí van en el suelo. */
@@ -42,6 +46,8 @@ export interface OfficeModel {
   tick: (time: number, dt: number) => void;
   /** Aplica un efecto de `react()`. */
   apply: (effect: Effect) => void;
+  /** Si hay actividad que enseñar o el filo queda neutro. */
+  live: (value: boolean) => void;
 }
 
 /** Baldosas: dos tonos muy próximos, para que el suelo tenga escala sin distraer. */
@@ -123,7 +129,7 @@ export function buildOffice(
   );
   base.position.y = -0.01;
   base.receiveShadow = true;
-  const rim = new MeshBasicMaterial({ color: GREEN });
+  const rim = new MeshBasicMaterial({ color: NEUTRAL });
   const strip = new Mesh(slab(W + 0.78, D + 0.78, 0.53, 0.07), rim);
   strip.position.y = -0.17;
   group.add(base, strip);
@@ -211,7 +217,7 @@ export function buildOffice(
       for (let k = 0; k < 5; k++) {
         const lx = x - w / 2 + (w / 5) * (k + 0.5);
         b.box(0.03, 0.5, 0.03, '#e9e2d8', lx, 0.25, z + 0.24);
-        const light = new MeshBasicMaterial({ color: GREEN });
+        const light = new MeshBasicMaterial({ color: OFF });
         lights.push(light);
         add(new Mesh(new SphereGeometry(0.06, 14, 10), light), lx, 0.54, z + 0.24);
       }
@@ -293,7 +299,7 @@ export function buildOffice(
   );
   led.count = leds.length;
   const at = new Matrix4();
-  const [on, off, busy] = [new Color('#4dffa0'), new Color('#20263a'), new Color('#ffc94a')];
+  const [on, off, busy] = [new Color('#4dffa0'), new Color(OFF), new Color('#ffc94a')];
   leds.forEach((l, i) => {
     led.setMatrixAt(i, at.makeTranslation(l.x, l.y, l.z));
     led.setColorAt(i, on);
@@ -304,14 +310,24 @@ export function buildOffice(
   let racks: Extract<Effect, { type: 'racks' }>['state'] = 'ok';
   let running = false;
   let alarm = false;
+  /** Si hay actividad de la que informar. Sin ella, ni el filo ni la cinta se pintan de verde. */
+  let live = false;
   /** Etapa por la que va la cinta: 0 a 5. */
   let stage = 0;
   const [green, amber, red] = [new Color(GREEN), new Color(AMBER), new Color(RED)];
+  const neutral = new Color(NEUTRAL);
   return {
     group,
     inside: inner,
     face: (x, z) => {
       for (const w of walls) w.mesh.visible = x * w.nx + z * w.nz < 0;
+    },
+    live: (value) => {
+      live = value;
+      if (value) return;
+      // De golpe y no poco a poco: con "menos movimiento" puede no haber más fotogramas.
+      leds.forEach((_, i) => led.setColorAt(i, on));
+      if (led.instanceColor) led.instanceColor.needsUpdate = true;
     },
     apply: (effect) => {
       if (effect.type === 'alarm') alarm = effect.on;
@@ -327,7 +343,8 @@ export function buildOffice(
       if (running) stage = Math.min(4.6, stage + dt * 0.75);
       else if (!broken) stage = 5;
       lights.forEach((light, i) => {
-        if (stage > i + 1) light.color.copy(green);
+        if (!live) light.color.copy(off);
+        else if (stage > i + 1) light.color.copy(green);
         else if (stage <= i) light.color.copy(off);
         else light.color.copy(broken ? red : amber).multiplyScalar(broken ? 1 : 0.5 + pulse / 2);
       });
@@ -336,7 +353,7 @@ export function buildOffice(
         const goal = parcel.from + ((parcel.to - parcel.from) * Math.min(5, stage + 0.4)) / 5;
         parcel.box.position.x = goal;
       }
-      rim.color.copy(alarm || broken ? red : running ? amber : green);
+      rim.color.copy(alarm || broken ? red : running ? amber : live ? green : neutral);
       if (alarm || broken) rim.color.multiplyScalar(0.55 + 0.45 * pulse);
       lamp.emissiveIntensity = alarm ? 1 + 3 * pulse : 0;
       for (const m of alarmed) m.emissiveIntensity = alarm ? 0.15 + 0.45 * pulse : 0;

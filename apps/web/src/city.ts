@@ -8,7 +8,9 @@ import { moveScene } from './gestures.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 
 export interface HostOptions {
-  count: number;
+  /** Ids de los proyectos, en el orden de las torres. */
+  projects: readonly string[];
+  activity: Activity;
   theme: { accent: string; sky: string };
   calm: boolean;
 }
@@ -21,17 +23,32 @@ export class CityHost {
   readonly #options: HostOptions;
   #opening: Promise<CityView> | null = null;
   #closed = false;
+  #unlisten: () => void = () => undefined;
   onFrame: () => void = () => undefined;
+  #city: CityView | null = null;
 
   constructor(options: HostOptions) {
     this.#options = options;
   }
 
+  /** Filo de cada torre. También con una abierta: las vecinas se siguen viendo. */
+  readonly paint = (): void => {
+    const { projects, activity } = this.#options;
+    projects.forEach((id, i) => this.#city?.light(i, activity.on ? activity.health(id) : 'idle'));
+  };
+
   open(): Promise<CityView> {
     this.#opening ??= import('@myzum/engine/three').then(({ openCity }) => {
-      const city = openCity({ ...this.#options, onFrame: () => this.onFrame() });
+      const { projects, theme, calm, activity } = this.#options;
+      const onFrame = () => this.onFrame();
+      const city = openCity({ count: projects.length, theme, calm, onFrame });
       if (this.#closed) city.dispose();
-      else city.start();
+      else {
+        this.#city = city;
+        this.#unlisten = activity.listen(this.paint);
+        this.paint();
+        city.start();
+      }
       return city;
     });
     return this.#opening;
@@ -45,6 +62,7 @@ export class CityHost {
 
   dispose(): void {
     this.#closed = true;
+    this.#unlisten();
     void this.#opening?.then(
       (city) => city.dispose(),
       () => undefined,
@@ -160,10 +178,9 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
     city?.select(lit);
   }
 
-  /** Filo de cada torre y estado del proyecto elegido. */
+  /** Estado del proyecto elegido. Los filos de las torres los pinta `host`. */
   let unlisten: () => void = () => undefined;
   function refresh(): void {
-    projects.forEach((p, i) => city?.light(i, o.activity.on ? o.activity.health(p.id) : 'ok'));
     paintHealth(state, projects[chosen]?.id ?? '', o.activity, o.locale);
   }
 
@@ -200,12 +217,13 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
     el.classList.add('ready');
     const fit = () => {
       const [w, tall] = [scene.clientWidth, scene.clientHeight];
-      const narrow = w < 768;
+      const narrow = w < 768 && tall > w;
+      const short = tall < 560;
       view.resize(w, tall, {
         // En vertical, la ciudad va entre el título y la ficha, con sitio para los nombres.
-        top: narrow ? heading.offsetTop + heading.offsetHeight + 34 : 100,
+        top: narrow ? heading.offsetTop + heading.offsetHeight + 34 : short ? 74 : 100,
         bottom: narrow ? tall - card.offsetTop : 60,
-        left: narrow ? 0 : Math.min(320, w * 0.2),
+        left: narrow ? 0 : short ? w * 0.3 : Math.min(320, w * 0.2),
       });
     };
     observer = new ResizeObserver(fit);

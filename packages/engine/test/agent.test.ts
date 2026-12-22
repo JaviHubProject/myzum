@@ -7,6 +7,7 @@ import {
   createRng,
   PRIORITY,
   react,
+  release,
   roomAt,
   signalFromVisitorEvent,
   stepAgent,
@@ -60,6 +61,31 @@ describe('agentes', () => {
     expect(assign(a, [task], PRIORITY.event)).toBe(true);
     expect(assign(a, [task], PRIORITY.routine)).toBe(false);
     expect(assign(a, [task], PRIORITY.urgent)).toBe(true);
+  });
+
+  it('al soltar una urgencia deja de correr, vuelve a su sitio y atiende lo siguiente', () => {
+    const w = world();
+    const a = createAgent(webAppPreset.agents[0]!, webAppPreset, w);
+    const far = webAppPreset.seats.find((s) => s.room !== a.seat.room)!;
+    const idle = { kind: 'idle' as const, seconds: 30 };
+    assign(a, [{ target: far.at, run: true, activity: idle }], PRIORITY.urgent);
+    run([a], w, 0.5);
+    expect(a.state).toBe('running');
+    release(a);
+    stepAgent(a, 0.1, w);
+    expect(a.state).toBe('walking');
+    for (let t = 0; t < 200 && a.state !== 'seated'; t++) stepAgent(a, 0.1, w);
+    expect([Math.floor(a.x), Math.floor(a.z)]).toEqual([a.seat.at.i, a.seat.at.j]);
+    expect(assign(a, [{ activity: idle }], PRIORITY.event)).toBe(true);
+  });
+
+  it('quien vuelve a su sitio tras una urgencia puede atender un evento', () => {
+    const w = world();
+    const a = createAgent(webAppPreset.agents[0]!, webAppPreset, w);
+    assign(a, [{ target: a.seat.at, activity: { kind: 'sit' } }], PRIORITY.urgent);
+    stepAgent(a, 0.1, w);
+    expect(a.state).toBe('seated');
+    expect(assign(a, [{ activity: { kind: 'idle', seconds: 1 } }], PRIORITY.event)).toBe(true);
   });
 });
 

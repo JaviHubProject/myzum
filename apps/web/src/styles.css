@@ -1161,8 +1161,20 @@ main#proyectos {
   .lobby-title,
   .tip,
   .city .chosen p,
-  #app:has(.lobby, .office, .city) .note {
+  #app:has(.lobby, .office, .city) .note:not(.invented) {
     display: none;
+  }
+
+  /* Lo inventado se dice siempre: bajo el selector de modo, o en su sitio si no lo hay. */
+  .note.invented {
+    max-width: 15rem;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+
+  .top:has(.visit .seg):has(.invented) ~ .office .panel {
+    margin-top: 7.2rem;
   }
 }
 

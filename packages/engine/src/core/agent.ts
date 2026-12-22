@@ -113,6 +113,16 @@ export function assign(agent: Agent, tasks: Task[], priority: number): boolean {
   return true;
 }
 
+/** Deja lo que hiciera por un evento y vuelve andando a su sitio. La rutina no se toca. */
+export function release(agent: Agent): void {
+  if (agent.priority === PRIORITY.routine) return;
+  agent.plan = [{ target: agent.seat.at, activity: { kind: 'sit' } }];
+  agent.current = null;
+  agent.path = [];
+  agent.priority = PRIORITY.routine;
+  agent.timer = 0;
+}
+
 /** Tareas de rutina: ir a por café, visitar otra sala o estirar las piernas, y volver. */
 export function routine(agent: Agent, world: World): Task[] {
   const { rng, preset, grid } = world;
@@ -164,6 +174,8 @@ function arrive(agent: Agent, task: Task, world: World): void {
       agent.heading = quarterToHeading(agent.seat.facing);
       agent.x = agent.seat.at.i + 0.5;
       agent.z = agent.seat.at.j + 0.5;
+      // De vuelta en su sitio, cualquier evento nuevo le puede levantar.
+      if (!agent.plan.length) agent.priority = PRIORITY.routine;
       // Trabaja un rato antes de la siguiente pausa.
       agent.timer = 8 + world.rng.exp(MEAN_BREAK_SECONDS);
       break;

@@ -31,8 +31,8 @@ export interface OfficeView {
   agentPoint: (id: string) => ScreenPoint | null;
   /** La oficina reacciona. Devuelve el agente que la protagoniza. */
   signal: (signal: OfficeSignal) => string | null;
-  /** Fin de la actividad: todo en verde y en reposo. */
-  calm: () => void;
+  /** Todo en reposo. `live` dice si hay actividad que seguir: si no, el filo queda neutro. */
+  calm: (live: boolean) => void;
   start: () => void;
   dispose: () => void;
 }
@@ -58,9 +58,9 @@ export function controls(
       if (still) office.settle();
       return lead;
     },
-    calm: () => {
+    calm: (live) => {
       stage.dirty = true;
-      office.calm();
+      office.calm(live);
       if (still) office.settle();
     },
     canvas: stage.renderer.domElement,

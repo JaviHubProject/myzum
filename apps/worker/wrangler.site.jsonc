@@ -2,8 +2,9 @@
 // Todo entra en el plan Workers Free: solo código y archivos estáticos.
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  // Distinto del de wrangler.jsonc: en la misma cuenta, uno no puede pisar al otro.
-  "name": "portfolio",
+  // Distinto del de wrangler.jsonc y poco común: desplegar sustituye al Worker que ya se llame
+  // así en la cuenta.
+  "name": "myzum-portfolio",
   "main": "src/site-entry.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,

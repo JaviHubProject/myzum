@@ -27,6 +27,18 @@ describe('site:build', () => {
     }
   });
 
+  it('un proyecto de repo privado no se publica si no se ha permitido a propósito', () => {
+    const names = (yaml: string) => {
+      const built = buildPage(yaml);
+      if (!built.ok) throw new Error(built.issues.join());
+      return { names: built.page.projects.map((p) => p.name), hidden: built.hidden };
+    };
+    expect(names(DEMO).names).toContain('Notas');
+    const closed = names(DEMO.replace('privateOptIn: true', 'privateOptIn: false'));
+    expect(closed.names).not.toContain('Notas');
+    expect(closed.hidden).toBe(2);
+  });
+
   it('la vista previa lleva el título y la descripción, escapados', () => {
     const built = buildPage(DEMO);
     if (!built.ok) throw new Error(built.issues.join());
@@ -73,7 +85,14 @@ describe('site:deploy', () => {
       .join('\n');
     rmSync(out, { recursive: true, force: true });
     expect(code).toContain('/pages/');
-    for (const none of ['cloudflare:workers', '.prepare(', 'idFromName', 'DEV_SEED', '__dev']) {
+    for (const none of [
+      'cloudflare:workers',
+      '.prepare(',
+      'idFromName',
+      'DEV_SEED',
+      '__dev',
+      'SCENARIOS',
+    ]) {
       expect(code, none).not.toContain(none);
     }
   }, 60_000);

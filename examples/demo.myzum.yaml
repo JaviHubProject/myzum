@@ -72,7 +72,7 @@ projects: # 0-50 proyectos; ids únicos
       - connector: github
         repoId: 123456 # id numérico del repo (no el nombre). Lo ves en api.github.com/repos/<dueño>/<repo> → "id"
         repoVisibility: public # public | private
-        privateOptIn: false # por defecto false; solo tiene sentido con private
+        privateOptIn: false # por defecto false. Con un repo private, el proyecto no se publica sin true
         releaseWorkflow: release.yml # opcional; 1-100 caracteres
         display: # qué enseña el modo COMPLETO; todo false por defecto
           commitMessages: false
@@ -89,7 +89,7 @@ projects: # 0-50 proyectos; ids únicos
       - connector: github
         repoId: 654321
         repoVisibility: private
-        privateOptIn: true # opt-in explícito para mostrar su estado (nunca su nombre ni su código)
+        privateOptIn: true # sin esto, el proyecto no se publica. Nunca salen el nombre del repo ni su código
 
   # Los siguientes solo llenan la ciudad: con lo mínimo ya vale. Sin rooms ni agents, cada
   # uno usa las salas y los agentes de su preset.

@@ -26,7 +26,7 @@ import type { District, Parcel } from '../core/district.ts';
 import { createRng } from '../core/rng.ts';
 import type { Rng } from '../core/rng.ts';
 import { Builder } from './builder.ts';
-import { slab } from './office.ts';
+import { NEUTRAL, slab } from './office.ts';
 import { DESIGNS, facadeTextures, flat, shade, shaft, tree } from './towers.ts';
 import type { Facade } from './towers.ts';
 
@@ -35,7 +35,7 @@ export const DECK = 14;
 const WATER = -1.5;
 const GREEN = '#4ade80';
 /** Color del filo de cada torre según cómo va su proyecto. */
-export const LIGHTS = { ok: GREEN, running: '#ffc53d', fail: '#ff3650' } as const;
+export const LIGHTS = { idle: NEUTRAL, ok: GREEN, running: '#ffc53d', fail: '#ff3650' } as const;
 
 const smooth = (v: number) => {
   const x = Math.min(1, Math.max(0, v));
@@ -220,7 +220,7 @@ export class City {
     crown.add(roof);
     const rim = last.outline.map(([x, z]): [number, number] => [x * 1.015, z * 1.015]);
     const strip = shaft([{ outline: rim, from: -0.5, to: 0 }]);
-    const state = new MeshBasicMaterial({ color: GREEN });
+    const state = new MeshBasicMaterial({ color: LIGHTS.idle });
     crown.add(new Mesh(strip, state));
     crown.position.y = height;
     group.add(crown);

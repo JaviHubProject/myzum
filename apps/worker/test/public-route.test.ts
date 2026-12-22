@@ -69,6 +69,15 @@ const canaryConfig = (slug: string) => ({
       preset: 'web-app',
     },
     {
+      // De un repo privado y sin permiso explícito: no sale aunque `visibility` sea "public".
+      id: 'canary-private-7f3e',
+      name: 'CANARY_PRIVATE_NAME',
+      summary: { es: 'CANARY_PRIVATE_SUMMARY' },
+      order: 2,
+      preset: 'web-app',
+      sources: [{ connector: 'github', repoId: 987654322, repoVisibility: 'private' }],
+    },
+    {
       id: 'tienda',
       name: 'Tienda Ficticia',
       summary: { es: 'Va primero.', en: 'Goes first.' },

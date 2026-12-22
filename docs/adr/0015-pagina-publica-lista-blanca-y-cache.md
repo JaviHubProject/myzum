@@ -43,6 +43,9 @@ dependerá de su modo (completo, seguro o simulación).
   del DO se crea en la primera escritura, no al arrancar, así que visitar una página sin
   config no crea nada. Los tests envuelven D1 y comparan el tamaño y las filas del DO
   antes y después.
+- **Un proyecto con un repo privado no sale sin permiso explícito** (2026-12-22, auditoría de
+  M4b): `visibility` vale `public` por defecto, así que además hace falta `privateOptIn: true`
+  en cada origen privado.
 - **`Cache-Control: private, max-age=60`**: nunca una caché compartida. Desde M3, si se
   introduce una caché compartida (Cache API o CDN), **la clave tiene que incluir el modo
   de visita**; si no, un visitante en modo completo podría servir su vista a uno en modo

@@ -178,6 +178,27 @@ describe('visita', () => {
     expect(await page.locator('.panel .state').innerText()).toBe('');
   });
 
+  it('lo inventado se dice siempre, también en un móvil apaisado y sin selector de modo', async () => {
+    const page = await visit(DEMO, { viewport: { width: 667, height: 375 } });
+    await page.waitForSelector('.city.ready');
+    expect(await page.locator('.note').isVisible()).toBe(false);
+    // El dueño ha elegido que su página se vea siempre en simulación.
+    await page.route('**/api/p/*', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { page: { defaultMode: string } };
+      body.page.defaultMode = 'sim';
+      await route.fulfill({ response, json: { ...body, mode: 'sim' } });
+    });
+    await page.reload();
+    await page.waitForSelector('.city.ready');
+    expect(await page.locator('.visit .seg').count()).toBe(0);
+    expect(await text(page, '.note')).toContain('inventada');
+    expect(await page.locator('.note').isVisible()).toBe(true);
+    await page.click('.enter');
+    await page.waitForSelector('.office.ready');
+    expect(await page.locator('.note').isVisible()).toBe(true);
+  });
+
   it('una página que no existe lo dice', async () => {
     const page = await visit(`${ORIGIN}/p/no-existe`);
     await page.waitForSelector('main.notice');

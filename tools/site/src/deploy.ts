@@ -76,7 +76,8 @@ if (values['dry-run']) {
 if (!values.yes) {
   const ask = createInterface({ input: process.stdin, output: process.stdout });
   const answer = await ask.question(
-    `Se va a publicar en internet la página "${slugText}" y las demás de arriba. ¿Seguir? [s/N] `,
+    `Se va a publicar en internet todo lo de arriba, con "${slugText}" de portada, en el Worker\n` +
+      '"myzum-portfolio" de tu cuenta de Cloudflare. ¿Seguir? [s/N] ',
   );
   ask.close();
   if (!/^s[ií]?$/i.test(answer.trim())) stop('Cancelado: no se ha subido nada.');
@@ -94,7 +95,16 @@ const known = values.host ?? (isSafeHost(saved) ? saved : null);
 const host = known ?? hostFrom(deploy(''));
 if (!host) stop('No encuentro la dirección en la salida de Wrangler: repite con --host.');
 else {
-  deploy(host);
+  const real = hostFrom(deploy(host));
+  // Otra cuenta u otro subdominio: el sitio nuevo está cerrado y el viejo sigue en internet.
+  // Con un dominio propio no se compara: Wrangler imprime siempre el de workers.dev.
+  if (host.endsWith('.workers.dev') && real && real !== host) {
+    stop(
+      `Has desplegado en ${real}, no en ${host}.\n` +
+        `    · Para abrir el nuevo: \`pnpm site:deploy --host ${real}\`\n` +
+        `    · El de ${host} sigue publicado: bórralo en la cuenta donde esté.`,
+    );
+  }
   writeFileSync(HOST, `${host}\n`);
   const url = `https://${host}/`;
   // Cloudflare tarda unos segundos en repartir la versión nueva.

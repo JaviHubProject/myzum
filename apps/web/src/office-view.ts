@@ -190,7 +190,7 @@ export function officeView(
         : [h('li', {}, s.sim.empty)]),
     );
     if (!on) {
-      office?.calm();
+      office?.calm(false);
       hush();
     }
   }
@@ -204,7 +204,7 @@ export function officeView(
   function onSignal(projectId: string, signal: OfficeSignal | null): void {
     if (projectId !== project.id) return;
     refresh();
-    if (!signal) return office?.calm();
+    if (!signal) return office?.calm(true);
     const lead = office?.signal(signal) ?? null;
     const words = s.sim.say[`${signal.category}.${signal.outcome}`];
     if (lead === null || !words) return;
