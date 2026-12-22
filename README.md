@@ -15,7 +15,7 @@ que trabajan, van a por café y **reaccionan en tiempo real** a lo que pasa en e
 builds, despliegues, alertas de seguridad. Quien abre el enlace solo puede mirar; editar es
 cosa del dueño.
 
-![La ciudad: seis torres junto al agua, una por proyecto, con el nombre encima y un botón para entrar](docs/img/ciudad.webp)
+![La ciudad: un anillo de torres, una por proyecto, alrededor de un proyector que enseña el CV](docs/img/ciudad.webp)
 
 ![Dentro de una torre: la oficina del proyecto, con los agentes en sus salas y el panel lateral](docs/img/oficina.webp)
 

@@ -1,9 +1,32 @@
 import { publicPage } from '@myzum/shared';
-import type { LocalizedText, PageConfig, PublicPage } from '@myzum/shared';
+import type { Cv, LocalizedText, PageConfig, PublicPage } from '@myzum/shared';
 
 /** Copia campo a campo: nunca se reutiliza un objeto de la config (ADR 0002). */
 const text = (t: LocalizedText): LocalizedText =>
   t.en === undefined ? { es: t.es } : { es: t.es, en: t.en };
+
+/** El CV, también campo a campo: lo que no esté aquí no sale. */
+const publicCv = (cv: Cv): Cv => ({
+  ...(cv.headline && { headline: text(cv.headline) }),
+  ...(cv.about && { about: text(cv.about) }),
+  ...(cv.experience && {
+    experience: cv.experience.map((e) => ({
+      role: text(e.role),
+      place: e.place,
+      from: e.from,
+      ...(e.to && { to: e.to }),
+      ...(e.text && { text: text(e.text) }),
+    })),
+  }),
+  ...(cv.education && {
+    education: cv.education.map((e) => ({
+      title: text(e.title),
+      place: e.place,
+      ...(e.year && { year: e.year }),
+    })),
+  }),
+  ...(cv.skills && { skills: [...cv.skills] }),
+});
 
 /**
  * Un proyecto sale si es público y, cuando alguno de sus repos es privado, solo si el dueño lo ha
@@ -61,6 +84,7 @@ export function projectPublicPage(cfg: PageConfig): PublicPage | null {
       title: text(page.title),
       ...(page.tagline && { tagline: text(page.tagline) }),
       ...(page.links && { links: page.links.map((l) => ({ kind: l.kind, url: l.url })) }),
+      ...(page.cv && { cv: publicCv(page.cv) }),
       theme: {
         bgFrom: page.theme.bgFrom,
         bgTo: page.theme.bgTo,

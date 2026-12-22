@@ -69,6 +69,15 @@ interface Strings {
   noOffice: string;
   noProjects: string;
   otherLanguage: string;
+  /** El proyector del centro. */
+  cv: {
+    open: string;
+    close: string;
+    now: string;
+    experience: string;
+    education: string;
+    skills: string;
+  };
   /** La portada de la plataforma. */
   home: {
     title: string;
@@ -201,6 +210,14 @@ export const STRINGS: Record<Locale, Strings> = {
     noOffice: 'Este tipo de oficina todavía no está construido.',
     noProjects: 'Aún no hay proyectos públicos en esta página.',
     otherLanguage: 'English',
+    cv: {
+      open: 'Ver mi CV',
+      close: 'Cerrar',
+      now: 'hoy',
+      experience: 'Experiencia',
+      education: 'Formación',
+      skills: 'Habilidades',
+    },
     home: {
       title: 'Tu trabajo, en una ciudad que se puede visitar',
       text: 'Cada proyecto es una torre y, dentro, una oficina con los agentes que lo hacen. Tú decides qué se enseña y compartes un enlace.',
@@ -337,6 +354,14 @@ export const STRINGS: Record<Locale, Strings> = {
     noOffice: 'This kind of office has not been built yet.',
     noProjects: 'There are no public projects on this page yet.',
     otherLanguage: 'Español',
+    cv: {
+      open: 'See my CV',
+      close: 'Close',
+      now: 'today',
+      experience: 'Experience',
+      education: 'Education',
+      skills: 'Skills',
+    },
     home: {
       title: 'Your work, in a city people can visit',
       text: 'Every project is a tower and, inside it, an office with the agents that build it. You decide what is shown and share a link.',

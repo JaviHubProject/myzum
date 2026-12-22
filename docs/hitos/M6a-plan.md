@@ -39,13 +39,14 @@ dirá así.
 
 ## PRs
 
-| PR  | Qué incluye                                                                                                                                                                         | Puesto, modelo y esfuerzo     | Sensible                        |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------- |
-| 1   | Entrar con GitHub: `state` y PKCE, sesión en cookie `__Host-`, protección CSRF, lista de invitados y cerrar sesión. ADR 0028 (T18 a T21)                                            | `desarrollador`, `opus` alto  | **Sí:** autenticación           |
-| 2   | Tu página: se crea al entrar, se lee y se guarda **sin aceptar nunca un `pageId`** (T1), con copia, importación del YAML y borrado de cuenta. Tests de aislamiento entre dos dueños | `desarrollador`, `opus` alto  | **Sí:** aislamiento y datos     |
-| 3   | El editor: proyectos, enlaces, salas, agentes y modo, con vista previa en vivo, teclado, móvil y dos idiomas                                                                        | `desarrollador`, `opus` medio | No                              |
-| 4   | Aspecto de torres, ciudad y agentes: campos nuevos de lista cerrada en la config y la proyección                                                                                    | `desarrollador`, `opus` medio | **Sí:** proyección a visitantes |
-| 5   | Puesta en marcha: `pnpm platform:deploy`, migraciones, manifiesto de la GitHub App y guía paso a paso                                                                               | Jefe                          | **Sí:** despliegue y secretos   |
+| PR  | Qué incluye                                                                                                                                                                         | Puesto, modelo y esfuerzo     | Sensible                                  |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------- |
+| 1   | Entrar con GitHub: `state` y PKCE, sesión en cookie `__Host-`, protección CSRF, lista de invitados y cerrar sesión. ADR 0028 (T18 a T21)                                            | `desarrollador`, `opus` alto  | **Sí:** autenticación                     |
+| 2   | Tu página: se crea al entrar, se lee y se guarda **sin aceptar nunca un `pageId`** (T1), con copia, importación del YAML y borrado de cuenta. Tests de aislamiento entre dos dueños | `desarrollador`, `opus` alto  | **Sí:** aislamiento y datos               |
+| 3   | El editor: proyectos, enlaces, salas, agentes y modo, con vista previa en vivo, teclado, móvil y dos idiomas                                                                        | `desarrollador`, `opus` medio | No                                        |
+| 4   | Aspecto de torres, ciudad y agentes: campos nuevos de lista cerrada en la config y la proyección                                                                                    | `desarrollador`, `opus` medio | **Sí:** proyección a visitantes           |
+| 5   | Puesta en marcha: `pnpm platform:deploy`, migraciones, manifiesto de la GitHub App y guía paso a paso                                                                               | Jefe                          | **Sí:** despliegue y secretos             |
+| 6   | La ciudad en anillos, con el CV en un proyector central. **Añadido por el Director el 2026-12-22, en el chat** (ADR 0031)                                                           | Jefe                          | **Sí:** datos personales en la proyección |
 
 El 1 y el 4 pueden ir en paralelo. El 2 va después del 1, y el 3 después del 2.
 

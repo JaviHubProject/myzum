@@ -1,6 +1,7 @@
 import {
   BackSide,
   BoxGeometry,
+  BufferGeometry,
   CanvasTexture,
   CapsuleGeometry,
   Color,
@@ -24,11 +25,14 @@ import {
 } from 'three';
 import type { Object3D, Texture, WebGLRenderer } from 'three';
 import type { CityTime, TowerLook } from '@myzum/shared';
+import { CANAL } from '../core/district.ts';
 import type { District, Parcel } from '../core/district.ts';
 import { createRng } from '../core/rng.ts';
 import type { Rng } from '../core/rng.ts';
 import { Builder } from './builder.ts';
-import { NEUTRAL, slab } from './office.ts';
+import { NEUTRAL } from './office.ts';
+import { plinth, Projector } from './projector.ts';
+import type { HoloPage } from './projector.ts';
 import { designOf, facadeTextures, flat, shade, shaft, tree } from './towers.ts';
 import type { Facade } from './towers.ts';
 
@@ -38,6 +42,86 @@ const WATER = -1.5;
 const GREEN = '#4ade80';
 /** Color del filo de cada torre según cómo va su proyecto. */
 export const LIGHTS = { idle: NEUTRAL, ok: GREEN, running: '#ffc53d', fail: '#ff3650' } as const;
+
+/** Fondo de los parques entre torres. */
+const LAWN = 13;
+const polar = (turn: number, radius: number): [number, number] => [
+  Math.sin(turn) * radius,
+  Math.cos(turn) * radius,
+];
+
+/** Anillo de tierra (o disco, con `inner` 0) de `depth` de grosor y la cara de arriba en y = 0. */
+function annulus(inner: number, outer: number, depth: number): BufferGeometry {
+  const parts = 96;
+  const p: number[] = [];
+  const n: number[] = [];
+  const quad = (a: number[], b: number[], c: number[], d: number[], normal: number[]) => {
+    for (const v of [a, b, c, a, c, d]) {
+      p.push(...v);
+      n.push(...normal);
+    }
+  };
+  for (let i = 0; i < parts; i++) {
+    const [t0, t1] = [(i / parts) * Math.PI * 2, ((i + 1) / parts) * Math.PI * 2];
+    const [[ax, az], [bx, bz]] = [polar(t0, 1), polar(t1, 1)];
+    const at = (x: number, z: number, r: number, y: number) => [x * r, y, z * r];
+    const [mx, mz] = polar((t0 + t1) / 2, 1);
+    quad(
+      at(ax, az, inner, 0),
+      at(ax, az, outer, 0),
+      at(bx, bz, outer, 0),
+      at(bx, bz, inner, 0),
+      [0, 1, 0],
+    );
+    quad(
+      at(ax, az, outer, 0),
+      at(ax, az, outer, -depth),
+      at(bx, bz, outer, -depth),
+      at(bx, bz, outer, 0),
+      [mx, 0, mz],
+    );
+    if (!inner) continue;
+    quad(
+      at(bx, bz, inner, 0),
+      at(bx, bz, inner, -depth),
+      at(ax, az, inner, -depth),
+      at(ax, az, inner, 0),
+      [-mx, 0, -mz],
+    );
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(p, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(n, 3));
+  return g;
+}
+
+/** Una caja con base cuadrada, girada sobre su eje. */
+interface Block {
+  x: number;
+  z: number;
+  turn: number;
+  half: number;
+  tip: number;
+}
+/** Distancia a la que un rayo entra en una caja, o null si pasa de largo. */
+export function enters(origin: Vector3, direction: Vector3, b: Block): number | null {
+  const [cos, sin] = [Math.cos(b.turn), Math.sin(b.turn)];
+  const local = (x: number, z: number) => [x * cos - z * sin, z * cos + x * sin] as const;
+  const [ox, oz] = local(origin.x - b.x, origin.z - b.z);
+  const [dx, dz] = local(direction.x, direction.z);
+  let [enter, exit] = [0, Infinity];
+  for (const [from, along, low, high] of [
+    [ox, dx, -b.half, b.half],
+    [origin.y, direction.y, 0, b.tip],
+    [oz, dz, -b.half, b.half],
+  ] as const) {
+    const d = along || 1e-9;
+    const [p, q] = [(low - from) / d, (high - from) / d];
+    enter = Math.max(enter, Math.min(p, q));
+    exit = Math.min(exit, Math.max(p, q));
+  }
+  return enter <= exit ? enter : null;
+}
 
 const smooth = (v: number) => {
   const x = Math.min(1, Math.max(0, v));
@@ -123,6 +207,7 @@ export interface CityOptions {
   /** Aspecto de cada torre, en el orden de las parcelas. */
   looks: readonly TowerLook[];
   time: CityTime;
+  cv: readonly HoloPage[];
 }
 
 interface Daylight {
@@ -180,13 +265,14 @@ export class City {
     flatShading: true,
   });
   readonly #facades: Record<Facade, [Texture, Texture]>;
-  readonly #boats: { mesh: Object3D; z: number; reach: number; speed: number; at: number }[] = [];
+  readonly #boats: { mesh: Object3D; radius: number; speed: number; at: number }[] = [];
+  readonly #projector: Projector;
   /** Cuánto brillan las ventanas a esta hora. */
   readonly glow: number;
   readonly #light: Daylight;
   readonly #sunny: boolean;
   #people: InstancedMesh | null = null;
-  #walkers: { z: number; reach: number; at: number; speed: number }[] = [];
+  #walkers: { radius: number; at: number; speed: number }[] = [];
 
   constructor(renderer: WebGLRenderer, district: District, o: CityOptions) {
     // Semilla fija: la ciudad es la misma en cada visita.
@@ -202,6 +288,8 @@ export class City {
     };
     this.towers = district.parcels.map((p, i) => this.#tower(p, i, o, rng));
     this.#ground(district, o, rng);
+    this.#projector = new Projector(o.cv, 1 + (district.rings.length - 1) * 0.42);
+    this.group.add(this.#projector.group);
     this.#life(district, rng);
   }
 
@@ -239,6 +327,7 @@ export class City {
 
     const group = new Group();
     group.position.set(parcel.x, 0, parcel.z);
+    group.rotation.y = parcel.turn;
     const add = (mesh: Mesh, y = 0, shadow = true) => {
       mesh.position.y = y;
       mesh.castShadow = mesh.receiveShadow = shadow;
@@ -291,42 +380,69 @@ export class City {
     const stone = new MeshStandardMaterial({ color: this.#light.stone, roughness: 0.95 });
     const edge = new MeshStandardMaterial({ color: '#a49cc4', roughness: 0.9 });
     const b = new Builder(o.accent);
-    const place = (mesh: Mesh, x: number, y: number, z: number) => {
-      mesh.position.set(x, y, z);
-      mesh.receiveShadow = true;
-      this.group.add(mesh);
+    const gold = new MeshBasicMaterial({ color: o.accent });
+    const land = (inner: number, outer: number) => {
+      const rim = new Mesh(annulus(inner, outer, 3), edge);
+      rim.position.y = -0.14;
+      const top = new Mesh(annulus(inner && inner + 0.7, outer - 0.7, 0.6), stone);
+      rim.receiveShadow = top.receiveShadow = true;
+      this.group.add(rim, top);
+      // Un filo de oro en cada orilla: desde lejos, es lo que dibuja los anillos.
+      for (const radius of inner ? [inner + 0.35, outer - 0.65] : [outer - 0.65]) {
+        const line = new Mesh(annulus(radius, radius + 0.3, 0.02), gold);
+        line.position.y = 0.03;
+        this.group.add(line);
+      }
     };
     const lamps: [number, number][] = [];
-    for (const { x, z, w, d } of district.quays) {
-      place(new Mesh(slab(w, d, 2.2, 3), edge), x, -0.14, z);
-      place(new Mesh(slab(w - 1.4, d - 1.4, 1.8, 0.6), stone), x, 0, z);
-      for (let i = 0; i * 3.4 < w - 5; i++) {
-        for (const side of [-1, 1]) {
-          const [px, pz] = [x - w / 2 + 2.5 + i * 3.4, z + side * (d / 2 - 1.7)];
-          if (i % 2) lamps.push([px, pz]);
-          else tree(b, px, pz, rng);
+    /** Árboles y farolas alternados a lo largo de un paseo circular. */
+    const walk = (radius: number) => {
+      const spots = Math.round((radius * Math.PI * 2) / 3.6 / 2) * 2;
+      for (let i = 0; i < spots; i++) {
+        const [x, z] = polar((i / spots) * Math.PI * 2, radius);
+        if (i % 2) lamps.push([x, z]);
+        else tree(b, x, z, rng);
+      }
+    };
+
+    land(0, district.plaza);
+    plinth(b, o.accent);
+    walk(district.plaza - 1.6);
+    for (const { inner, outer, mid, towers } of district.rings) {
+      land(inner, outer);
+      walk(inner + 1.6);
+      walk(outer - 1.6);
+      // Los huecos entre torres son parques, en gajos que siguen la curva.
+      const mine = district.parcels.filter((p) => Math.abs(Math.hypot(p.x, p.z) - mid) < 1);
+      const plots = Math.floor((mid * Math.PI * 2) / 8);
+      const first = mine[0]?.turn ?? 0;
+      for (let i = 0; i < plots; i++) {
+        const turn = first + ((i + 0.5) / plots) * Math.PI * 2;
+        const [x, z] = polar(turn, mid);
+        if (mine.some((p) => Math.hypot(p.x - x, p.z - z) < 11.4)) continue;
+        const lawn = new BoxGeometry(5.6, 0.08, LAWN);
+        b.geometry(lawn, '#4f9268', x, 0.04, z, turn);
+        for (let k = 0; k < 5; k++) {
+          const [tx, tz] = polar(turn, mid + (rng.next() - 0.5) * (LAWN - 2));
+          tree(b, tx + (rng.next() - 0.5) * 3.4, tz + (rng.next() - 0.5) * 3.4, rng);
         }
       }
-      // Los huecos entre torres, y los extremos, son parques.
-      const near = district.parcels.filter((p) => Math.abs(p.z - z) < 1);
-      for (let px = x - w / 2 + 6; px < x + w / 2 - 5; px += 6) {
-        if (near.some((p) => Math.abs(p.x - px) < 11)) continue;
-        b.box(5, 0.08, d - 9, '#4f9268', px, 0.04, z);
-        for (let k = 0; k < 5; k++) {
-          tree(b, px + (rng.next() - 0.5) * 4, z + (rng.next() - 0.5) * (d - 11), rng);
-        }
+      // Cuatro puentes hacia el centro, girados en cada anillo como en un laberinto.
+      const shift = towers % 2 ? 0.5 : 0.15;
+      for (let i = 0; i < 4; i++) {
+        const turn = shift + inner * 0.02 + (i / 4) * Math.PI * 2;
+        const radius = inner - CANAL / 2;
+        const span = CANAL + 3;
+        const piece = (w: number, h: number, side: number, y: number, color: string) => {
+          const [x, z] = polar(turn, radius);
+          const [dx, dz] = [Math.cos(turn) * side, -Math.sin(turn) * side];
+          b.geometry(new BoxGeometry(w, h, span), color, x + dx, y, z + dz, turn);
+        };
+        piece(3, 0.25, 0, 0.35, '#d9d2ec');
+        piece(0.14, 0.7, -1.45, 0.8, '#f3efff');
+        piece(0.14, 0.7, 1.45, 0.8, '#f3efff');
       }
     }
-    // Puentes de un muelle al siguiente.
-    district.quays.slice(1).forEach((q, i) => {
-      const before = district.quays[i];
-      if (!before) return;
-      const [mid, length] = [(q.z + before.z) / 2, before.z - q.z - q.d + 4];
-      for (const x of [-0.32, 0.18].map((k) => k * q.w)) {
-        b.box(2.6, 0.25, length, '#d9d2ec', x, 0.35, mid);
-        for (const s of [-1.25, 1.25]) b.box(0.12, 0.7, length, '#f3efff', x + s, 0.8, mid);
-      }
-    });
     for (const [x, z] of lamps) b.box(0.1, 1.7, 0.1, '#e6e0f6', x, 0.85, z);
     this.group.add(b.mesh(this.#solid));
     const bulb = new MeshBasicMaterial({ color: '#ffe2a8' });
@@ -353,7 +469,7 @@ export class City {
     this.#skyline(district, rng);
   }
 
-  /** Edificios sin nombre alrededor, para que el distrito no flote en mitad del mar. */
+  /** Un último anillo de edificios bajos y sin nombre: la ciudad sigue, y no tapa a las torres. */
   #skyline(district: District, rng: Rng): void {
     const roofs = new Builder('#ffffff');
     const bodies: Record<Facade, Parameters<typeof shaft>[0][number][]> = {
@@ -361,44 +477,39 @@ export class City {
       bands: [],
       fins: [],
     };
-    const { x: hx, z: hz } = district.half;
-    const block = (x: number, z: number, height: number) => {
-      const [w, d] = [8 + rng.next() * 3, 8 + rng.next() * 3];
-      const corners: [number, number][] = [
-        [x + w / 2, z - d / 2],
-        [x + w / 2, z + d / 2],
-        [x - w / 2, z + d / 2],
-        [x - w / 2, z - d / 2],
-      ];
-      bodies[rng.pick(['grid', 'bands', 'fins'] as const)].push({
-        outline: corners,
-        from: 0,
-        to: height,
-      });
-      roofs.box(w - 0.1, 0.3, d - 0.1, '#6d699a', x, height + 0.1, z);
-      roofs.box(w * 0.4, 1, d * 0.4, '#7f7bb0', x, height + 0.6, z);
-    };
-    const land = new MeshStandardMaterial({ color: this.#light.stone, roughness: 0.95 });
-    const shore = (x: number, z: number, w: number, d: number) => {
-      const mesh = new Mesh(slab(w, d, 3, 3), land);
-      mesh.position.set(x, -0.1, z);
-      mesh.receiveShadow = true;
-      this.group.add(mesh);
-    };
-    // Bajos a los lados y altos al fondo: nunca tapan las torres con nombre.
-    for (const side of [-1, 1]) {
-      const x = side * (hx + 27);
-      shore(x, 0, 28, hz * 2 + 14);
-      for (let z = -hz; z <= hz; z += 12) {
-        for (const k of [-6.5, 6.5]) block(x + k, z, 3 + rng.next() ** 2 * 9);
-      }
-    }
-    for (const side of [-1, 1]) {
-      const z = side * (hz + 27);
-      shore(0, z, hx * 2 + 12, 26);
-      for (let x = -hx; x <= hx; x += 12.5) {
-        const tall = side < 0 ? 9 + rng.next() * 14 : 3 + rng.next() * 5;
-        for (const k of [-6, 6]) block(x, z + k, tall * (0.8 + rng.next() * 0.4));
+    const inner = district.reach + CANAL;
+    const shore = new Mesh(
+      annulus(inner, inner + 30, 3),
+      new MeshStandardMaterial({ color: this.#light.stone, roughness: 0.95 }),
+    );
+    shore.position.y = -0.1;
+    shore.receiveShadow = true;
+    this.group.add(shore);
+    for (const [k, radius] of [inner + 8, inner + 21].entries()) {
+      const blocks = Math.floor((radius * Math.PI * 2) / 13.5);
+      for (let i = 0; i < blocks; i++) {
+        const turn = ((i + k * 0.5) / blocks) * Math.PI * 2;
+        const [x, z] = polar(turn, radius);
+        const [w, d] = [8 + rng.next() * 2.6, 8 + rng.next() * 2.6];
+        const height = 2.4 + rng.next() ** 2 * (4 + k * 4);
+        const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+        const corner = (cx: number, cz: number): [number, number] => [
+          x + cx * cos + cz * sin,
+          z + cz * cos - cx * sin,
+        ];
+        bodies[rng.pick(['grid', 'bands', 'fins'] as const)].push({
+          outline: [
+            corner(w / 2, -d / 2),
+            corner(w / 2, d / 2),
+            corner(-w / 2, d / 2),
+            corner(-w / 2, -d / 2),
+          ],
+          from: 0,
+          to: height,
+        });
+        const roof = new BoxGeometry(w - 0.1, 0.3, d - 0.1);
+        roofs.geometry(roof, '#6d699a', x, height + 0.1, z, turn);
+        roofs.geometry(new BoxGeometry(w * 0.4, 1, d * 0.4), '#7f7bb0', x, height + 0.6, z, turn);
       }
     }
     for (const style of ['grid', 'bands', 'fins'] as const) {
@@ -422,34 +533,34 @@ export class City {
   }
 
   #life(district: District, rng: Rng): void {
-    const reach = district.half.x + 6;
-    const lanes = district.quays.map((q) => q.z - q.d / 2 - 5);
-    const [front] = district.quays;
-    if (front) lanes.push(front.z + front.d / 2 + 5);
-    lanes.forEach((z, i) => {
-      const b = new Builder('#ffffff');
-      const hull = new CylinderGeometry(1, 0.7, 0.7, 4).rotateY(Math.PI / 4).scale(2.6, 1, 1.1);
-      b.geometry(hull, ['#ff8a5c', '#ffffff', '#ffd24a'][i % 3] ?? '#ffffff', 0, 0.2, 0);
-      b.geometry(new BoxGeometry(1.7, 0.75, 1.1), '#fbf7ff', -0.4, 0.85, 0);
-      const mesh = b.mesh(this.#solid);
-      // Se mueve, y las sombras de la ciudad están quietas.
-      mesh.castShadow = false;
-      this.group.add(mesh);
-      this.#boats.push({ mesh, z, reach, speed: 1.6 + rng.next(), at: rng.next() * reach * 4 });
+    // Un barco por canal, dando vueltas; en los de fuera, dos.
+    const canals = [...district.rings.map((r) => r.inner), district.reach + CANAL];
+    canals.forEach((outer, i) => {
+      for (let k = 0; k <= Math.min(1, i); k++) {
+        const b = new Builder('#ffffff');
+        const hull = new CylinderGeometry(1, 0.7, 0.7, 4).rotateY(Math.PI / 4).scale(2.2, 1, 0.95);
+        b.geometry(hull, ['#ff8a5c', '#ffffff', '#ffd24a'][(i + k) % 3] ?? '#ffffff', 0, 0.2, 0);
+        b.geometry(new BoxGeometry(1.4, 0.7, 0.95), '#fbf7ff', -0.4, 0.85, 0);
+        const mesh = b.mesh(this.#solid);
+        // Se mueve, y las sombras de la ciudad están quietas.
+        mesh.castShadow = false;
+        this.group.add(mesh);
+        const speed = (1.6 + rng.next()) * (i % 2 ? -1 : 1);
+        this.#boats.push({ mesh, radius: outer - CANAL / 2, speed, at: rng.next() * 6 + k * 3 });
+      }
     });
-    const count = Math.min(120, district.quays.length * 26);
+    const count = Math.min(140, district.rings.length * 44);
     const body = new CapsuleGeometry(0.16, 0.42, 3, 8).translate(0, 0.4, 0);
     const people = new InstancedMesh(body, new MeshStandardMaterial({ roughness: 0.8 }), count);
     const colors = ['#ffd24a', '#ff7a59', '#7fd1ff', '#ffffff', '#b79bff', '#8ee6a1'];
     this.#walkers = Array.from({ length: count }, (_, i) => {
       people.setColorAt(i, new Color(rng.pick(colors)));
-      const q = rng.pick(district.quays);
-      const side = rng.next() < 0.5 ? -1 : 1;
+      const { inner, outer } = rng.pick(district.rings);
+      const off = 2.6 + rng.next() * 0.9;
       return {
-        z: q.z + side * (q.d / 2 - 2.6 - rng.next() * 0.9),
-        reach: q.w / 2 - 3,
-        at: rng.next() * q.w * 2,
-        speed: 0.5 + rng.next() * 0.6,
+        radius: rng.next() < 0.5 ? inner + off : outer - off,
+        at: rng.next() * Math.PI * 2,
+        speed: (0.5 + rng.next() * 0.6) * (rng.next() < 0.5 ? -1 : 1),
       };
     });
     this.#people = people;
@@ -457,27 +568,21 @@ export class City {
     this.tick(0, 0);
   }
 
-  /** Ida y vuelta entre -reach y reach. */
-  static #along(at: number, reach: number): { x: number; forward: boolean } {
-    const lap = reach * 4;
-    const t = ((at % lap) + lap) % lap;
-    return t < reach * 2 ? { x: t - reach, forward: true } : { x: reach * 3 - t, forward: false };
-  }
-
   tick(time: number, dt: number): void {
     this.#waves.offset.set(time * 0.012, time * 0.007);
+    this.#projector.tick(time);
     for (const b of this.#boats) {
-      b.at += b.speed * dt;
-      const { x, forward } = City.#along(b.at, b.reach);
-      b.mesh.position.set(x, WATER + 0.15 + Math.sin(time * 1.3 + b.z) * 0.06, b.z);
-      b.mesh.rotation.y = forward ? 0 : Math.PI;
+      b.at += (b.speed * dt) / b.radius;
+      const [x, z] = polar(b.at, b.radius);
+      b.mesh.position.set(x, WATER + 0.15 + Math.sin(time * 1.3 + b.radius) * 0.06, z);
+      b.mesh.rotation.y = b.at + (b.speed > 0 ? 0 : Math.PI);
     }
     const m = new Matrix4();
     this.#walkers.forEach((w, i) => {
-      w.at += w.speed * dt;
-      const { x } = City.#along(w.at, w.reach);
+      w.at += (w.speed * dt) / w.radius;
+      const [x, z] = polar(w.at, w.radius);
       const hop = Math.abs(Math.sin(time * 7 + i)) * 0.06;
-      this.#people?.setMatrixAt(i, m.makeTranslation(x, 0.05 + hop, w.z));
+      this.#people?.setMatrixAt(i, m.makeTranslation(x, 0.05 + hop, z));
     });
     if (this.#people) this.#people.instanceMatrix.needsUpdate = true;
   }
@@ -488,6 +593,8 @@ export class City {
    */
   open(main: number, k: number): void {
     const opening = smooth((k - 0.08) / 0.7);
+    // Dentro de una torre, el haz del centro molestaría.
+    this.#projector.show(1 - smooth(k / 0.4));
     this.towers.forEach((t, i) => {
       const mine = i === main;
       const target = mine ? DECK - 0.4 : Math.min(t.height, DECK - 6);
@@ -504,21 +611,22 @@ export class City {
 
   /** Torre que cruza un rayo, o -1. */
   hit(origin: Vector3, direction: Vector3): number {
-    let best = -1;
-    let nearest = Infinity;
-    this.towers.forEach(({ parcel, half, tip }, i) => {
-      const low = [parcel.x - half, 0, parcel.z - half] as const;
-      const high = [parcel.x + half, tip, parcel.z + half] as const;
-      const [from, along] = [origin.toArray(), direction.toArray()];
-      let [enter, exit] = [0, Infinity];
-      for (let axis = 0; axis < 3; axis++) {
-        const [o, d] = [from[axis] ?? 0, along[axis] || 1e-9];
-        const a = ((low[axis] ?? 0) - o) / d;
-        const b = ((high[axis] ?? 0) - o) / d;
-        enter = Math.max(enter, Math.min(a, b));
-        exit = Math.min(exit, Math.max(a, b));
-      }
-      if (enter <= exit && enter < nearest) [best, nearest] = [i, enter];
+    return this.#nearest(origin, direction).tower;
+  }
+
+  /** El rayo llega al proyector antes que a ninguna torre. */
+  hitProjector(origin: Vector3, direction: Vector3): boolean {
+    const { radius, top } = this.#projector.touch;
+    const box = { x: 0, z: 0, turn: 0, half: radius, tip: top };
+    const at = enters(origin, direction, box);
+    return at !== null && at < this.#nearest(origin, direction).at;
+  }
+
+  #nearest(origin: Vector3, direction: Vector3): { tower: number; at: number } {
+    let best = { tower: -1, at: Infinity };
+    this.towers.forEach(({ parcel, half, tip }, tower) => {
+      const at = enters(origin, direction, { ...parcel, half, tip });
+      if (at !== null && at < best.at) best = { tower, at };
     });
     return best;
   }

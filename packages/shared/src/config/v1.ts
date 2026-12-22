@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { githubLogin, localId, pageSlug } from '../ids.ts';
+import { cv } from '../cv.ts';
 import { pageLinks, projectLinks, stack } from '../links.ts';
 import { visitorMode } from '../modes.ts';
 import { agentRole, presetId, roomKind } from '../presets.ts';
@@ -134,6 +135,8 @@ export const pageConfigV1 = z
       title: localizedText(80),
       tagline: localizedText(160).optional(),
       links: pageLinks.optional(),
+      /** Lo que enseña el proyector del centro (ADR 0031). Público. */
+      cv: cv.optional(),
       theme: pageTheme.default(DEFAULT_THEME),
     }),
     visitors: z.strictObject({

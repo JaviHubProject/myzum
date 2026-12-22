@@ -72,8 +72,11 @@ export class LiveOffice {
     this.model.tick(this.#time, dt);
   }
 
-  face(camera: Vector3, x = 0, z = 0): void {
-    this.model.face(camera.x - x, camera.z - z);
+  /** Esconde las paredes que tapan a quien mira. La oficina puede estar movida y girada. */
+  face(camera: Vector3, at = { x: 0, z: 0, turn: 0 }): void {
+    const [x, z] = [camera.x - at.x, camera.z - at.z];
+    const [cos, sin] = [Math.cos(at.turn), Math.sin(at.turn)];
+    this.model.face(x * cos - z * sin, z * cos + x * sin);
   }
 
   /** Posiciones respecto al centro de la oficina. */

@@ -1,4 +1,5 @@
 import type { Locale, LocalizedText, PublicPage, PublicProject } from '@myzum/shared';
+import { cvSection } from './cv.ts';
 import { h } from './dom.ts';
 import { linkList, stackList } from './extras.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
@@ -92,6 +93,7 @@ export function textView(data: PublicPage, locale: Locale): HTMLElement {
       h('p', { class: 'owner' }, s.pageOf(page.displayName)),
       linkList(page.links, page.displayName, locale),
     ),
+    cvSection(page, locale),
     h(
       'main',
       { id: 'proyectos', tabindex: '-1' },

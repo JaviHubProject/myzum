@@ -1,7 +1,8 @@
-import type { CityView, OfficeOptions, OfficeView } from '@myzum/engine/three';
+import type { CityView, HoloPage, OfficeOptions, OfficeView } from '@myzum/engine/three';
 import type { CityTime, Locale, PublicPage, PublicProject } from '@myzum/shared';
 import type { Activity } from './activity.ts';
 import type { LiveView } from './cards-view.ts';
+import { cvDialog } from './cv.ts';
 import { h } from './dom.ts';
 import { linkList, paintHealth, stackList } from './extras.ts';
 import { moveScene } from './gestures.ts';
@@ -12,6 +13,8 @@ export interface HostOptions {
   projects: readonly Pick<PublicProject, 'id' | 'tower'>[];
   activity: Activity;
   theme: { accent: string; sky: string; time: CityTime };
+  /** Lo que enseña el proyector, ya en el idioma de quien mira. */
+  cv: readonly HoloPage[];
   calm: boolean;
 }
 
@@ -41,9 +44,15 @@ export class CityHost {
 
   open(): Promise<CityView> {
     this.#opening ??= import('@myzum/engine/three').then(({ openCity }) => {
-      const { projects, theme, calm, activity } = this.#options;
+      const { projects, theme, calm, activity, cv } = this.#options;
       const onFrame = () => this.onFrame();
-      const city = openCity({ towers: projects.map((p) => p.tower ?? {}), theme, calm, onFrame });
+      const city = openCity({
+        towers: projects.map((p) => p.tower ?? {}),
+        theme,
+        cv,
+        calm,
+        onFrame,
+      });
       if (this.#closed) city.dispose();
       else {
         this.#city = city;
@@ -135,11 +144,17 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
   });
   const list = h('ul', { role: 'list' }, ...names.map((b) => h('li', {}, b)));
   const nav = h('nav', { class: 'names', 'aria-label': s.projects }, list);
+  const cv = cvDialog(data.page, o.locale);
   const heading = h(
     'div',
     { class: 'heading' },
     h('h1', { class: 'lobby-title' }, textIn(data.page.title, o.locale)),
-    linkList(data.page.links, data.page.displayName, o.locale),
+    h(
+      'div',
+      { class: 'about' },
+      linkList(data.page.links, data.page.displayName, o.locale),
+      cv?.button ?? null,
+    ),
   );
   const el = h(
     'main',
@@ -148,6 +163,7 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
     heading,
     projects.length ? card : h('p', { class: 'notice' }, s.noProjects),
     h('p', { class: 'tip' }, s.city.tip),
+    cv?.dialog ?? null,
     projects.length > 1 ? nav : null,
   );
 
@@ -240,10 +256,12 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
         hover: (x, y) => {
           const i = view.pick(x, y);
           if (i !== hovered) glow(i);
+          scene.classList.toggle('over', i >= 0 || (cv !== null && view.pickProjector(x, y)));
         },
         tap: (x, y) => {
           const p = projects[view.pick(x, y)];
           if (p) o.onEnter(p);
+          else if (cv && view.pickProjector(x, y)) cv.open();
         },
         key: (key) => {
           const p = projects[chosen];

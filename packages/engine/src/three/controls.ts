@@ -41,14 +41,22 @@ export interface OfficeView {
 export function controls(
   stage: Stage,
   office: LiveOffice,
-  at: { x: number; y: number; z: number },
+  at: { x: number; y: number; z: number; turn: number },
   still: boolean,
 ): Omit<OfficeView, 'start' | 'dispose'> & { follow: () => void } {
   const { orbit } = stage;
+  const [cos, sin] = [Math.cos(at.turn), Math.sin(at.turn)];
+  /** De la planta, que puede estar girada, a la escena. */
+  const spot = (x: number, z: number) => ({
+    x: at.x + x * cos + z * sin,
+    z: at.z + z * cos - x * sin,
+  });
   let followed: string | null = null;
   const follow = () => {
     const p = followed === null ? null : office.agent(followed);
-    if (p) orbit.focus(at.x + p.x, at.z + p.z);
+    if (!p) return;
+    const { x, z } = spot(p.x, p.z);
+    orbit.focus(x, z);
   };
   return {
     follow,
@@ -77,15 +85,21 @@ export function controls(
         return follow();
       }
       const room = office.room(target.room);
-      if (room) orbit.focus(at.x + room.x, at.z + room.z, CLOSE.room);
+      if (!room) return;
+      const { x, z } = spot(room.x, room.z);
+      orbit.focus(x, z, CLOSE.room);
     },
     roomPoint: (id) => {
       const r = office.room(id);
-      return r && stage.toScreen(at.x + r.x, at.y, at.z + r.front);
+      if (!r) return null;
+      const { x, z } = spot(r.x, r.front);
+      return stage.toScreen(x, at.y, z);
     },
     agentPoint: (id) => {
       const p = office.agent(id);
-      return p && stage.toScreen(at.x + p.x, at.y + p.y + 0.78, at.z + p.z);
+      if (!p) return null;
+      const { x, z } = spot(p.x, p.z);
+      return stage.toScreen(x, at.y + p.y + 0.78, z);
     },
   };
 }
