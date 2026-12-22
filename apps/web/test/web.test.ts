@@ -1,0 +1,204 @@
+import type { PublicPage, PublicProject } from '@myzum/shared';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { loadPage, slugFromPath } from '../src/api.ts';
+import { h } from '../src/dom.ts';
+import { officeOf } from '../src/office.ts';
+import { noticeView, textView } from '../src/text-view.ts';
+import { MIN_CONTRAST, palette, worstContrast } from '../src/theme.ts';
+import { asFake, fakeDocument } from './fake-dom.ts';
+
+beforeAll(() => void vi.stubGlobal('document', fakeDocument));
+
+const THEME = { bgFrom: '#3b1a66', bgTo: '#0f0819', accent: '#ffd24a', font: 'outfit' } as const;
+const project = (p: Partial<PublicProject> = {}): PublicProject => ({
+  id: 'tienda',
+  name: 'Tienda',
+  summary: { es: 'Una tienda.' },
+  preset: 'web-app',
+  ...p,
+});
+const pageWith = (projects: PublicProject[], mode: PublicPage['mode'] = 'safe'): PublicPage => ({
+  mode,
+  page: {
+    slug: 'ada-demo',
+    displayName: 'Ada Demo',
+    title: { es: 'Los proyectos de Ada', en: "Ada's projects" },
+    theme: THEME,
+    defaultMode: mode,
+  },
+  projects,
+});
+const render = (data: PublicPage, locale: 'es' | 'en' = 'es', onLocale = () => undefined) =>
+  asFake(textView(data, locale, onLocale));
+
+describe('h()', () => {
+  it('deja el texto hostil como texto', () => {
+    const evil = '<img src=x onerror=alert(1)>';
+    expect(asFake(h('p', {}, evil)).children).toEqual([evil]);
+  });
+
+  it.each(['onclick', 'style', 'srcdoc', 'src', 'formaction', 'ONCLICK', 'aria-x onclick'])(
+    'rechaza el atributo %s',
+    (name) => expect(() => h('a', { [name]: 'x' })).toThrow('atributo'),
+  );
+
+  it.each([
+    // eslint-disable-next-line no-script-url -- es justo lo que tiene que rechazar
+    'javascript:alert(1)',
+    'https://evil.test',
+    '//evil.test',
+    '/\\evil.test',
+    ' /x',
+    '',
+    '/\t/evil.test',
+    '/\n/evil.test',
+    '/x\r',
+  ])('rechaza el enlace %j', (href) => expect(() => h('a', { href })).toThrow('enlace'));
+
+  it.each(['script', 'SCRIPT', 'iframe', 'style', 'base'])('rechaza <%s>', (tag) => {
+    expect(() => h(tag as 'p')).toThrow('etiqueta');
+  });
+});
+
+describe('slugFromPath', () => {
+  it('solo acepta /p/<slug>', () => {
+    expect(slugFromPath('/p/ada-demo')).toBe('ada-demo');
+    for (const bad of ['/', '/p/', '/p/a', '/p/ada/x', '/p/..%2Fapi', '/p/Ada', '/x/ada-demo']) {
+      expect(slugFromPath(bad), bad).toBeNull();
+    }
+  });
+});
+
+describe('loadPage', () => {
+  const answer = (status: number, body = '{}') =>
+    vi.fn<typeof fetch>(async () => new Response(body, { status }));
+
+  it('pide solo su página y distingue "no existe" de "ha fallado"', async () => {
+    const get = answer(200, JSON.stringify(pageWith([])));
+    expect(await loadPage('ada-demo', get)).toEqual({ ok: true, page: pageWith([]) });
+    expect(get.mock.calls.map((c) => c[0])).toEqual(['/api/p/ada-demo']);
+    expect(await loadPage('x', answer(404))).toEqual({ ok: false, reason: 'missing' });
+    for (const status of [421, 429, 500]) {
+      expect(await loadPage('x', answer(status))).toEqual({ ok: false, reason: 'error' });
+    }
+  });
+
+  it('sin red o con una respuesta que no es JSON, error', async () => {
+    const offline = vi.fn<typeof fetch>(() => Promise.reject(new TypeError('red')));
+    expect(await loadPage('x', offline)).toEqual({ ok: false, reason: 'error' });
+    expect(await loadPage('x', answer(200, '<html>'))).toEqual({ ok: false, reason: 'error' });
+  });
+});
+
+describe('officeOf', () => {
+  it('sin personalizar, las salas y los agentes del preset', () => {
+    const rooms = officeOf(project());
+    expect(rooms).toHaveLength(8);
+    expect(rooms.find((r) => r.kind === 'cicd')?.agents).toEqual([
+      { id: 'kai', name: 'Kai', role: 'devops' },
+    ]);
+  });
+
+  it('con salas propias, cada agente del preset va a la de su tipo o no sale', () => {
+    const rooms = officeOf(
+      project({ rooms: [{ id: 'mia', kind: 'cicd', name: { es: 'La fábrica' } }] }),
+    );
+    expect(rooms.map((r) => [r.id, r.agents.map((a) => a.name)])).toEqual([['mia', ['Kai']]]);
+  });
+
+  it('con agentes propios, solo ellos', () => {
+    const rooms = officeOf(
+      project({ agents: [{ id: 'lin', role: 'data', name: 'Lin', room: 'db' }] }),
+    );
+    expect(rooms.flatMap((r) => r.agents.map((a) => `${r.id}:${a.name}`))).toEqual(['db:Lin']);
+  });
+
+  it('un preset sin construir no se inventa salas', () => {
+    expect(officeOf(project({ preset: 'homelab' }))).toEqual([]);
+  });
+});
+
+describe('modo texto', () => {
+  it('cuenta todo: título, modo, proyectos, salas y agentes', () => {
+    const el = render(pageWith([project(), project({ id: 'notas', name: 'Notas' })]));
+    for (const s of ['Los proyectos de Ada', 'Ada Demo', 'Modo seguro', 'Tienda', 'Notas']) {
+      expect(el.text, s).toContain(s);
+    }
+    expect(el.text).toContain('Kai, CI/CD');
+    expect(el.text).toContain('Cocina Zona común');
+    const alone = project({ agents: [] });
+    expect(render(pageWith([alone])).text).toContain('Backend Sin agente asignado');
+    expect(el.all((e) => e.tag === 'h1')).toHaveLength(1);
+    expect(el.all((e) => e.tag === 'h2').map((e) => e.text)).toEqual(['Tienda', 'Notas']);
+  });
+
+  it.each([
+    ['full', 'Modo completo'],
+    ['safe', 'Modo seguro'],
+    ['sim', 'Modo simulación'],
+  ] as const)('explica el modo %s que asignó el servidor', (mode, label) => {
+    const text = render(pageWith([], mode)).text;
+    expect(text).toContain(label);
+    expect(text.match(/Modo \w+/g)).toHaveLength(1);
+  });
+
+  it('todos los enlaces llevan a un id que existe, aunque el id imite uno de la web', () => {
+    const el = render(
+      pageWith(['proyectos', 'app', 'app-t', 'app-titulo'].map((id) => project({ id }))),
+    );
+    const ids = el.all((e) => 'id' in e.attrs).map((e) => e.attrs['id']);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).not.toContain('app');
+    const links = el.all((e) => e.tag === 'a').map((e) => e.attrs['href']?.slice(1));
+    expect(links).toHaveLength(5);
+    for (const l of links) expect(ids).toContain(l);
+  });
+
+  it('en inglés, lo que falta sale en español y marcado como tal', () => {
+    const el = render(pageWith([project()]), 'en');
+    expect(el.text).toContain("Ada's projects");
+    const summary = el.all((e) => e.attrs['class'] === 'summary')[0]!;
+    expect([summary.text, summary.attrs['lang']]).toEqual(['Una tienda.', 'es']);
+  });
+
+  it('el botón de idioma avisa; sin proyectos y sin oficina, lo dice', () => {
+    const onLocale = vi.fn(() => undefined);
+    const el = render(pageWith([project({ preset: 'game' })]), 'es', onLocale);
+    el.all((e) => e.tag === 'button')[0]!.listeners['click']!();
+    expect(onLocale).toHaveBeenCalledOnce();
+    expect(el.text).toContain('todavía no está construido');
+    expect(render(pageWith([])).text).toContain('Aún no hay proyectos públicos');
+  });
+
+  it('solo ofrece reintentar si puede servir de algo', () => {
+    const buttons = (el: HTMLElement) => asFake(el).all((e) => e.tag === 'button').length;
+    expect(buttons(noticeView('es', null))).toBe(0);
+    expect(buttons(noticeView('es', () => undefined))).toBe(1);
+  });
+});
+
+describe('palette', () => {
+  it('se lee con cualquier par de fondos y cualquier acento', () => {
+    const steps = ['00', '55', '80', 'aa', 'ff'];
+    const colors = steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => `#${r}${g}${b}`)));
+    for (const [i, bgFrom] of colors.entries()) {
+      for (let k = 1; k < colors.length; k += 7) {
+        const bgTo = colors[(i + k) % colors.length]!;
+        const p = palette({ ...THEME, bgFrom, bgTo, accent: bgTo });
+        const worst = worstContrast(p.ink, p.from, p.to);
+        if (worst < MIN_CONTRAST) expect.fail(`${bgFrom} a ${bgTo}: ${worst}`);
+        const onAccent = worstContrast(p.onAccent, p.accent, p.accent);
+        if (onAccent < MIN_CONTRAST) expect.fail(`acento ${p.accent}: ${onAccent}`);
+      }
+    }
+  });
+
+  it('respeta el tema si ya se lee', () => {
+    expect(palette(THEME)).toMatchObject({ from: '#3b1a66', to: '#0f0819', ink: '#ffffff' });
+  });
+
+  it('un color que no es #rrggbb nunca llega al CSS', () => {
+    const p = palette({ ...THEME, bgFrom: 'url(//evil.test)', accent: 'red;}' });
+    expect(JSON.stringify(p)).not.toMatch(/evil|red/);
+  });
+});

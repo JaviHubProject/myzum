@@ -1,0 +1,47 @@
+import { PRESETS } from '@myzum/engine';
+import type { AgentRole, LocalizedText, PublicProject, RoomKind } from '@myzum/shared';
+
+export interface AgentView {
+  id: string;
+  name: string;
+  role: AgentRole;
+}
+export interface RoomView {
+  id: string;
+  kind: RoomKind;
+  name: LocalizedText;
+  agents: AgentView[];
+}
+
+/**
+ * Salas de un proyecto y quién trabaja en cada una: lo que personalizó el dueño y, si no
+ * tocó nada, lo del preset. Una lista vacía significa que ese tipo de oficina aún no existe.
+ * La usan el modo texto y, desde el PR 3, la oficina en 3D: las dos cuentan lo mismo.
+ */
+export function officeOf(project: PublicProject): RoomView[] {
+  const preset = PRESETS[project.preset];
+  const rooms: RoomView[] = (project.rooms ?? preset?.rooms ?? []).map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    name: r.name,
+    agents: [],
+  }));
+
+  if (project.agents) {
+    for (const a of project.agents) {
+      const room = rooms.find((r) => r.id === a.room);
+      room?.agents.push({ id: a.id, name: a.name, role: a.role });
+    }
+    return rooms;
+  }
+
+  // Agentes del preset sobre salas del dueño: cada uno va a la sala de su mismo tipo. Si el
+  // dueño quitó esa sala, el agente no aparece.
+  for (const a of preset?.agents ?? []) {
+    const seat = preset?.seats.find((s) => s.id === a.seat);
+    const kind = preset?.rooms.find((r) => r.id === seat?.room)?.kind;
+    const room = rooms.find((r) => r.kind === kind);
+    room?.agents.push({ id: a.id, name: a.name, role: a.role });
+  }
+  return rooms;
+}

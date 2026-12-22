@@ -95,8 +95,16 @@ pnpm assets:fetch   # verifica el SHA-256 de cada pack
 pnpm assets:build   # genera apps/web/public/assets/kenney/
 ```
 
-Worker en local con tu propia config: [local/README.md](local/README.md)
-(`pnpm dev:worker` y `pnpm seed`).
+Para ver Myzum en local hace falta un token de siembra en `apps/worker/.dev.vars`
+([local/README.md](local/README.md)). Después:
+
+```bash
+pnpm dev:worker                       # compila la web y arranca el Worker
+pnpm seed examples/demo.myzum.yaml    # en otra terminal: carga la página de ejemplo
+```
+
+La página de ejemplo está en <http://localhost:8787/p/ada-demo>. `pnpm seed` sin argumentos
+carga tus propias configs de `local/`.
 
 ## Seguridad y privacidad
 

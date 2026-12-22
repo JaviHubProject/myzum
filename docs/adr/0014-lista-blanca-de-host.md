@@ -24,6 +24,8 @@ dominio. El Worker solo debe responder en los dominios que controlamos.
 - El 421 también lleva todas las cabeceras de seguridad, con `connect-src 'self'` sin
   host y sin HSTS.
 
+Excepción: `/assets/*`, archivos públicos que se sirven sin pasar por el Worker (ADR 0025).
+
 ## Alternativas consideradas
 
 - **Usar `'self'` sin host en `connect-src`**: algunos navegadores no incluyen `wss:` del

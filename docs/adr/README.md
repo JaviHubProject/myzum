@@ -25,3 +25,4 @@ sustituidas por la nueva.
 | [0016](0016-siembra-local-con-punto-de-entrada-de-desarrollo.md) | Siembra local con un punto de entrada solo de desarrollo                                |
 | [0017](0017-adopcion-de-tiag.md)                                 | Adopción del Modelo TIAG y permisos de los agentes                                      |
 | [0024](0024-threejs-para-lobby-y-oficinas.md)                    | Lobby con dos vistas y Three.js para la ciudad y las oficinas (0018 a 0023, reservados) |
+| [0025](0025-html-por-el-worker-y-assets-directos.md)             | El HTML sale del Worker, con la CSP; `/assets/*`, directo y gratis                      |

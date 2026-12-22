@@ -97,7 +97,7 @@ Es la única lista; los demás documentos la citan.
 ## Estructura
 
 ```
-apps/web            Vite + TS sin framework. DOM/CSS para hub, paneles y modo texto; Three.js solo en oficinas (import dinámico)
+apps/web            Vite + TS sin framework. DOM/CSS para tarjetas, paneles y modo texto; Three.js para ciudad y oficinas (import dinámico)
 apps/worker         Worker (Hono) + PageDO (Durable Object SQLite, uno por página) + D1 (índice global)
 packages/shared     esquemas zod: PageConfig versionado + migraciones, MyzumEvent, VisitorEvent por modo, mensajes WS
 packages/engine     core/ (puro, sin Three: rejilla, A*, FSM de agentes, reacciones, presets) · three/ · hub/

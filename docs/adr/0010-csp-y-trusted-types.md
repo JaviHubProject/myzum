@@ -55,8 +55,9 @@ trusted-types 'none';
   propio estable) solo se envía por https y en el host de `HSTS_HOST`.
 - Se añaden `Cross-Origin-Resource-Policy: same-origin` y `X-Frame-Options: DENY` como
   defensa en profundidad para navegadores antiguos (equivale a `frame-ancestors 'none'`).
-- Todas las respuestas llevan las cabeceras, también 404, 421 y 500; los tests comparan
-  la CSP literal de este ADR.
+- Todas las respuestas del Worker llevan las cabeceras, también 404, 421 y 500; los tests
+  comparan la CSP literal de este ADR. `/assets/*` no pasa por el Worker y lleva las suyas
+  (ADR 0025).
 
 ## Verificación pendiente (MVP, M4)
 

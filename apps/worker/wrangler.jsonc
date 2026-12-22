@@ -30,6 +30,16 @@
     "bindings": [{ "name": "PAGE", "class_name": "PageDO" }],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PageDO"] }],
+  // La web compilada (ADR 0025). Todo pasa antes por el Worker, que pone la CSP y comprueba
+  // el Host, salvo /assets/*: son archivos públicos e iguales para todos, y así no gastan
+  // peticiones del plan gratuito.
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": ["/*", "!/assets/*"],
+  },
   "vars": {
     "ALLOWED_HOSTS": "localhost:8787,127.0.0.1:8787",
     "HSTS_HOST": "",
