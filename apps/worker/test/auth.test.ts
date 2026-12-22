@@ -1,87 +1,17 @@
-import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../src/app.ts';
-import type { Env } from '../src/app.ts';
 import { SESSION_MS } from '../src/auth/session.ts';
 import { sha256Base64url, sha256Hex } from '../src/auth/tokens.ts';
 import { MAX_SESSIONS } from '../src/db/sessions.ts';
+import { BASE, Browser, gh, GITHUB_TOKEN, SECRET } from './browser.ts';
 
-const BASE = 'https://myzum.test';
-const SECRET = 'CANARY-client-secret-7f3e';
-const GITHUB_TOKEN = 'ghu_CANARYtoken7f3e';
-const APP: Partial<Env> = {
-  GITHUB_CLIENT_ID: 'Iv1.demo',
-  GITHUB_CLIENT_SECRET: SECRET,
-  INVITED_GITHUB_IDS: ' 41, 42 ',
-};
-type Call = { url: string; init: RequestInit };
-
-let calls: Call[] = [];
-let profile: unknown;
-let granted: unknown;
-/** GitHub de mentira: responde lo que el test diga y apunta lo que le piden. */
-const github = ((input: string, init: RequestInit = {}) => {
-  calls.push({ url: input, init });
-  if (input.includes('access_token')) return Promise.resolve(Response.json(granted));
-  if (input.endsWith('/user')) {
-    return profile instanceof Error
-      ? Promise.reject(profile)
-      : Promise.resolve(Response.json(profile));
-  }
-  return Promise.resolve(new Response(null, { status: 204 }));
-}) as typeof fetch;
-
-/** Un navegador: guarda las cookies y las devuelve. */
-class Browser {
-  readonly jar = new Map<string, string>();
-  readonly raw: string[] = [];
-  readonly #vars: Partial<Env>;
-  constructor(vars: Partial<Env> = {}) {
-    this.#vars = vars;
-  }
-  async go(path: string, init: RequestInit = {}): Promise<Response> {
-    const ctx = createExecutionContext();
-    const headers = new Headers(init.headers);
-    // Como un navegador: al volver de GitHub, lo `Strict` se queda en casa.
-    const back = path.startsWith('/auth/callback');
-    const sent = [...this.jar].filter(([name]) => !back || name !== '__Host-myzum-session');
-    if (sent.length) headers.set('Cookie', sent.map((c) => c.join('=')).join('; '));
-    const res = await createApp(github).fetch(
-      new Request(`${BASE}${path}`, { redirect: 'manual', ...init, headers }),
-      { ...env, ALLOWED_HOSTS: 'myzum.test', ...APP, ...this.#vars },
-      ctx,
-    );
-    await waitOnExecutionContext(ctx);
-    for (const line of res.headers.getSetCookie()) {
-      this.raw.push(line);
-      const [, name = '', value = ''] = /^([^=]+)=([^;]*)/.exec(line) ?? [];
-      if (value && !/Max-Age=0/.test(line)) this.jar.set(name, value);
-      else this.jar.delete(name);
-    }
-    return res;
-  }
-  me = async () =>
-    (await (await this.go('/api/me')).json()) as {
-      canSignIn: boolean;
-      user: { login: string; csrf: string; slug: string | null } | null;
-    };
-  /** Ida a GitHub: devuelve lo que GitHub recibiría. */
-  async leave(): Promise<URL> {
-    return new URL((await this.go('/auth/login')).headers.get('Location')!);
-  }
-  async signIn(): Promise<Response> {
-    const state = (await this.leave()).searchParams.get('state')!;
-    return this.go(`/auth/callback?code=abc&state=${state}`);
-  }
-}
 const sessions = async () =>
   (await env.DB.prepare('SELECT count(*) AS n FROM sessions').first<number>('n')) ?? 0;
 
 beforeEach(() => {
-  calls = [];
-  granted = { access_token: GITHUB_TOKEN, token_type: 'bearer', refresh_token: 'ghr_CANARY' };
-  profile = { id: 42, login: 'ada-demo', type: 'User', email: 'CANARY@example.com' };
+  gh.calls = [];
+  gh.granted = { access_token: GITHUB_TOKEN, token_type: 'bearer', refresh_token: 'ghr_CANARY' };
+  gh.profile = { id: 42, login: 'ada-demo', type: 'User', email: 'CANARY@example.com' };
 });
 
 describe('entrar con GitHub', () => {
@@ -114,15 +44,15 @@ describe('entrar con GitHub', () => {
     const cookie = b.raw.find((c) => c.startsWith('__Host-myzum-session='));
     expect(cookie).toMatch(/; Max-Age=604800; Path=\/; HttpOnly; Secure; SameSite=Strict$/);
     // El código solo se cambia una vez, con el verificador y sin seguir redirecciones.
-    const body = calls[0]!.init.body as URLSearchParams;
+    const body = gh.calls[0]!.init.body as URLSearchParams;
     expect(body.get('code_verifier')).toMatch(/^[\w-]{43}$/);
-    expect(calls.every((c) => c.init.redirect === 'manual' && c.init.signal)).toBe(true);
+    expect(gh.calls.every((c) => c.init.redirect === 'manual' && c.init.signal)).toBe(true);
   });
 
   it('el token de GitHub se revoca y no se guarda, ni él ni el correo', async () => {
     const b = new Browser();
     await b.signIn();
-    const revoke = calls.find((c) => c.init.method === 'DELETE')!;
+    const revoke = gh.calls.find((c) => c.init.method === 'DELETE')!;
     expect(revoke.url).toBe('https://api.github.com/applications/Iv1.demo/token');
     expect(revoke.init.body).toBe(JSON.stringify({ access_token: GITHUB_TOKEN }));
     const dump = JSON.stringify([
@@ -142,7 +72,7 @@ describe('entrar con GitHub', () => {
     const count = () => env.DB.prepare('SELECT count(*) AS n FROM accounts').first<number>('n');
     await new Browser().signIn();
     const before = await count();
-    profile = { id: 42, login: 'ada-nueva', type: 'User' };
+    gh.profile = { id: 42, login: 'ada-nueva', type: 'User' };
     const b = new Browser();
     await b.signIn();
     expect(await count()).toBe(before);
@@ -150,7 +80,7 @@ describe('entrar con GitHub', () => {
   });
 
   it('sin invitación no entra y no deja rastro', async () => {
-    profile = { id: 4242, login: 'mallory', type: 'User' };
+    gh.profile = { id: 4242, login: 'mallory', type: 'User' };
     const before = await sessions();
     const b = new Browser();
     expect((await b.signIn()).headers.get('Location')).toBe('/?entrar=invitacion');
@@ -159,7 +89,7 @@ describe('entrar con GitHub', () => {
     const row = await env.DB.prepare('SELECT 1 FROM accounts WHERE github_user_id = 4242').first();
     expect(row).toBeNull();
     // Su token también se revoca.
-    expect(calls.some((c) => c.init.method === 'DELETE')).toBe(true);
+    expect(gh.calls.some((c) => c.init.method === 'DELETE')).toBe(true);
   });
 
   it('sin lista de invitados no entra nadie', async () => {
@@ -216,7 +146,7 @@ describe('ataques al volver de GitHub (T18)', () => {
     const forged = new Browser();
     forged.jar.set('__Host-myzum-trip', '.');
     await fails(forged, '/auth/callback?code=abc&state=');
-    expect(calls).toEqual([]);
+    expect(gh.calls).toEqual([]);
   });
 
   it.each([
@@ -228,19 +158,19 @@ describe('ataques al volver de GitHub (T18)', () => {
     ['una organización', undefined, { id: 42, login: 'ada', type: 'Organization' }],
     ['nada', null, null],
   ])('si GitHub devuelve %s, no entra', async (_name, token, user) => {
-    if (token !== undefined) granted = token;
-    if (user !== undefined) profile = user;
+    if (token !== undefined) gh.granted = token;
+    if (user !== undefined) gh.profile = user;
     const b = new Browser();
     const state = (await b.leave()).searchParams.get('state')!;
     await fails(b, `/auth/callback?code=abc&state=${state}`);
   });
 
   it('si GitHub se corta a medias, su token también se revoca', async () => {
-    profile = new Error('sin red');
+    gh.profile = new Error('sin red');
     const b = new Browser();
     const state = (await b.leave()).searchParams.get('state')!;
     await fails(b, `/auth/callback?code=abc&state=${state}`);
-    expect(calls.filter((c) => c.init.method === 'DELETE')).toHaveLength(1);
+    expect(gh.calls.filter((c) => c.init.method === 'DELETE')).toHaveLength(1);
   });
 
   it('ningún parámetro cambia a dónde se vuelve', async () => {
@@ -254,7 +184,7 @@ describe('ataques al volver de GitHub (T18)', () => {
 
   it('los fallos de GitHub no dejan nada en el registro', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    granted = { error: 'CANARY' };
+    gh.granted = { error: 'CANARY' };
     await new Browser().signIn();
     expect(log).not.toHaveBeenCalled();
     log.mockRestore();
@@ -288,7 +218,7 @@ describe('sesión', () => {
     const b = new Browser();
     await b.signIn();
     await env.DB.prepare('UPDATE sessions SET created_at = 1, expires_at = 2').run();
-    profile = { id: 41, login: 'otra', type: 'User' };
+    gh.profile = { id: 41, login: 'otra', type: 'User' };
     await new Browser().signIn();
     expect(await sessions()).toBe(1);
   });
@@ -305,7 +235,7 @@ describe('sesión', () => {
   });
 
   it('no se acumulan más de diez por cuenta', async () => {
-    profile = { id: 41, login: 'solo', type: 'User' };
+    gh.profile = { id: 41, login: 'solo', type: 'User' };
     const first = new Browser();
     await first.signIn();
     for (let i = 0; i < MAX_SESSIONS; i++) await new Browser().signIn();
