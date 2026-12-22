@@ -30,7 +30,9 @@ describe('CV', () => {
   it('sin CV el proyector enseña quién es, y no hay ficha que abrir', () => {
     expect(holoPages(page(), 'es')).toEqual([{ title: 'Ada Demo', lines: ['Software pequeño'] }]);
     expect(cvSection(page(), 'es')).toBeNull();
-    expect(cvDialog(page(), 'es')).toBeNull();
+    for (const empty of [undefined, {}, { skills: [] }]) {
+      expect(cvDialog(page(empty), 'es')).toBeNull();
+    }
   });
 
   it('con CV reparte lo importante entre las caras, en el idioma de quien mira', () => {

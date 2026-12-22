@@ -5,7 +5,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildPage, withPreview } from './pages.ts';
+import { contactsIn } from '@myzum/shared';
+import { buildPage, publicText, withPreview } from './pages.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const DIST = join(ROOT, 'apps/web/dist');
@@ -45,10 +46,9 @@ for (const file of files) {
     writeFileSync(join(PAGES, `${slug}.json`), JSON.stringify(built.page));
     writeFileSync(join(PAGES, `${slug}.html`), withPreview(shell, built.page));
     console.log(`✔ /p/${slug}, modo ${built.page.mode}`);
-    for (const l of built.page.page.links ?? []) console.log(`    ${l.url}`);
-    for (const p of built.page.projects) {
-      console.log(`    · ${p.name}: ${p.summary.es}`);
-      for (const l of p.links ?? []) console.log(`        ${l.url}`);
+    for (const line of publicText(built.page)) console.log(`    ${line}`);
+    for (const where of contactsIn(built.page.page.cv)) {
+      console.log(`    ⚠ ${where} parece llevar un correo o un teléfono, y lo verá cualquiera.`);
     }
     if (built.hidden) {
       console.log(

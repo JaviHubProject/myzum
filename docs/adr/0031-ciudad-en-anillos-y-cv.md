@@ -20,8 +20,11 @@ edificios bajos y sin nombre.
 
 **El CV.** `page.cv`, opcional: titular, presentación, experiencia, formación y habilidades.
 
-- **No hay dónde poner un teléfono, una dirección, un correo, una foto ni una fecha de nacimiento.**
-  El esquema es estricto y los rechaza. Para contactar están los enlaces (ADR 0026).
+- **No hay campos para teléfono, dirección, correo, foto ni fecha de nacimiento**, y el esquema
+  rechaza los que no conoce. Para contactar están los enlaces (ADR 0026).
+- **Escritos dentro de un texto sí caben.** Antes de publicar se enseña el CV entero y se avisa si
+  algo parece un correo o un teléfono. Avisa, no bloquea: es su CV y decide su dueño.
+- Sale en los tres modos, también en "seguro": lo ha escrito su dueño y no es actividad.
 - Las fechas son un año o un año y un mes, nunca un día.
 - Sale por la misma lista blanca que lo demás, campo a campo.
 
@@ -40,11 +43,15 @@ holograma se pinta en un lienzo: lo escrito por el dueño nunca llega a ser HTML
 
 - Con dos o tres anillos el proyector crece, para que las torres de fuera no lo tapen.
 - Cambiar de idioma vuelve a montar la ciudad, porque el holograma lleva texto.
-- El campo es nuevo dentro de la versión 1 de la config: un Worker anterior no lo conoce (ADR 0029).
+- El campo es nuevo dentro de la versión 1 de la config: si se guarda y se vuelve a un
+  Worker anterior, ese Worker no lo conoce y la página da 404 hasta volver a subir de versión.
+- El enlace `cv` puede llevar a un PDF con datos de contacto. Eso lo controla quien lo sube.
 
 ## Cómo se comprueba
 
-- `packages/shared/test/cv.test.ts`: los datos de contacto se rechazan.
+- `packages/shared/test/cv.test.ts`: los campos de contacto se rechazan, y se avisa de los que van
+  dentro de un texto.
+- `tools/site/test/site.test.ts`: se enseña todo el texto antes de publicar.
 - `packages/engine/test/district.test.ts`: de 1 a 50 torres, sin pisarse, en tierra firme y sin
   cambiar de anillo.
 - `apps/worker/test/public-route.test.ts`: solo sale lo de la lista blanca.

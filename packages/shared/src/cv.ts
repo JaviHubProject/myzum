@@ -7,8 +7,9 @@ export const cvDate = z
   .regex(/^(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?$/, 'fecha: AAAA o AAAA-MM');
 
 /**
- * El CV que enseña el proyector del centro (ADR 0031). A propósito no hay dónde poner un teléfono,
- * una dirección, un correo ni una foto: lo ve cualquiera. Para contactar están los enlaces.
+ * El CV que enseña el proyector del centro (ADR 0031). A propósito no hay campos para teléfono,
+ * dirección, correo ni foto: lo ve cualquiera. Escritos dentro de un texto sí cabrían, y para eso
+ * está `contactsIn`. Para contactar están los enlaces.
  */
 export const cv = z.strictObject({
   /** En una línea: a qué te dedicas. */
@@ -36,3 +37,17 @@ export const cv = z.strictObject({
   skills: z.array(safeText(30)).max(24).optional(),
 });
 export type Cv = z.infer<typeof cv>;
+
+const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
+/** Nueve cifras o más seguidas, con espacios, puntos o guiones entre ellas. */
+const PHONE = /(?:\d[\s.()-]?){8}\d/;
+
+/**
+ * Sitios del CV donde parece haber un correo o un teléfono, para avisar a su dueño antes de
+ * publicar. Es una ayuda, no un filtro: ni los encuentra todos ni impide nada.
+ */
+export function contactsIn(value: unknown, path = 'cv'): string[] {
+  if (typeof value === 'string') return EMAIL.test(value) || PHONE.test(value) ? [path] : [];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, inner]) => contactsIn(inner, `${path}.${key}`));
+}

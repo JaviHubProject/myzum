@@ -47,7 +47,7 @@ export function holoPages(page: Page, locale: Locale): HoloPage[] {
 /** El CV entero, para leerlo: en el modo texto y en la ficha que abre el proyector. */
 export function cvSection(page: Page, locale: Locale): HTMLElement | null {
   const { cv } = page;
-  if (!cv) return null;
+  if (!cv || !Object.values(cv).some((v) => !Array.isArray(v) || v.length)) return null;
   const s = STRINGS[locale].cv;
   const line = (t: LocalizedText | undefined, cls: string) =>
     t ? h('p', { class: cls, ...lang(t, locale) }, textIn(t, locale)) : null;
