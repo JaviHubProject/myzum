@@ -43,7 +43,9 @@ export function headerView(o: HeaderOptions): HTMLElement {
   // "No sale ningún dato real" solo es verdad si la simulación la asignó el servidor.
   const explain = (mode: VisitorMode) =>
     mode === 'sim' && o.assigned !== 'sim' ? s.simView : s.mode[mode];
-  const note = h('p', { class: 'note', 'aria-live': 'polite' }, explain(o.mode));
+  // En simulación el aviso no se esconde nunca, ni en pantallas pequeñas: `styles.css`.
+  const noteClass = (mode: VisitorMode) => (mode === 'sim' ? 'note invented' : 'note');
+  const note = h('p', { class: noteClass(o.mode), 'aria-live': 'polite' }, explain(o.mode));
   const other = o.locale === 'es' ? 'en' : 'es';
   const lang = h(
     'button',
@@ -72,6 +74,7 @@ export function headerView(o: HeaderOptions): HTMLElement {
             modes.map((value) => ({ value, text: s.modeName[value] })),
             o.mode,
             (mode) => {
+              note.className = noteClass(mode);
               note.replaceChildren(explain(mode));
               o.onMode(mode);
             },

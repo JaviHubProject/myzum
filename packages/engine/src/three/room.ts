@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three';
-import { assign, createAgent, stepAgent } from '../core/agent.ts';
+import { assign, createAgent, release, stepAgent } from '../core/agent.ts';
 import type { Agent, World } from '../core/agent.ts';
 import type { OfficeLayout } from '../core/layout.ts';
 import { buildGrid } from '../core/preset.ts';
@@ -39,6 +39,7 @@ export class LiveOffice {
   signal(signal: OfficeSignal): string | null {
     const { grid, preset } = this.#world;
     const { orders, effects } = react(signal, preset, grid);
+    this.model.live(true);
     for (const effect of effects) this.model.apply(effect);
     let lead: string | null = null;
     for (const order of orders) {
@@ -48,8 +49,10 @@ export class LiveOffice {
     return lead ?? orders[0]?.agentId ?? this.agents[0]?.def.id ?? null;
   }
 
-  /** Vuelve al reposo: sin alarmas ni builds en marcha. */
-  calm(): void {
+  /** Vuelve al reposo: sin alarmas, sin builds en marcha y cada uno a su sitio. */
+  calm(live: boolean): void {
+    for (const agent of this.agents) release(agent);
+    this.model.live(live);
     this.model.apply({ type: 'alarm', on: false });
     this.model.apply({ type: 'belt', running: false });
     this.model.apply({ type: 'racks', state: 'ok' });

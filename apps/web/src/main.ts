@@ -77,7 +77,8 @@ function render(): void {
     host = null;
   } else if (screen.kind !== 'text') {
     host ??= new CityHost({
-      count: data.projects.length,
+      projects: data.projects.map((p) => p.id),
+      activity,
       theme: { accent, sky: night },
       calm: calm.matches,
     });
@@ -91,6 +92,7 @@ function render(): void {
       mode = next;
       if (mode === 'sim') activity.start();
       else activity.stop();
+      host?.paint();
       live?.refresh?.();
     },
     onLocale: () => {

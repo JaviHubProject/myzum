@@ -45,8 +45,16 @@ for (const file of files) {
     writeFileSync(join(PAGES, `${slug}.json`), JSON.stringify(built.page));
     writeFileSync(join(PAGES, `${slug}.html`), withPreview(shell, built.page));
     console.log(`✔ /p/${slug}, modo ${built.page.mode}`);
-    for (const p of built.page.projects) console.log(`    ${p.name}`);
-    if (built.hidden) console.log(`    (${built.hidden} ocultos: no se publican)`);
+    for (const l of built.page.page.links ?? []) console.log(`    ${l.url}`);
+    for (const p of built.page.projects) {
+      console.log(`    · ${p.name}: ${p.summary.es}`);
+      for (const l of p.links ?? []) console.log(`        ${l.url}`);
+    }
+    if (built.hidden) {
+      console.log(
+        `    (${built.hidden} no se publican: ocultos, o de un repo privado sin privateOptIn)`,
+      );
+    }
   }
 }
 // La primera, por orden de nombre de archivo, es la portada. La usa site:deploy.

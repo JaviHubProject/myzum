@@ -27,18 +27,21 @@ describe('web compilada', () => {
     expect(outside.sort()).toEqual(['_headers', 'index.html']);
   });
 
-  it('Cloudflare solo sirve sin pasar por el Worker lo que hay en /assets/', () => {
-    // Si el HTML saliera directo, saldría sin CSP y sin la lista blanca de Host (ADR 0025).
-    const jsonc = readFileSync(join(DIST, '../../worker/wrangler.jsonc'), 'utf8');
-    const json = jsonc.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1');
-    expect((JSON.parse(json) as { assets: unknown }).assets).toEqual({
-      directory: '../web/dist',
-      binding: 'ASSETS',
-      html_handling: 'none',
-      not_found_handling: 'none',
-      run_worker_first: ['/*', '!/assets/*'],
-    });
-  });
+  it.each(['wrangler.jsonc', 'wrangler.site.jsonc'])(
+    '%s solo sirve sin pasar por el Worker lo que hay en /assets/',
+    (config) => {
+      // Si el HTML saliera directo, saldría sin CSP y sin la lista blanca de Host (ADR 0025).
+      const jsonc = readFileSync(join(DIST, '../../worker', config), 'utf8');
+      const json = jsonc.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1');
+      expect((JSON.parse(json) as { assets: unknown }).assets).toEqual({
+        directory: '../web/dist',
+        binding: 'ASSETS',
+        html_handling: 'none',
+        not_found_handling: 'none',
+        run_worker_first: ['/*', '!/assets/*'],
+      });
+    },
+  );
 
   it('/assets/ lleva sus propias cabeceras y nunca una caché eterna', () => {
     const headers = text(/^_headers$/)[0]!.bytes.toString();

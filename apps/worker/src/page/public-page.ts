@@ -6,13 +6,24 @@ const text = (t: LocalizedText): LocalizedText =>
   t.en === undefined ? { es: t.es } : { es: t.es, en: t.en };
 
 /**
+ * Un proyecto sale si es público y, cuando alguno de sus repos es privado, solo si el dueño lo ha
+ * permitido a propósito (`privateOptIn`, T16). `visibility` vale "public" por defecto, así que
+ * por sí sola no es una decisión.
+ */
+const isPublished = (p: PageConfig['projects'][number]): boolean =>
+  p.visibility === 'public' &&
+  p.sources.every(
+    (s) => s.connector === 'manual' || s.repoVisibility === 'public' || s.privateOptIn,
+  );
+
+/**
  * Proyección pública de una página (ADR 0015): construye un objeto NUEVO solo con los
  * campos de la lista blanca y lo valida con el esquema estricto. Si no pasa, null.
  */
 export function projectPublicPage(cfg: PageConfig): PublicPage | null {
   const { page } = cfg;
   const projects = cfg.projects
-    .filter((p) => p.visibility === 'public')
+    .filter(isPublished)
     .sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1))
     .map((p) => ({
       id: p.id,

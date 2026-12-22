@@ -53,6 +53,15 @@ describe('bundle de producción', () => {
     for (const marker of DEV_ONLY) expect(prod, marker).not.toContain(marker);
   });
 
+  it('no contiene el simulador: solo corre en el navegador (ADR 0005)', () => {
+    // Aquí se ve también lo que la regla de ESLint no ve, como un import() dinámico.
+    const source = readFileSync(join(WORKER, '../../packages/simulator/src/index.ts'), 'utf8');
+    for (const marker of ['SCENARIOS', 'class Simulator', 'STORIES']) {
+      expect(source, marker).toContain(marker);
+      expect(prod + dev, marker).not.toContain(marker);
+    }
+  });
+
   it('no contiene el valor del token de .dev.vars (si existe)', () => {
     const file = join(WORKER, '.dev.vars');
     const token = existsSync(file)

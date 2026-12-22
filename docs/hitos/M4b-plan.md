@@ -7,7 +7,7 @@
 ## Qué se podrá ver al terminar
 
 Escribes tus proyectos en `local/<tu-nombre>.myzum.yaml`, ejecutas `pnpm site:deploy` y tu
-portfolio queda en `https://portfolio.<tu-subdominio>.workers.dev`, con enlaces a tu código, a tus
+portfolio queda en `https://myzum-portfolio.<tu-subdominio>.workers.dev`, con enlaces a tu código, a tus
 webs y a tus perfiles.
 
 ## Entra y no entra

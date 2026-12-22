@@ -122,7 +122,7 @@ pnpm site:deploy                                            # enseña qué se pu
 ```
 
 Si la cuenta es nueva, entra antes una vez en Cloudflare → Workers & Pages para que te dé tu
-subdominio. Queda en `https://portfolio.<tu-subdominio>.workers.dev`. Para cambiar algo, edita el archivo y
+subdominio. Queda en `https://myzum-portfolio.<tu-subdominio>.workers.dev`. Para cambiar algo, edita el archivo y
 repite `pnpm site:deploy`. Con `pnpm site:deploy --dry-run` se comprueba todo sin subir nada.
 
 ## Seguridad y privacidad
