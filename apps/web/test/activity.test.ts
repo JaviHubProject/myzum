@@ -37,34 +37,51 @@ describe('actividad de la simulación', () => {
     expect([activity.log('a'), activity.log('b'), activity.on]).toEqual([[], [], false]);
   });
 
-  it('romper los tests: rojo hasta que vuelven a pasar', () => {
-    const activity = playing('broken');
-    const seen = new Set([activity.health('solo')]);
-    let wasRed = false;
-    for (let i = 0; i < 120; i++) {
-      vi.advanceTimersByTime(500);
-      const now = activity.health('solo');
-      seen.add(now);
-      const top = activity.log('solo')[0]!;
-      // Con los tests rotos, un build en marcha no apaga el rojo; que pasen, sí.
-      if (wasRed && now !== 'fail') expect(top.outcome).toBe('ok');
-      wasRed = now === 'fail';
+  /**
+   * Repite una historia con semillas fijas y comprueba el estado en cada suceso, no cada cierto
+   * tiempo: dos cosas pueden pasar en el mismo instante. Devuelve los estados vistos.
+   */
+  function follow(scenario: Scenario): Set<string> {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 150; seed++) {
+      vi.stubGlobal('crypto', { getRandomValues: (to: Uint32Array) => to.fill(seed) });
+      const activity = new Activity(['solo']);
+      let [alert, broken] = [false, false];
+      activity.listen((_id, signal) => {
+        if (!signal) return;
+        const { category, outcome } = signal;
+        const wasAlert = alert;
+        // Una alerta solo la cierra su resolución; los tests rotos, cualquier otra cosa en verde.
+        if (category === 'security') alert = outcome === 'ok' ? false : alert || outcome === 'fail';
+        else broken = outcome === 'ok' ? false : broken || outcome === 'fail';
+        const now = activity.health('solo');
+        const rest = outcome === 'running' ? 'running' : 'ok';
+        expect(now, `semilla ${seed}: ${category} ${outcome}`).toBe(
+          alert || broken ? 'fail' : rest,
+        );
+        seen.add(now);
+        if (wasAlert && category !== 'security' && outcome === 'ok') seen.add('verde con alerta');
+        if (wasAlert && !alert) seen.add('alerta cerrada');
+      });
+      activity.start();
+      activity.play('solo', scenario);
+      vi.advanceTimersByTime(60_000);
+      activity.stop();
     }
-    expect([...seen].sort()).toEqual(['fail', 'ok', 'running']);
+    vi.unstubAllGlobals();
+    return seen;
+  }
+
+  it('romper los tests: rojo hasta que vuelven a pasar', () => {
+    const seen = follow('broken');
+    for (const state of ['fail', 'ok', 'running']) expect(seen).toContain(state);
   });
 
   it('una alerta solo se cierra con su resolución, no con un build en verde', () => {
-    const activity = playing('alert');
-    expect(activity.health('solo')).toBe('fail');
-    while (!activity.log('solo').some((e) => e.category === 'test')) vi.advanceTimersByTime(500);
-    if (activity.log('solo')[0]!.category === 'test') expect(activity.health('solo')).toBe('fail');
-    // Hasta que se cierre: por azar puede saltar otra alerta antes, y sigue siendo rojo.
-    const top = () => activity.log('solo')[0]!;
-    while (top().category !== 'security' || top().outcome !== 'ok') {
-      expect(activity.health('solo')).toBe('fail');
-      vi.advanceTimersByTime(500);
+    const seen = follow('alert');
+    for (const state of ['fail', 'verde con alerta', 'alerta cerrada']) {
+      expect(seen).toContain(state);
     }
-    expect(activity.health('solo')).toBe('ok');
   });
 
   it('provocar algo limpia lo que hubiera a medias', () => {
