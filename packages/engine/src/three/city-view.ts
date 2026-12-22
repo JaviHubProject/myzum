@@ -115,6 +115,7 @@ export function openCity(o: CityOptions): CityView {
   };
   stage.onAim = () => {
     const { position } = stage.camera;
+    city.aim(position, o.calm);
     const distance = position.distanceTo(target.copy(orbit.now));
     const span = orbit.now.span;
     fog.near = distance + span * 0.35;

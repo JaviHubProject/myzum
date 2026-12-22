@@ -5,6 +5,22 @@ import assets from '../presets/web-app.assets.json' with { type: 'json' };
 import { Builder } from '../src/three/builder.ts';
 import { characterOf, CHARACTERS, flatten, LOOKS } from '../src/three/kit.ts';
 import { HOME, Orbit } from '../src/three/orbit.ts';
+import { sheetTurn } from '../src/three/projector.ts';
+
+describe('proyector', () => {
+  it('la hoja gira sobre sí misma y siempre enseña la cara, se mire desde donde se mire', () => {
+    const seen = new Set<number>();
+    for (const view of [0, 2, -3]) {
+      for (let angle = 0; angle < 30; angle += 0.05) {
+        const { rotation, page } = sheetTurn(angle, view, 3);
+        expect(Math.abs(rotation - view)).toBeLessThanOrEqual(Math.PI / 2 + 1e-9);
+        seen.add(page);
+      }
+    }
+    expect([...seen].sort()).toEqual([0, 1, 2]);
+    expect(sheetTurn(1.2, 1.2, 1)).toEqual({ rotation: 1.2, page: 0 });
+  });
+});
 
 describe('modelos', () => {
   it('cada rol tiene un personaje que el pipeline compila', () => {

@@ -228,9 +228,18 @@ describe('visita', () => {
       await page.click('.cv-close');
       expect(await page.locator('dialog[open]').count()).toBe(0);
     }
+    // Una sola hoja a la vez, aunque el CV tenga varias páginas.
     expect(await page.locator('.holo').count()).toBe(3);
+    expect(await page.locator('.holo:visible').count()).toBe(1);
     await page.click('.top .seg >> text=Texto');
     expect(await text(page, '.page .cv')).toContain('oct 2022 – hoy');
+    // Con el CV por medio, la columna fija no pisa los proyectos al desplazarse.
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    const fixed = await page.locator('.intro').boundingBox();
+    for (const card of await page.locator('.project').all()) {
+      const box = await card.boundingBox();
+      expect(box?.x).toBeGreaterThanOrEqual((fixed?.x ?? 0) + (fixed?.width ?? 0));
+    }
   });
 
   it('una página que no existe lo dice', async () => {

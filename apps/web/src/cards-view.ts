@@ -76,22 +76,33 @@ export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
     projects.forEach((p, i) => paintHealth(states[i], p.id, o.activity, o.locale));
   }
   const names = projects.map((p) => h('button', { type: 'button' }, p.name));
-  // El proyector, en el eje del anillo: tres caras que giran por encima de las tarjetas.
+  // El proyector, en el eje del anillo: una hoja que gira sobre sí misma, encima de las tarjetas.
   const cv = cvDialog(data.page, o.locale);
   const pages = holoPages(data.page, o.locale);
-  const faces = [0, 1, 2].flatMap((i) => {
-    const page = pages[i % pages.length];
-    if (!page) return [];
-    const own = { class: `holo holo-${i}${'image' in page ? ' sheet' : ''}` };
-    if ('image' in page) return h('div', own, cvImage(data.page.slug, (i % pages.length) + 1, ''));
-    return h('div', own, h('strong', {}, page.title), ...page.lines.map((l) => h('p', {}, l)));
-  });
+  const faces = pages.map((page, i) =>
+    'image' in page
+      ? h('div', { class: 'holo sheet' }, cvImage(data.page.slug, i + 1, ''))
+      : h(
+          'div',
+          { class: 'holo' },
+          h('strong', {}, page.title),
+          ...page.lines.map((l) => h('p', {}, l)),
+        ),
+  );
+  const holos = h('div', { class: 'holos' }, ...faces);
+  let shown = 0;
+  const turnTo = (i: number) => {
+    shown = i % faces.length;
+    faces.forEach((f, n) => (f.hidden = n !== shown));
+  };
+  turnTo(0);
+  // Cada media vuelta acaba de canto: ahí se cambia de página sin que se note.
+  holos.addEventListener('animationiteration', () => turnTo(shown + 1));
   const projector = h(
     'div',
     { class: 'projector', 'aria-hidden': 'true' },
     h('div', { class: 'beam' }),
-    h('div', { class: 'beam beam-side' }),
-    h('div', { class: 'holos' }, ...faces),
+    holos,
   );
   const world = h('div', { class: 'world' }, projector, ...cards);
   const stage = h('div', { class: 'stage', role: 'group', 'aria-label': s.projects }, world);
@@ -155,6 +166,8 @@ export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
     world.style.transform =
       `translateY(${-radius * Math.sin(t)}px) translateZ(${-radius * Math.cos(t)}px) ` +
       `rotateX(${-ring.tilt}deg) rotateY(${-ring.rot}deg)`;
+    // El haz y la hoja no giran con el anillo: miran siempre a quien los ve.
+    projector.style.transform = `rotateY(${ring.rot}deg)`;
     cards.forEach((c, i) => {
       const a = Math.abs(ring.angleOf(i));
       const near = (Math.cos((a * Math.PI) / 180) + 1) / 2;
@@ -201,11 +214,12 @@ export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
     return hits.sort((p, q) => depth(p) - depth(q))[0] ?? -1;
   }
 
-  const onHolo = (x: number, y: number) =>
-    faces.some((f) => {
-      const r = f.getBoundingClientRect();
-      return r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-    });
+  /** De canto la hoja casi no tiene ancho: cuenta el sitio que ocupa de frente. */
+  const onHolo = (x: number, y: number) => {
+    const r = faces[shown]?.getBoundingClientRect();
+    if (!r?.height) return false;
+    return Math.abs(x - (r.left + r.right) / 2) < r.height * 0.36 && y >= r.top && y <= r.bottom;
+  };
 
   stage.addEventListener('click', (e) => {
     const pointer = e.detail > 0;
