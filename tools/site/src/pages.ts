@@ -1,0 +1,54 @@
+import { parsePageConfig } from '@myzum/shared';
+import type { PublicPage } from '@myzum/shared';
+import { projectPublicPage } from '../../../apps/worker/src/page/public-page.ts';
+import { loadConfig } from '../../dev-seed/src/seed.ts';
+
+export type Built =
+  { ok: true; page: PublicPage; hidden: number } | { ok: false; issues: string[] };
+
+/**
+ * De un `*.myzum.yaml` a lo que verá quien visite, con la misma proyección de lista blanca que
+ * usa el servidor (ADR 0002 y 0015). Nada más sale de aquí.
+ */
+export function buildPage(yaml: string): Built {
+  const loaded = loadConfig(yaml);
+  if (!loaded.ok) return loaded;
+  const config = parsePageConfig(JSON.parse(loaded.json));
+  const page = config.success ? projectPublicPage(config.data) : null;
+  if (!config.success || !page) return { ok: false, issues: ['la página no se puede publicar'] };
+  return { ok: true, page, hidden: config.data.projects.length - page.projects.length };
+}
+
+/** Dirección que imprime Wrangler al desplegar en `*.workers.dev`, o null. */
+export function hostFrom(output: string): string | null {
+  return /https:\/\/([a-z0-9-]+\.[a-z0-9-]+\.workers\.dev)\b/.exec(output)?.[1] ?? null;
+}
+
+const ENTITIES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ENTITIES[c] ?? '');
+
+const TITLE = '<title>Cargando…</title>';
+
+/**
+ * Título y descripción de la portada dentro del HTML, para que el enlace se vea bien al
+ * compartirlo: quien genera la vista previa no ejecuta JavaScript. Es el único sitio de Myzum
+ * donde un texto del dueño entra en HTML, y entra escapado.
+ */
+export function withPreview(html: string, { page }: PublicPage): string {
+  if (!html.includes(TITLE)) throw new Error('el HTML compilado no tiene el título esperado');
+  const [title, about] = [page.title.es, page.tagline?.es ?? page.displayName].map(escapeHtml);
+  const tags = [
+    `<title>${title}</title>`,
+    `<meta name="description" content="${about}" />`,
+    `<meta property="og:type" content="website" />`,
+    `<meta property="og:title" content="${title}" />`,
+    `<meta property="og:description" content="${about}" />`,
+  ];
+  return html.replace(TITLE, () => tags.join('\n    '));
+}

@@ -308,6 +308,18 @@ importers:
 
   tools/repo-checks: {}
 
+  tools/site:
+    dependencies:
+      '@myzum/dev-seed':
+        specifier: workspace:*
+        version: link:../dev-seed
+      '@myzum/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@myzum/worker':
+        specifier: workspace:*
+        version: link:../../apps/worker
+
 packages:
 
   '@cacheable/memory@2.2.0':

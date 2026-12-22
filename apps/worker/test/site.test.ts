@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { createSite } from '../src/site.ts';
+import type { SiteEnv } from '../src/site.ts';
+
+const PAGE = '{"mode":"safe","projects":[]}';
+const asked: string[] = [];
+const ASSETS = {
+  fetch: async (url: URL) => {
+    asked.push(url.pathname);
+    if (url.pathname === '/index.html') return new Response('<div id="app">');
+    if (url.pathname === '/assets/pages/ada-demo.json') {
+      return new Response(PAGE, { headers: { 'X-Extra': '1', 'Cache-Control': 'public' } });
+    }
+    return new Response('', { status: 404 });
+  },
+} as unknown as Fetcher;
+const env: SiteEnv = {
+  ALLOWED_HOSTS: 'yo.test',
+  HSTS_HOST: 'yo.test',
+  HOME_SLUG: 'ada-demo',
+  ASSETS,
+};
+const get = (path: string, over: Partial<SiteEnv> = {}, init: RequestInit = {}) =>
+  createSite().request(`https://yo.test${path}`, init, { ...env, ...over });
+
+describe('sitio personal (ADR 0027)', () => {
+  it('sirve la página publicada con las cabeceras de siempre', async () => {
+    const res = await get('/api/p/ada-demo');
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(PAGE);
+    expect(res.headers.get('Content-Type')).toBe('application/json');
+    expect(res.headers.get('Cache-Control')).toBe('private, max-age=60');
+    expect(res.headers.get('X-Extra')).toBeNull();
+    expect(res.headers.get('Strict-Transport-Security')).toBe('max-age=31536000');
+    expect(res.headers.get('Content-Security-Policy')).toContain("trusted-types 'none'");
+  });
+
+  it('/ lleva a tu página; sin configurar, no existe', async () => {
+    const res = await get('/');
+    expect([res.status, res.headers.get('Location')]).toEqual([302, '/p/ada-demo']);
+    for (const HOME_SLUG of ['', '//evil.test', '../x', 'admin']) {
+      expect((await get('/', { HOME_SLUG })).status, HOME_SLUG).toBe(404);
+    }
+  });
+
+  it('el slug nunca sale de la carpeta de páginas', async () => {
+    asked.length = 0;
+    for (const slug of [
+      '..%2Findex',
+      '%2e%2e%2fapp',
+      'a.json',
+      'ADA-DEMO',
+      'admin',
+      'x'.repeat(99),
+    ]) {
+      const res = await get(`/api/p/${slug}`);
+      expect(res.status, slug).toBe(404);
+      expect(await res.text()).toBe('{"error":"not_found"}');
+    }
+    expect(asked).toEqual([]);
+    expect((await get('/api/p/no-existe')).status).toBe(404);
+  });
+
+  it('no hay forma de escribir nada', async () => {
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      for (const path of ['/', '/p/ada-demo', '/api/p/ada-demo', '/__dev/seed/ada-demo']) {
+        expect((await get(path, {}, { method })).status, `${method} ${path}`).toBe(404);
+      }
+    }
+  });
+
+  it('sin desplegar del todo, cerrado: ningún host vale', async () => {
+    expect((await get('/', { ALLOWED_HOSTS: '' })).status).toBe(421);
+  });
+});

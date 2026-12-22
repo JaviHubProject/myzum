@@ -1,0 +1,26 @@
+// Sitio personal (ADR 0027): tu portfolio, sin base de datos. Lo usa `pnpm site:deploy`.
+// Todo entra en el plan Workers Free: solo código y archivos estáticos.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "myzum",
+  "main": "src/site-entry.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "send_metrics": false,
+  // Igual que en wrangler.jsonc (ADR 0025).
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": ["/*", "!/assets/*"],
+  },
+  // `pnpm site:deploy` las sustituye por tu dirección y tu página. Así, cerrado: todo da 421.
+  "vars": {
+    "ALLOWED_HOSTS": "",
+    "HSTS_HOST": "",
+    "HOME_SLUG": "",
+  },
+}
