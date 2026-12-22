@@ -3,13 +3,13 @@ import type { View } from './header.ts';
 
 const KEY = 'myzum:view';
 
-/** La vista elegida la última vez en este navegador (ADR 0024); si no hay, las tarjetas. */
+/** La vista elegida la última vez en este navegador (ADR 0024); si no hay, la ciudad. */
 export function savedView(): View {
   try {
     const saved = localStorage.getItem(KEY);
-    return VIEWS.find((v) => v === saved) ?? 'cards';
+    return VIEWS.find((v) => v === saved) ?? 'city';
   } catch {
-    return 'cards';
+    return 'city';
   }
 }
 

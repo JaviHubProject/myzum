@@ -1,6 +1,6 @@
 # ADR 0024: lobby con dos vistas y Three.js para la ciudad y las oficinas
 
-- **Estado:** Propuesta. Se acepta al fusionar el plan de M4a
+- **Estado:** Aceptada (2026-12-22)
 - **Fecha:** 2026-12-22
 - **Hito:** M4a
 

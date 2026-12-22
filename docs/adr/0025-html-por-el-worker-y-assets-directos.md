@@ -1,6 +1,6 @@
 # ADR 0025: el HTML sale del Worker y `/assets/*` se sirve directo
 
-- **Estado:** Propuesta. Se acepta al fusionar el PR 1 de M4a
+- **Estado:** Aceptada (2026-12-22)
 - **Fecha:** 2026-12-22
 - **Hito:** M4a
 

@@ -1,0 +1,222 @@
+import type { CityView, OfficeOptions, OfficeView } from '@myzum/engine/three';
+import type { Locale, PublicPage, PublicProject } from '@myzum/shared';
+import type { LiveView } from './cards-view.ts';
+import { h } from './dom.ts';
+import { moveScene } from './gestures.ts';
+import { langOf, STRINGS, textIn } from './i18n.ts';
+
+export interface HostOptions {
+  count: number;
+  theme: { accent: string; sky: string };
+  calm: boolean;
+}
+
+/**
+ * La ciudad sigue montada al entrar en una torre y al salir: es la misma escena y la misma
+ * cámara, y por eso el zoom no tiene cortes (ADR 0024). Esto la guarda entre pantallas.
+ */
+export class CityHost {
+  readonly #options: HostOptions;
+  #opening: Promise<CityView> | null = null;
+  #closed = false;
+  onFrame: () => void = () => undefined;
+
+  constructor(options: HostOptions) {
+    this.#options = options;
+  }
+
+  open(): Promise<CityView> {
+    this.#opening ??= import('@myzum/engine/three').then(({ openCity }) => {
+      const city = openCity({ ...this.#options, onFrame: () => this.onFrame() });
+      if (this.#closed) city.dispose();
+      else city.start();
+      return city;
+    });
+    return this.#opening;
+  }
+
+  /** Entra en la oficina de una torre. */
+  async enter(index: number, options: OfficeOptions): Promise<OfficeView> {
+    const city = await this.open();
+    return city.enter(index, options);
+  }
+
+  dispose(): void {
+    this.#closed = true;
+    void this.#opening?.then(
+      (city) => city.dispose(),
+      () => undefined,
+    );
+  }
+}
+
+export interface CityViewOptions {
+  locale: Locale;
+  /** Proyecto destacado al empezar. */
+  front: number;
+  onFront: (index: number) => void;
+  onEnter: (project: PublicProject) => void;
+  /** Este navegador no puede con la ciudad. */
+  onFail: () => void;
+}
+
+/** El lobby de la ciudad: las torres, sus nombres y la ficha del proyecto elegido. */
+export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): LiveView {
+  const s = STRINGS[o.locale];
+  const { projects } = data;
+  const gestures = new AbortController();
+  let observer: ResizeObserver | null = null;
+  let city: CityView | null = null;
+  let closed = false;
+  let chosen = Math.min(o.front, projects.length - 1);
+  let hovered = -1;
+
+  const tags = projects.map((p, i) => {
+    const el = h('button', { type: 'button', class: 'tag', tabindex: '-1' }, p.name);
+    el.addEventListener('click', () => o.onEnter(p));
+    el.addEventListener('pointerenter', () => glow(i));
+    return el;
+  });
+  const labels = h('div', { class: 'labels', 'aria-hidden': 'true' }, ...tags);
+  const status = h('p', { class: 'status', role: 'status' }, s.city.loading);
+  const scene = h(
+    'div',
+    { class: 'scene', role: 'group', tabindex: '0', 'aria-label': s.city.scene },
+    labels,
+    status,
+  );
+
+  const name = h('h2', {});
+  const summary = h('p', {});
+  const enter = h('button', { type: 'button', class: 'enter' }, s.city.enter);
+  enter.addEventListener('click', () => {
+    const p = projects[chosen];
+    if (p) o.onEnter(p);
+  });
+  const card = h('div', { class: 'chosen', 'aria-live': 'polite' }, name, summary, enter);
+
+  const names = projects.map((p, i) => {
+    const b = h('button', { type: 'button' }, p.name);
+    b.addEventListener('click', () => choose(i));
+    return b;
+  });
+  const list = h('ul', { role: 'list' }, ...names.map((b) => h('li', {}, b)));
+  const nav = h('nav', { class: 'names', 'aria-label': s.projects }, list);
+  const el = h(
+    'main',
+    { class: 'city' },
+    scene,
+    h('h1', { class: 'lobby-title' }, textIn(data.page.title, o.locale)),
+    projects.length ? card : h('p', { class: 'notice' }, s.noProjects),
+    h('p', { class: 'tip' }, s.city.tip),
+    projects.length > 1 ? nav : null,
+  );
+
+  function choose(i: number): void {
+    const p = projects[i];
+    if (!p) return;
+    chosen = i;
+    o.onFront(i);
+    name.replaceChildren(p.name);
+    summary.replaceChildren(textIn(p.summary, o.locale));
+    summary.lang = langOf(p.summary, o.locale);
+    names.forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
+    const b = names[i];
+    if (b) list.scrollTo({ left: b.offsetLeft - (list.clientWidth - b.offsetWidth) / 2 });
+    glow(-1);
+  }
+
+  /** Ilumina la torre bajo el puntero o, si no hay, la elegida. */
+  function glow(i: number): void {
+    hovered = i;
+    const lit = i < 0 ? chosen : i;
+    tags.forEach((t, k) => t.classList.toggle('on', k === lit));
+    scene.classList.toggle('over', i >= 0);
+    city?.select(lit);
+  }
+
+  /** Coloca los nombres y esconde los que pisarían a otro: manda el elegido. */
+  function onFrame(): void {
+    if (!city) return;
+    const view = city;
+    const { clientWidth: w } = scene;
+    const lit = hovered < 0 ? chosen : hovered;
+    const placed: { x: number; y: number; w: number }[] = [];
+    const order = projects.map((_, i) => i).sort((a, b) => Number(b === lit) - Number(a === lit));
+    for (const i of order) {
+      const tag = tags[i];
+      const p = view.towerPoint(i);
+      if (!tag) continue;
+      const width = (projects[i]?.name.length ?? 8) * 8 + 24;
+      const clash = placed.some(
+        (q) => Math.abs(q.x - p.x) < (q.w + width) / 2 && Math.abs(q.y - p.y) < 30,
+      );
+      const out = p.x < 0 || p.x > w || p.y < 0;
+      tag.style.visibility = clash || out ? 'hidden' : 'visible';
+      if (clash || out) continue;
+      placed.push({ ...p, w: width });
+      tag.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
+    }
+  }
+
+  async function open(): Promise<void> {
+    const view = await host.open();
+    if (closed) return;
+    city = view;
+    scene.prepend(view.canvas);
+    status.remove();
+    el.classList.add('ready');
+    const fit = () => {
+      const [w, tall] = [scene.clientWidth, scene.clientHeight];
+      const narrow = w < 768;
+      view.resize(w, tall, {
+        top: narrow ? 235 : 100,
+        bottom: el.clientHeight - card.offsetTop > tall * 0.7 ? 80 : narrow ? 250 : 60,
+        left: narrow ? 0 : Math.min(320, w * 0.2),
+      });
+    };
+    observer = new ResizeObserver(fit);
+    observer.observe(scene);
+    fit();
+    host.onFrame = onFrame;
+    moveScene(
+      scene,
+      {
+        drag: view.drag,
+        zoom: view.zoom,
+        hover: (x, y) => {
+          const i = view.pick(x, y);
+          if (i !== hovered) glow(i);
+        },
+        tap: (x, y) => {
+          const p = projects[view.pick(x, y)];
+          if (p) o.onEnter(p);
+        },
+        key: (key) => {
+          const p = projects[chosen];
+          if (key !== 'Enter' || !p) return false;
+          o.onEnter(p);
+          return true;
+        },
+      },
+      gestures.signal,
+    );
+    choose(chosen);
+  }
+
+  return {
+    el,
+    start: () => {
+      choose(chosen);
+      open().catch(() => {
+        if (!closed) o.onFail();
+      });
+    },
+    stop: () => {
+      closed = true;
+      gestures.abort();
+      observer?.disconnect();
+      host.onFrame = () => undefined;
+    },
+  };
+}

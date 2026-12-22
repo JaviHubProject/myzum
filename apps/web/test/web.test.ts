@@ -178,6 +178,13 @@ describe('palette', () => {
     }
   });
 
+  it('en la ciudad siempre es de noche: el blanco se lee aunque el tema sea claro', () => {
+    for (const bgFrom of ['#ffffff', '#f6e7c8', '#00ff00', '#000000', '#3b1a66']) {
+      const { night } = palette({ ...THEME, bgFrom });
+      expect(worstContrast('#ffffff', night, night), bgFrom).toBeGreaterThan(12);
+    }
+  });
+
   it('respeta el tema si ya se lee', () => {
     expect(palette(THEME)).toMatchObject({ from: '#3b1a66', to: '#0f0819', ink: '#ffffff' });
   });

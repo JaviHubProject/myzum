@@ -1,14 +1,14 @@
 import type { OfficeLayout } from '@myzum/engine';
-import type { OfficeView, ScreenPoint } from '@myzum/engine/three';
+import type { OfficeOptions as SceneOptions, OfficeView, ScreenPoint } from '@myzum/engine/three';
 import type { Locale, PublicProject } from '@myzum/shared';
 import type { LiveView } from './cards-view.ts';
 import { h } from './dom.ts';
+import { moveScene } from './gestures.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 import { officeOf } from './office.ts';
 
 /** Modelos del preset, los que genera `pnpm assets:build`. */
 const ASSETS = '/assets/kenney/web-app/';
-const DRAG = 6;
 
 /** Si dos salas quedan tan juntas que sus carteles se pisarían: en un móvil, de lejos. */
 export function crowded(points: readonly (ScreenPoint | null)[]): boolean {
@@ -22,6 +22,10 @@ export interface OfficeOptions {
   locale: Locale;
   calm: boolean;
   theme: { accent: string; base: string };
+  /** A dónde lleva el botón de volver. */
+  from: 'city' | 'cards';
+  /** Abre la escena: una oficina suelta o la planta de una torre de la ciudad. */
+  open: (options: SceneOptions) => Promise<OfficeView>;
   onBack: () => void;
   onText: () => void;
 }
@@ -43,6 +47,7 @@ export function officeView(
   let closed = false;
   let agent: string | null = null;
   let observer: ResizeObserver | null = null;
+  const gestures = new AbortController();
 
   // Etiquetas sobre el dibujo. Repiten el panel, así que se ocultan a los lectores.
   const people = preset.agents.map((a) => {
@@ -71,7 +76,7 @@ export function officeView(
   const doing = h('p', { class: 'doing', role: 'status' });
   const whole = h('button', { type: 'button', class: 'whole' }, s.office.whole);
   whole.addEventListener('click', () => pickAgent(null));
-  const back = h('button', { type: 'button', class: 'back' }, s.office.back);
+  const back = h('button', { type: 'button', class: 'back' }, s.office.back[o.from]);
   back.addEventListener('click', o.onBack);
 
   const choices = new Map<string, HTMLButtonElement>();
@@ -136,6 +141,7 @@ export function officeView(
   }
 
   const place = (label: HTMLElement, at: ScreenPoint | null, lift: string) => {
+    label.style.visibility = at ? 'visible' : 'hidden';
     if (at) label.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, ${lift})`;
   };
   function onFrame(): void {
@@ -147,63 +153,9 @@ export function officeView(
     describe();
   }
 
-  function gestures(view: OfficeView): void {
-    const down = new Map<number, { x: number; y: number }>();
-    let travel = 0;
-    const gap = () => {
-      const [a, b] = [...down.values()];
-      return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
-    };
-    scene.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      if (!down.size) travel = 0;
-      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    });
-    scene.addEventListener('pointermove', (e) => {
-      const last = down.get(e.pointerId);
-      if (!last) return;
-      const [dx, dy, before] = [e.clientX - last.x, e.clientY - last.y, gap()];
-      travel += Math.hypot(dx, dy);
-      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (down.size > 1) {
-        if (before > 0) view.zoom(gap() / before);
-      } else if (travel > DRAG) {
-        // Se captura ya arrastrando: si fuera al tocar, las etiquetas perderían su clic.
-        if (!scene.hasPointerCapture(e.pointerId)) scene.setPointerCapture(e.pointerId);
-        view.drag(dx, dy);
-      }
-    });
-    const end = (e: PointerEvent) => void down.delete(e.pointerId);
-    scene.addEventListener('pointerup', end);
-    scene.addEventListener('pointercancel', end);
-    scene.addEventListener(
-      'wheel',
-      (e) => {
-        e.preventDefault();
-        view.zoom(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.002));
-      },
-      { passive: false },
-    );
-    scene.addEventListener('keydown', (e) => {
-      const turn = {
-        ArrowLeft: [40, 0],
-        ArrowRight: [-40, 0],
-        ArrowUp: [0, 40],
-        ArrowDown: [0, -40],
-      }[e.key];
-      const zoom = { '+': 1.25, '-': 0.8 }[e.key];
-      if (!turn && !zoom && e.key !== 'Escape') return;
-      e.preventDefault();
-      if (turn) view.drag(turn[0] ?? 0, turn[1] ?? 0);
-      else if (zoom) view.zoom(zoom);
-      else pickAgent(null);
-    });
-  }
-
   async function open(): Promise<void> {
-    const { openOffice } = await import('@myzum/engine/three');
     const [seed = 1] = crypto.getRandomValues(new Uint32Array(1));
-    const view = await openOffice({
+    const view = await o.open({
       layout,
       assets: ASSETS,
       theme: o.theme,
@@ -215,10 +167,25 @@ export function officeView(
     if (closed) return view.dispose();
     office = view;
     scene.prepend(view.canvas);
-    observer = new ResizeObserver(() => view.resize(scene.clientWidth, scene.clientHeight));
+    // El dibujo ocupa toda la pantalla y se centra en lo que dejan libre los paneles.
+    const fit = () => {
+      const [all, side] = [scene.getBoundingClientRect(), panel.getBoundingClientRect()];
+      const below = side.width > all.width * 0.7;
+      view.resize(all.width, all.height, {
+        top: scene.offsetTop + (below ? 178 : 64),
+        right: below ? 0 : all.right - side.left,
+        bottom: below ? all.bottom - side.top : 0,
+      });
+    };
+    observer = new ResizeObserver(fit);
     observer.observe(scene);
-    view.resize(scene.clientWidth, scene.clientHeight);
-    gestures(view);
+    fit();
+    const onKey = (key: string) => {
+      if (key !== 'Escape') return false;
+      pickAgent(null);
+      return true;
+    };
+    moveScene(scene, { drag: view.drag, zoom: view.zoom, key: onKey }, gestures.signal);
     status.remove();
     el.classList.add('ready');
     if (agent !== null) pickAgent(agent);
@@ -238,6 +205,7 @@ export function officeView(
     start: () => void open().catch(fail),
     stop: () => {
       closed = true;
+      gestures.abort();
       observer?.disconnect();
       office?.dispose();
       office = null;

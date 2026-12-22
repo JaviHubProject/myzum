@@ -17,9 +17,16 @@ interface Strings {
   tipOne: string;
   pause: string;
   resume: string;
+  city: {
+    scene: string;
+    tip: string;
+    enter: string;
+    loading: string;
+    failed: string;
+  };
   office: {
     scene: (project: string) => string;
-    back: string;
+    back: Record<Exclude<View, 'text'>, string>;
     whole: string;
     loading: string;
     tip: string;
@@ -45,7 +52,7 @@ export const STRINGS: Record<Locale, Strings> = {
     skip: 'Ir a los proyectos',
     pageOf: (name) => `Página de ${name}`,
     view: 'Vista',
-    views: { cards: 'Tarjetas', text: 'Texto' },
+    views: { city: 'Ciudad', cards: 'Tarjetas', text: 'Texto' },
     visitMode: 'Cuánto detalle quieres ver',
     modeName: { full: 'Completo', safe: 'Seguro', sim: 'Simulación' },
     size: (rooms, agents) =>
@@ -54,9 +61,16 @@ export const STRINGS: Record<Locale, Strings> = {
     tipOne: 'Pulsa la tarjeta para abrirla.',
     pause: 'Parar el giro',
     resume: 'Volver a girar',
+    city: {
+      scene: 'Ciudad en 3D: cada torre es un proyecto',
+      tip: 'Arrastra para girar. Pulsa una torre para entrar.',
+      enter: 'Entrar',
+      loading: 'Levantando la ciudad…',
+      failed: 'Este navegador no puede mostrar la ciudad en 3D.',
+    },
     office: {
       scene: (project) => `Oficina de ${project} en 3D`,
-      back: 'Volver a las tarjetas',
+      back: { city: 'Volver a la ciudad', cards: 'Volver a las tarjetas' },
       whole: 'Ver toda la oficina',
       loading: 'Montando la oficina…',
       tip: 'Arrastra para girar. Rueda o pellizco para acercarte.',
@@ -106,7 +120,7 @@ export const STRINGS: Record<Locale, Strings> = {
     skip: 'Skip to projects',
     pageOf: (name) => `${name}’s page`,
     view: 'View',
-    views: { cards: 'Cards', text: 'Text' },
+    views: { city: 'City', cards: 'Cards', text: 'Text' },
     visitMode: 'How much detail you want to see',
     modeName: { full: 'Full', safe: 'Safe', sim: 'Simulation' },
     size: (rooms, agents) =>
@@ -115,9 +129,16 @@ export const STRINGS: Record<Locale, Strings> = {
     tipOne: 'Press the card to open it.',
     pause: 'Stop spinning',
     resume: 'Spin again',
+    city: {
+      scene: 'City in 3D: each tower is a project',
+      tip: 'Drag to turn. Press a tower to go in.',
+      enter: 'Go in',
+      loading: 'Raising the city…',
+      failed: 'This browser cannot show the city in 3D.',
+    },
     office: {
       scene: (project) => `${project} office in 3D`,
-      back: 'Back to the cards',
+      back: { city: 'Back to the city', cards: 'Back to the cards' },
       whole: 'See the whole office',
       loading: 'Setting up the office…',
       tip: 'Drag to turn. Scroll or pinch to get closer.',
