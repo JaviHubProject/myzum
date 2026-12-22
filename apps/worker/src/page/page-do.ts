@@ -7,7 +7,7 @@ import { projectPublicPage } from './public-page.ts';
 
 export type PutConfigResult =
   | { ok: true; schemaVersion: number; revision: number }
-  | { ok: false; error: ConfigInputError; issues?: ConfigIssue[] };
+  | { ok: false; error: ConfigInputError | 'stale' | 'erased'; issues?: ConfigIssue[] };
 
 /**
  * Una página Myzum (ADR 0001). Solo conoce su propio almacenamiento: ningún método recibe
@@ -31,10 +31,18 @@ export class PageDO extends DurableObject<Env> {
     `);
   }
 
-  /** Valida y guarda la config (texto JSON). Cada escritura sube la revisión. */
-  putConfig(raw: string): Promise<PutConfigResult> {
+  /**
+   * Valida y guarda la config (texto JSON). Cada escritura sube la revisión. Con `expected`,
+   * solo si nadie ha guardado desde esa revisión (0: aún no había nada).
+   */
+  putConfig(raw: string, expected?: number): Promise<PutConfigResult> {
     const input = parseConfigInput(raw);
     if (!input.ok) return Promise.resolve(input);
+    if (this.hasTable('erased')) return Promise.resolve({ ok: false, error: 'erased' });
+    // Sin esperas hasta escribir: el DO atiende de una en una y nadie se cuela en medio.
+    if (expected !== undefined && this.readRevision() !== expected) {
+      return Promise.resolve({ ok: false, error: 'stale' });
+    }
     this.ensureSchema();
     const row = this.ctx.storage.sql
       .exec<{ revision: number }>(
@@ -63,6 +71,20 @@ export class PageDO extends DurableObject<Env> {
     return Promise.resolve(this.readConfig());
   }
 
+  /** Lo que edita su dueño: la config entera y la revisión sobre la que trabaja. */
+  getForOwner(): Promise<{ revision: number; config: PageConfig | null }> {
+    return Promise.resolve({ revision: this.readRevision(), config: this.readConfig() });
+  }
+
+  /**
+   * Borra todo lo que guarda la página, sin vuelta atrás. Queda una tabla vacía como marca: un
+   * guardado que ya estuviera en camino no puede devolverle la vida.
+   */
+  async erase(): Promise<void> {
+    await this.ctx.storage.deleteAll();
+    this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS erased (id INTEGER PRIMARY KEY) STRICT');
+  }
+
   /** Vista pública de la página (solo lectura). null si no hay nada publicable. */
   getPublicPage(): Promise<PublicPage | null> {
     const config = this.readConfig();
@@ -72,12 +94,25 @@ export class PageDO extends DurableObject<Env> {
     return Promise.resolve(page);
   }
 
-  /** Solo SELECT: si la tabla aún no existe, no la crea. */
-  private readConfig(): PageConfig | null {
-    const hasTable = this.ctx.storage.sql
-      .exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'config'")
+  /** Solo SELECT: preguntar no crea la tabla. */
+  private hasTable(name: 'config' | 'erased'): boolean {
+    return (
+      this.ctx.storage.sql
+        .exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", name)
+        .toArray().length > 0
+    );
+  }
+
+  private readRevision(): number {
+    if (!this.hasTable('config')) return 0;
+    const [row] = this.ctx.storage.sql
+      .exec<{ revision: number }>('SELECT revision FROM config WHERE id = 1')
       .toArray();
-    if (hasTable.length === 0) return null;
+    return row?.revision ?? 0;
+  }
+
+  private readConfig(): PageConfig | null {
+    if (!this.hasTable('config')) return null;
     const rows = this.ctx.storage.sql
       .exec<{ json: string }>('SELECT json FROM config WHERE id = 1')
       .toArray();

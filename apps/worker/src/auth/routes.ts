@@ -30,6 +30,8 @@ export const CSRF_HEADER = 'X-Myzum-CSRF';
 
 /** `__Host-` exige Secure, Path=/ y ningún Domain. En local, el navegador trata localhost igual. */
 const COOKIE = { httpOnly: true, secure: true, path: '/' } as const satisfies CookieOptions;
+/** Con lo que se borra la cookie de sesión. */
+export const SESSION_CLEAR = COOKIE;
 /** Strict: nuestra web pide los datos desde nuestra web, así que no hace falta más. */
 const SESSION_OPTIONS = { ...COOKIE, sameSite: 'Strict', maxAge: SESSION_MS / 1000 } as const;
 /** Lax: a esta la trae de vuelta un enlace de GitHub. */

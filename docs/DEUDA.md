@@ -35,3 +35,6 @@
   ignorados en el próximo PR que tenga `eslint.config.js` entre sus zonas de control.
 - **La regla de ESLint que aísla el simulador no ve un `import()`** (auditoría de M3a): lo cubren
   los tests de los bundles. Añadir un selector `ImportExpression` en el mismo PR que lo anterior.
+- **Guardar y borrar no tienen límite de frecuencia** (ADR 0030): una persona invitada, o una sesión
+  robada, puede gastar la cuota diaria de todas las páginas. Hay que ponerlo antes del registro
+  abierto (M7a).

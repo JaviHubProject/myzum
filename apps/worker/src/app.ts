@@ -5,6 +5,7 @@ import { addAuthRoutes } from './auth/routes.ts';
 import { pageIdBySlug } from './db/index.ts';
 import { newRandomId } from './ids.ts';
 import { MAX_CONFIG_BYTES } from './page/config-input.ts';
+import { addOwnerRoutes } from './owner/routes.ts';
 import { pageStub } from './page/page-stub.ts';
 import type { PageDO } from './page/page-do.ts';
 import { securityHeaders } from './security/headers.ts';
@@ -136,7 +137,10 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
 
   // La portada: entrar y, cuando se está dentro, tu cuenta. El mismo HTML que el resto.
   app.get('/', (c) => shell(c.env, c.req.url, ['/index.html']));
+  // El editor. No dice si se está dentro: eso lo pregunta la web en /api/me.
+  app.get('/editar', (c) => shell(c.env, c.req.url, ['/index.html']));
   addAuthRoutes(app, send);
+  addOwnerRoutes(app);
 
   // Página pública. Slug inexistente, reservado o inválido, página sin config o con una
   // config que ya no vale: la MISMA respuesta que cualquier ruta desconocida. Solo lee.
@@ -145,7 +149,9 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
     const id = await pageIdBySlug(c.env.DB, c.req.param('slug'));
     const page = id && (await pageStub(c.env, id).getPublicPage());
     if (!page) return notFound(c);
-    return c.json(page, 200, PUBLIC_PAGE_CACHE);
+    // La dirección, la del índice: es por la que se ha entrado.
+    const { slug } = c.req.param();
+    return c.json({ ...page, page: { ...page.page, slug } }, 200, PUBLIC_PAGE_CACHE);
   });
 
   return app;
