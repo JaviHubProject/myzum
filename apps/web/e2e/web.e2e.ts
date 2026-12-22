@@ -199,6 +199,21 @@ describe('visita', () => {
     expect(await page.locator('.note').isVisible()).toBe(true);
   });
 
+  it('la portada ofrece entrar con GitHub y explica por qué no se ha podido', async () => {
+    const page = await visit(`${ORIGIN}/?entrar=invitacion`);
+    await page.waitForSelector('.home');
+    expect(await text(page, '.home-status')).toContain('invitación');
+    expect(new URL(page.url()).search).toBe('');
+    expect(await page.locator('.home .main').getAttribute('href')).toBe('/auth/login');
+    // Sin seguir el enlace, que saldría a GitHub: se mira a dónde lleva.
+    const res = await fetch(`${ORIGIN}/auth/login`, { redirect: 'manual' });
+    expect(res.headers.get('location')).toMatch(
+      /^https:\/\/github\.com\/login\/oauth\/authorize\?/,
+    );
+    await page.click('.lang');
+    expect(await text(page, '.home-status')).toContain('by invitation');
+  });
+
   it('una página que no existe lo dice', async () => {
     const page = await visit(`${ORIGIN}/p/no-existe`);
     await page.waitForSelector('main.notice');

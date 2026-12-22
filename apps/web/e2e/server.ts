@@ -35,7 +35,13 @@ export default async function setup(project: TestProject): Promise<() => void> {
     [WRANGLER, 'd1', 'migrations', 'apply', 'myzum-index', '--local', ...local],
     { cwd: WORKER, env, stdio: 'pipe' },
   );
-  const args = ['dev', 'src/dev-entry.ts', ...local, '--var', `DEV_SEED_TOKEN:${token}`];
+  // Una GitHub App inventada: basta para que la portada ofrezca entrar.
+  const vars = [
+    `DEV_SEED_TOKEN:${token}`,
+    'GITHUB_CLIENT_ID:Iv1.e2e',
+    'GITHUB_CLIENT_SECRET:inventado',
+  ].flatMap((v) => ['--var', v]);
+  const args = ['dev', 'src/dev-entry.ts', ...local, ...vars];
   const worker = spawn(process.execPath, [WRANGLER, ...args], { cwd: WORKER, env, stdio: 'pipe' });
   let log = '';
   for (const out of [worker.stdout, worker.stderr]) out.on('data', (d: Buffer) => (log += d));

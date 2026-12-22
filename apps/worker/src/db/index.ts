@@ -1,4 +1,9 @@
-import { githubLogin, pageId as pageIdSchema, pageSlug } from '@myzum/shared';
+import {
+  accountId as accountIdSchema,
+  githubLogin,
+  pageId as pageIdSchema,
+  pageSlug,
+} from '@myzum/shared';
 import type { AccountId, PageId } from '@myzum/shared';
 import { newAccountId, newPageId } from '../ids.ts';
 
@@ -37,6 +42,29 @@ export async function createAccount(
     .bind(id, input.githubUserId, login.data, now)
     .run();
   return id;
+}
+
+/** La cuenta de quien entra con GitHub: la crea la primera vez y pone al día su nombre. */
+export async function accountForGithub(
+  db: D1Database,
+  user: { id: number; login: string },
+  now: number,
+): Promise<AccountId> {
+  // En una sola orden: dos pestañas entrando a la vez no pueden chocar.
+  const row = await db
+    .prepare(
+      `INSERT INTO accounts (id, github_user_id, github_login, created_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (github_user_id) DO UPDATE SET github_login = excluded.github_login
+       RETURNING id`,
+    )
+    .bind(newAccountId(), user.id, user.login, now)
+    .first<{ id: string }>();
+  return accountIdSchema.parse(row?.id);
+}
+
+/** Dirección de la página de una cuenta, o null si aún no tiene. */
+export async function slugOfAccount(db: D1Database, account: AccountId): Promise<string | null> {
+  return db.prepare('SELECT slug FROM pages WHERE account_id = ?').bind(account).first('slug');
 }
 
 /**

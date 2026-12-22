@@ -259,6 +259,79 @@ main#proyectos {
   margin-top: 1.5rem;
 }
 
+/* Portada: entrar y cuenta. */
+.home {
+  display: grid;
+  gap: 1.4rem;
+  align-content: center;
+  justify-items: start;
+  max-width: 46rem;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 6rem 1.5rem 3rem;
+}
+
+.home-top {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.5rem;
+}
+
+.home h1 {
+  font-size: clamp(2.4rem, 7vw, 4.2rem);
+  font-weight: 700;
+}
+
+.home-text {
+  max-width: 36rem;
+  font-size: 1.25rem;
+}
+
+.home-status {
+  padding: 0.8rem 1.1rem;
+  border-radius: 0.8rem;
+  color: var(--panel-ink);
+  background: var(--panel);
+}
+
+.home-status:empty {
+  display: none;
+}
+
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+
+.home-actions .main {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3.4rem;
+  padding: 0 1.8rem;
+  border-radius: 2rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--on-accent);
+  text-decoration: none;
+  background: var(--accent);
+}
+
+.home-actions button {
+  min-height: 3.4rem;
+  padding: 0 1.6rem;
+}
+
+.home-note {
+  font-size: 0.95rem;
+  opacity: 0.85;
+}
+
 /* Enlaces y tecnologías, donde salgan. */
 .links,
 .stack {
