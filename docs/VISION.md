@@ -17,6 +17,10 @@ Un portfolio en tiempo real, open source y gratuito de alojar, donde cada proyec
 oficina 3D isométrica cuyos agentes reaccionan a los eventos reales de GitHub, con tres
 modos de visita (completo, seguro y simulación) que decide y redacta el servidor.
 
+**Y es una red, no un archivo** (decisión del Director, 2026-12-22): cada persona entra con su
+cuenta, edita su ciudad desde la web y visita las de los demás. El sitio personal que se despliega
+con un comando (ADR 0027) se mantiene para quien solo quiera su página.
+
 ## Imprescindible en la primera versión (MVP)
 
 - Login con GitHub y GitHub App de solo lectura, sin `Contents`.
@@ -30,8 +34,8 @@ modos de visita (completo, seguro y simulación) que decide y redacta el servido
 
 ## Fuera de alcance (por ahora)
 
-- Fase 1.5: editor visual, importación y exportación YAML, exportación y borrado de
-  cuenta, nombres de visitante.
+- Fase 1.5: nombres de visitante. El editor, la importación, la exportación y el borrado de
+  cuenta pasan a M6a.
 - Fases 2 a 4: más presets y conectores (por confirmar el detalle).
 - Chat entre visitantes, analítica de visitas y cualquier dato de IP, ubicación o
   user-agent.
