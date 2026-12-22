@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {KINDS, STAGES} from './datos.js';
 
-const C = 0.25, rnd = a => a[Math.random()*a.length|0], b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const C = 0.25, SEAT = .236, rnd = a => a[Math.random()*a.length|0], b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 export const kit = {models:{}, chars:{}, clock:0};
 const PAL = {wood:'#e2b183',woodDark:'#a8754c',metal:'#dfe3ea',metalLight:'#f4f6f9',metalMedium:'#8f97a8',metalDark:'#3a4152',carpetWhite:'#f4efe8',plant:'#4fae72',lamp:'#ffe9a8',glass:'#a9dcf2',fur:'#a5754a',_defaultMat:'#f3ece4',carpetBlue:'#7fa5e8'};
 
@@ -120,7 +120,7 @@ export class Office{
     const mix=new THREE.AnimationMixer(obj),acts={};g.animations.forEach(c=>acts[c.name]=mix.clipAction(c));
     const box=new THREE.Mesh(new THREE.BoxGeometry(.24,.2,.24),new THREE.MeshStandardMaterial({color:'#d9a066',roughness:.8}));box.position.set(0,.42,.34);box.castShadow=true;box.visible=false;obj.add(box);
     const a={k,room,name,role:KINDS[k].role,obj,mix,acts,box,path:null,speed:1,sit:true,wait:2+Math.random()*9,busy:false,doing:'Trabajando en su mesa',say:'',sayT:0,past:[]};
-    obj.position.set(s.x,0,s.z);obj.rotation.y=Math.PI;this.play(a,'sit',0);mix.update(Math.random()*2);return a;
+    obj.position.set(s.x,SEAT,s.z);obj.rotation.y=Math.PI;a.up=1;a.bones={};obj.traverse(b=>{if(b.isBone)a.bones[b.name]=b});this.play(a,'sit',0);mix.update(Math.random()*2);return a;
   }
   // --- movimiento ---
   route(sx,sz,tx,tz){
@@ -207,7 +207,10 @@ export class Office{
       if(a.path){const o=a.obj.position;let v=a.speed*dt;while(a.path.length&&v>0){const p=a.path[0],dx=p.x-o.x,dz=p.z-o.z,l=Math.hypot(dx,dz);if(l>.001){const y=Math.atan2(dx,dz),k=((y-a.obj.rotation.y+Math.PI*3)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;a.obj.rotation.y+=k*Math.min(1,dt*13)}if(l<=v){o.x=p.x;o.z=p.z;a.path.shift();v-=l}else{o.x+=dx/l*v;o.z+=dz/l*v;v=0}}
         if(!a.path.length){a.path=null;if(a.face!=null)a.obj.rotation.y=a.face;a.sit=a.then==='sit';this.play(a,a.sit?'sit':'idle');const f=a.done;a.done=null;f?.()}}
       else if(!a.busy&&live&&(a.wait-=dt)<0)this.idle(a);
-      if(this.group.visible)a.mix.update(dt);
+      // La animación "sit" es para sentarse en el suelo: aquí sube al asiento, baja las piernas y teclea.
+      a.up+=((a.sit?1:0)-a.up)*Math.min(1,dt*9);a.obj.position.y=SEAT*a.up;
+      if(this.group.visible){a.mix.update(dt);if(a.up>.02){const b=a.bones,u=a.up,ty=a.k&&!a.say?Math.sin(t*11+a.obj.id):0,to=(n,x,y,z)=>{const r=b[n]?.rotation;if(r)r.set(r.x+(x-r.x)*u,r.y+(y-r.y)*u,r.z+(z-r.z)*u)};
+        to('leg-left',-.95,0,0);to('leg-right',-.95,0,0);to('arm-left',0,-1.12,-.3+ty*.08);to('arm-right',0,1.12,.3+ty*.08)}}
     }
     if(this.box.visible&&this.parcel!=null)this.box.position.x+=(this.parcel-this.box.position.x)*Math.min(1,dt*3);
     this.lights.forEach((l,i)=>{const s=this.stages[i];l.m.material.color.set(s==='ok'?'#4ade80':s==='run'?(t*3%1<.5?'#ffc53d':'#7a6020'):s==='fail'&&!safe?'#ff3650':'#56505f')});
