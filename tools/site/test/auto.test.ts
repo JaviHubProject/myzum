@@ -393,3 +393,13 @@ describe('servicio', () => {
     }
   });
 });
+
+describe('ejecutar algo', () => {
+  it('le da lo que necesita por su entrada, y solo devuelve lo que imprime', async () => {
+    const run = runIn(base);
+    expect(await run('sh', ['-c', 'cat; echo aviso >&2'], 1, 'CANARY')).toBe('CANARY');
+    // Sin nada que darle, la entrada está cerrada: no se queda esperando.
+    expect(await run('cat', [], 0.1)).toBe('');
+    await expect(run('sh', ['-c', 'echo por qué >&2; exit 1'])).rejects.toThrow('por qué');
+  });
+});

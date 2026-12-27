@@ -332,6 +332,7 @@ async function edit(): Promise<void> {
     user: me.user,
     local: me.local ?? false,
     publish: me.publish ?? false,
+    platform: me.platform ?? false,
     calm: calm.matches,
     loaded,
     onLocale: () => {

@@ -27,3 +27,6 @@ local/*
 
 # Worktrees de sesiones de Claude Code
 .claude/worktrees/
+
+# Configuración de despliegue de la plataforma: se genera y se borra en cada subida (ADR 0038)
+apps/worker/wrangler.platform.jsonc

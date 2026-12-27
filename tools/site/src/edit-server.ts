@@ -2,8 +2,8 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { MAX_PDF_BYTES } from './document.ts';
-import { HOST } from './edit-app.ts';
 
+export const HOST = 'localhost:8788';
 export const MAX_BODY = MAX_PDF_BYTES + 1024;
 
 const refuse = (res: ServerResponse, status: number, body: object): void => {

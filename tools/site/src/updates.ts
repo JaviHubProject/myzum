@@ -97,7 +97,7 @@ export interface UpdateOptions {
  * cerrada: ante la duda, se compila.
  */
 const QUIET =
-  /^(?:docs\/|prototipos\/|\.claude\/|\.github\/|[^/]+\.md$|apps\/worker\/migrations\/|(?:apps|packages|tools)\/[^/]+\/(?:test|e2e)\/)/;
+  /^(?:docs\/|prototipos\/|\.claude\/|\.github\/|[^/]+\.md$|(?:apps|packages|tools)\/[^/]+\/(?:test|e2e)\/)/;
 /** Entre una compilación y la siguiente. Compilar ocupa el equipo entero unos minutos. */
 export const REST_MS = 60 * 60_000;
 

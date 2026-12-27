@@ -50,6 +50,8 @@ export interface Desk {
   readonly cvFile: CvInfo | null | undefined;
   /** Es el editor de tu equipo: ni cuenta que borrar, ni GitHub, ni directo. */
   readonly local: boolean;
+  /** Y desde aquí se puede poner en marcha la plataforma. */
+  readonly platform: boolean;
   /** Dirección ya guardada, o `null` si la ciudad aún no existe. */
   readonly slug: string | null;
   readonly repos: Repos | null;
@@ -413,6 +415,13 @@ function more(d: Desk): HTMLElement[] {
       button(m.download, d.download),
       filePicker(m.upload, 'application/json,.json', d.upload),
     ),
+    ...(d.platform
+      ? [
+          h('h3', {}, m.platform),
+          h('p', { class: 'hint' }, m.platformHint),
+          h('p', {}, h('a', { href: '/plataforma' }, m.platformGo)),
+        ]
+      : []),
   ];
   if (d.local) return parts;
   const drop = button(m.accountDrop, d.dropAccount, 'danger');

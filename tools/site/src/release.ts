@@ -91,17 +91,23 @@ export function samePage(a: Page | undefined, b: Page | undefined): boolean {
   return a.name === b.name && a.yaml.equals(b.yaml) && pdf;
 }
 
-/** Ejecuta algo y devuelve lo que imprime. Falla si acaba mal o tarda demasiado. */
-export type Run = (command: string, args: readonly string[], minutes?: number) => Promise<string>;
+/** Ejecuta algo y devuelve lo que imprime (sus avisos, solo si falla). Falla si acaba mal o tarda demasiado. */
+export type Run = (
+  command: string,
+  args: readonly string[],
+  minutes?: number,
+  /** Lo que recibe por su entrada. Nunca se escribe en ningún otro sitio. */
+  input?: string,
+) => Promise<string>;
 
 export const runIn =
   (cwd: string): Run =>
-  (command, args, minutes = 10) =>
+  (command, args, minutes = 10, input = '') =>
     new Promise((done, fail) => {
-      // Sin shell y sin entrada: ni se interpreta nada ni se puede quedar esperando una respuesta.
+      // Sin shell y con la entrada cerrada: ni se interpreta nada ni se queda esperando una respuesta.
       const child = spawn(command, args, {
         cwd,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: ['pipe', 'pipe', 'pipe'],
         // Con grupo propio: al cortarlo caen también los procesos que haya abierto.
         detached: true,
         env: {
@@ -109,12 +115,20 @@ export const runIn =
           CI: 'true',
           GIT_TERMINAL_PROMPT: '0',
           WRANGLER_SEND_METRICS: 'false',
+          // Que su registro en disco no lleve lo que manda a Cloudflare.
+          WRANGLER_LOG_SANITIZE: 'true',
         },
       });
-      let out = '';
+      // Si acaba antes de leerla, ya se sabrá por cómo ha terminado.
+      child.stdin.on('error', () => undefined);
+      child.stdin.end(input);
+      let [out, all] = ['', ''];
       let late = false;
-      const keep = (d: Buffer) => (out = (out + d.toString()).slice(-200_000));
-      child.stdout.on('data', keep);
+      const keep = (d: Buffer) => (all = (all + d.toString()).slice(-200_000));
+      child.stdout.on('data', (d: Buffer) => {
+        out = (out + d.toString()).slice(-200_000);
+        keep(d);
+      });
       child.stderr.on('data', keep);
       const name = `${basename(command)} ${args.map((a) => basename(a)).join(' ')}`;
       const timer = setTimeout(() => {
@@ -134,7 +148,7 @@ export const runIn =
         clearTimeout(timer);
         if (late) return;
         if (code === 0) return done(out);
-        fail(new Error(`${name} ha fallado:\n${out.trim().split('\n').slice(-6).join('\n')}`));
+        fail(new Error(`${name} ha fallado:\n${all.trim().split('\n').slice(-6).join('\n')}`));
       });
     });
 
