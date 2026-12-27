@@ -66,7 +66,7 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
   }
   addCvRoutes(app);
   addAuthRoutes(app, send);
-  addOwnerRoutes(app);
+  addOwnerRoutes(app, send);
   addGithubRoutes(app);
   addLiveRoutes(app);
   addNeighbourRoutes(app);

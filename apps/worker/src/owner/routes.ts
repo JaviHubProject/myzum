@@ -4,7 +4,7 @@ import { newInvite, randomId } from '@myzum/shared';
 import { NO_STORE, notFound } from '../base.ts';
 import type { Env } from '../app.ts';
 import type { ErrorBody } from '../base.ts';
-import { ownerOf, SESSION_CLEAR, sessionOf } from '../auth/routes.ts';
+import { githubApp, ownerOf, SESSION_CLEAR, sessionOf } from '../auth/routes.ts';
 import { SESSION_COOKIE } from '../auth/session.ts';
 import type { Session } from '../auth/session.ts';
 import { randomToken, sha256Hex } from '../auth/tokens.ts';
@@ -18,9 +18,11 @@ import {
   renamePage,
   SlugUnavailableError,
 } from '../db/index.ts';
+import { PublicRepos } from '../github/public.ts';
 import { byteLength, MAX_CONFIG_BYTES, parseConfigInput } from '../page/config-input.ts';
 import type { ConfigIssue } from '../page/config-input.ts';
 import { pageStub } from '../page/page-stub.ts';
+import { mayAsk, slowDown } from '../security/limits.ts';
 
 type App = Hono<{ Bindings: Env; Variables: { host: string } }>;
 type Ctx = Context<{ Bindings: Env; Variables: { host: string } }>;
@@ -44,7 +46,7 @@ const refuse = (c: Ctx, body: SaveError, status: 400 | 409) =>
  * La página de quien está dentro (ADR 0030). Ninguna ruta admite un id de página ni de cuenta:
  * los dos salen de la sesión (ADR 0001, T1).
  */
-export function addOwnerRoutes(app: App): void {
+export function addOwnerRoutes(app: App, send: typeof fetch): void {
   app.get('/api/my/page', async (c) => {
     const session = await sessionOf(c);
     if (!session) return c.json<ErrorBody>({ error: 'signed_out' }, 401, NO_STORE);
@@ -121,7 +123,29 @@ export function addOwnerRoutes(app: App): void {
     const app = /^[a-z0-9-]{1,60}$/.exec(c.env.GITHUB_APP_SLUG ?? '')?.[0];
     const install = app ? `https://github.com/apps/${app}/installations/new` : null;
     const repos = await reposOf(c.env.DB, session.accountId);
-    return c.json({ repos, install }, 200, NO_STORE);
+    // Con `target`, GitHub abre ya la cuenta de quien instala.
+    return c.json({ repos, install, target: session.githubUserId }, 200, NO_STORE);
+  });
+
+  /** Sus repos públicos, para elegir cuáles construir, y lo que hace falta de cada uno (ADR 0039). */
+  app.get('/api/my/projects', async (c) => {
+    const session = await sessionOf(c);
+    if (!session) return c.json<ErrorBody>({ error: 'signed_out' }, 401, NO_STORE);
+    if (!(await mayAsk(c.env, session.accountId))) return slowDown(c);
+    const github = githubApp(c.env);
+    const found = github && (await new PublicRepos(github, send).list(session));
+    return found
+      ? c.json({ projects: found }, 200, NO_STORE)
+      : c.json({ error: 'github' }, 502, NO_STORE);
+  });
+  app.get('/api/my/projects/:id', async (c) => {
+    const session = await sessionOf(c);
+    if (!session) return c.json<ErrorBody>({ error: 'signed_out' }, 401, NO_STORE);
+    const [github, id] = [githubApp(c.env), Number(c.req.param('id'))];
+    if (!github || !Number.isSafeInteger(id) || id < 1) return notFound(c);
+    if (!(await mayAsk(c.env, session.accountId))) return slowDown(c);
+    const found = await new PublicRepos(github, send).details(id, session.githubUserId);
+    return found ? c.json(found, 200, NO_STORE) : notFound(c);
   });
 
   // Se borra todo y de verdad: la página, la cuenta y todas sus sesiones.
@@ -197,9 +221,6 @@ async function store(c: Ctx, owner: Session, revision: number, config: Config): 
     throw err;
   }
 }
-
-/** Ha gastado lo que le toca hoy (ADR 0037). */
-const slowDown = (c: Ctx) => c.json<ErrorBody>({ error: 'slow_down' }, 429, NO_STORE);
 
 type Saved = { ok: true; revision: number } | { ok: false; error: string; issues?: ConfigIssue[] };
 function done(c: Ctx, result: Saved): Response {

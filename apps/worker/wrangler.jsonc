@@ -45,6 +45,8 @@
     { "name": "LIMIT_READ", "namespace_id": "7001", "simple": { "limit": 300, "period": 60 } },
     { "name": "LIMIT_WRITE", "namespace_id": "7002", "simple": { "limit": 60, "period": 60 } },
     { "name": "LIMIT_RARE", "namespace_id": "7003", "simple": { "limit": 5, "period": 60 } },
+    // Por cuenta: las consultas a GitHub salen del cupo de la App, que es de todos (ADR 0039).
+    { "name": "LIMIT_GITHUB", "namespace_id": "7004", "simple": { "limit": 30, "period": 60 } },
   ],
   "vars": {
     "ALLOWED_HOSTS": "localhost:8787,127.0.0.1:8787",

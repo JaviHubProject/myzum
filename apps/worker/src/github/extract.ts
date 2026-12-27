@@ -1,24 +1,14 @@
 import { firstLine, repoFacts, repoSignal } from '@myzum/shared';
 import type { RepoFacts, RepoSignal } from '@myzum/shared';
+import { at, isId } from './json.ts';
 
 /**
  * Extractores de webhooks (ADR 0011): copian a un objeto pequeño solo las rutas de la lista blanca.
  * El resto del aviso de GitHub no se mira, no se guarda y no sale en ningún registro.
  */
 
-/** Un campo de un JSON ajeno, sin fiarse de su forma. */
-const at = (value: unknown, ...path: string[]): unknown => {
-  let v = value;
-  for (const key of path) {
-    if (typeof v !== 'object' || v === null || !Object.hasOwn(v, key)) return undefined;
-    v = Reflect.get(v, key);
-  }
-  return v;
-};
 const line = (value: unknown, max: number): string | undefined =>
   (typeof value === 'string' && firstLine(value, max)) || undefined;
-const isId = (value: unknown): value is number =>
-  Number.isSafeInteger(value) && (value as number) > 0;
 
 /** Avisos a los que se hace caso. Los demás se rechazan sin leer su contenido. */
 export const REPO_EVENTS = [

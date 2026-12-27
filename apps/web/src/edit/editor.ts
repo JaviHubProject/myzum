@@ -1,5 +1,5 @@
 import './editor.css';
-import type { Invite, Locale, NewInvite } from '@myzum/shared';
+import type { Invite, Locale, NewInvite, RepoCard, RepoDetails } from '@myzum/shared';
 import type { User } from '../account.ts';
 import { BRAND } from '../brand.ts';
 import type { LiveView } from '../cards-view.ts';
@@ -12,6 +12,8 @@ import {
   deleteAccount,
   loadInvites,
   loadOffer,
+  loadProject,
+  loadProjects,
   loadRepos,
   publish,
   publishState,
@@ -21,12 +23,22 @@ import {
   sendSheets,
 } from './api.ts';
 import type { CvInfo, Issue, Loaded, Made, Offer, Repos } from './api.ts';
-import { arrange, History, previewOf, starter } from './draft.ts';
+import {
+  arrange,
+  bringRepo,
+  furnish,
+  History,
+  isBare,
+  newProject,
+  previewOf,
+  starter,
+} from './draft.ts';
 import type { Draft } from './draft.ts';
 import { button, Form } from './fields.ts';
 import type { Guests } from './guests.ts';
 import { fieldPath, panelOf, placeOf } from './panels.ts';
 import type { Desk, Place } from './panels.ts';
+import type { Picker } from './pick.ts';
 import { Album, EditScene } from './scene.ts';
 import { EDIT } from './strings.ts';
 
@@ -42,18 +54,33 @@ export interface EditorOptions {
   onLocale: () => Locale;
 }
 
+/** Hasta dónde sube un edificio mientras se lee su repo, y lo que tarda cada parte. */
+const READING = 0.4;
+const READING_MS = 2800;
+const RISING_MS = 4200;
+
 /** Editor de la ciudad: la escena de verdad y, al lado, un panel con lo que se está tocando. */
 export function editorView(o: EditorOptions): LiveView {
   let { locale } = o;
   let s = EDIT[locale];
   let { revision, cvFile } = o.loaded;
-  let draft: Draft = arrange(o.loaded.config ?? starter(o.user.login, s.buildings.fresh));
+  let draft: Draft = arrange(
+    o.loaded.config ?? starter(o.user.login, o.local ? s.buildings.fresh : null),
+  );
   let slug = o.loaded.config ? draft.page.slug : null;
   let saved = JSON.stringify(draft);
   let dirty = o.loaded.config === null;
   let saving = false;
   let publishing = false;
-  let place: Place = { at: 'home', tab: 'buildings' };
+  // Quien llega por primera vez empieza eligiendo qué construir.
+  const pick = !o.local && o.loaded.config === null;
+  let place: Place = { at: 'home', tab: 'buildings', ...(pick && { pick }) };
+  let cards: Picker['cards'] = null;
+  let asked = false;
+  const chosen = new Set<number>();
+  const works = new Map<string, number>();
+  /** Lo leído de cada repo: al deshacer, un edificio no se queda sin amueblar. */
+  const read = new Map<number, RepoDetails>();
   let waiting = 0;
   let closed = false;
   let repos: Repos | null = null;
@@ -75,7 +102,7 @@ export function editorView(o: EditorOptions): LiveView {
     calm: o.calm,
     onTower: (i) => {
       const p = draft.projects[i];
-      if (p) go({ at: 'project', id: p.id, tab: 'look' });
+      if (p && !works.has(p.id)) go({ at: 'project', id: p.id, tab: 'look' });
     },
     onAgent: (agent) => {
       if (place.at === 'project') go({ at: 'project', id: place.id, tab: 'people', agent });
@@ -124,7 +151,8 @@ export function editorView(o: EditorOptions): LiveView {
         place.at === 'project' ? draft.projects.findIndex((p) => p.id === placeId()) : -1;
       const inside = place.at === 'project' && place.tab === 'people';
       const agent = place.at === 'project' ? (place.agent ?? null) : null;
-      scene.show({ page, locale, project, inside, agent });
+      const label = s.pick.label;
+      scene.show({ page, locale, project, inside, agent, works: new Map(works), label });
     }, wait);
   }
   const placeId = () => (place.at === 'project' ? place.id : '');
@@ -140,6 +168,8 @@ export function editorView(o: EditorOptions): LiveView {
     const last = history.back();
     if (!last) return;
     draft = last;
+    works.clear();
+    dressBare();
     dirty = JSON.stringify(draft) !== saved;
     say(dirty ? s.unsaved : '');
     dress();
@@ -158,6 +188,7 @@ export function editorView(o: EditorOptions): LiveView {
 
   function go(to: Place): void {
     place = to;
+    if (picking() && !asked) void look();
     // El código se enseña una vez: al salir de Invitados ya no está.
     if (to.at !== 'home' || to.tab !== 'guests') made = null;
     panel.replaceChildren(...panelOf(desk(), place));
@@ -179,6 +210,8 @@ export function editorView(o: EditorOptions): LiveView {
     slug,
     repos,
     guests: o.local ? null : guests(),
+    picker: o.local ? null : { cards, chosen, load: () => void look(), build, blank: blankProject },
+    works,
     change: (key, how) => {
       history.keep(draft, key, Date.now());
       how();
@@ -254,14 +287,95 @@ export function editorView(o: EditorOptions): LiveView {
     [repos, invites] = await Promise.all([loadRepos(), loadInvites()]);
     if (closed) return;
     const waiting =
-      (place.at === 'home' && place.tab === 'guests') ||
+      (place.at === 'home' && (place.tab === 'guests' || place.tab === 'buildings')) ||
       (place.at === 'project' && place.tab === 'github');
     if (waiting) render();
   }
 
+  const dressBare = () => {
+    for (const project of draft.projects) {
+      for (const source of project.sources) {
+        const known = source.connector === 'github' && read.get(source.repoId);
+        if (known && isBare(project, known.id)) furnish(project, known);
+      }
+    }
+  };
+
+  /** Los repos públicos entre los que elegir. */
+  async function look(): Promise<void> {
+    asked = true;
+    cards = null;
+    if (picking()) render();
+    cards = (await loadProjects()) ?? 'failed';
+    if (!closed && picking()) render();
+  }
+  const picking = () => place.at === 'home' && place.pick === true;
+  const home = () => place.at === 'home' && place.tab === 'buildings' && !place.pick;
+
+  function blankProject(): void {
+    history.keep(draft, '', 0);
+    const p = newProject(draft, s.buildings.fresh);
+    touched();
+    go({ at: 'project', id: p.id, tab: 'facts' });
+  }
+
+  /** Los edificios se levantan mientras llega lo que hay que poner en cada uno. */
+  function build(list: readonly RepoCard[]): void {
+    history.keep(draft, '', 0);
+    const started = list.map((card) => ({ card, id: bringRepo(draft, card).id }));
+    for (const { id } of started) works.set(id, READING);
+    chosen.clear();
+    touched();
+    go({ at: 'home', tab: 'buildings' });
+    say(s.pick.working(started.length));
+    started.forEach(({ card, id }, i) => void raise(card, id, i * 500));
+  }
+  const pause = (ms: number) => new Promise((next) => setTimeout(next, o.calm ? 0 : ms));
+  async function raise(card: RepoCard, id: string, after: number): Promise<void> {
+    // La obra no corre más de lo que se puede ver, aunque GitHub conteste al momento.
+    const [details] = await Promise.all([loadProject(card.id), pause(READING_MS + after)]);
+    if (closed) return;
+    if (details) read.set(card.id, details);
+    dressBare();
+    // Se ha deshecho o se ha cargado una copia mientras tanto: esa obra ya no existe.
+    if (!works.has(id)) return;
+    works.set(id, 1);
+    touched();
+    say(s.pick.working(works.size));
+    if (home()) render();
+    await pause(RISING_MS);
+    if (closed) return;
+    works.delete(id);
+    if (home()) render();
+    preview(0);
+    say(works.size ? s.pick.working(works.size) : s.pick.done);
+  }
+
+  /** Al volver de GitHub, los repos que se acaban de añadir están ya en la lista. */
+  const refresh = () => {
+    if (o.local || document.visibilityState !== 'visible') return;
+    void loadRepos().then((now) => {
+      if (closed || !now || JSON.stringify(now) === JSON.stringify(repos)) return;
+      if (repos && now.repos.length > repos.repos.length) say(s.pick.connected);
+      repos = now;
+      const shown = place.at === 'home' ? place.tab === 'buildings' : place.tab === 'github';
+      if (shown) render();
+    });
+  };
+
   /** Devuelve si ha quedado todo guardado. */
   async function store(): Promise<boolean> {
     if (saving) return false;
+    // Vaciar una ciudad que ya existe sí se puede guardar: es la forma de dejar de enseñarla.
+    if (!draft.projects.length && slug === null) {
+      say(s.pick.empty);
+      return false;
+    }
+    // Guardar es publicar: un edificio a medio leer saldría sin nada.
+    if ([...works.values()].some((upTo) => upTo < 1)) {
+      say(s.pick.wait);
+      return false;
+    }
     saving = true;
     form.quiet();
     dress();
@@ -435,6 +549,7 @@ export function editorView(o: EditorOptions): LiveView {
       if (!parsed.success) return say(s.more.badFile);
       history.keep(draft, '', 0);
       draft = arrange(parsed.data);
+      works.clear();
       go({ at: 'home', tab: 'buildings' });
       touched();
     } catch {
@@ -480,8 +595,10 @@ export function editorView(o: EditorOptions): LiveView {
       watch.observe(el);
       addEventListener('beforeunload', guard);
       addEventListener('keydown', onKey);
+      document.addEventListener('visibilitychange', refresh);
       preview(0);
       if (!o.local) void loadRest();
+      if (picking()) void look();
     },
     stop: () => {
       closed = true;
@@ -489,6 +606,7 @@ export function editorView(o: EditorOptions): LiveView {
       watch.disconnect();
       removeEventListener('beforeunload', guard);
       removeEventListener('keydown', onKey);
+      document.removeEventListener('visibilitychange', refresh);
       scene.stop();
     },
   };

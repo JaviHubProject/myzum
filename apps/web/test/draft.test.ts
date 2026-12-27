@@ -2,10 +2,14 @@ import { parsePageConfig } from '@myzum/shared';
 import { describe, expect, it } from 'vitest';
 import {
   arrange,
+  bringRepo,
   dropRoom,
   freshId,
   heldBack,
+  furnish,
   History,
+  housed,
+  isBare,
   move,
   newAgent,
   newProject,
@@ -52,6 +56,43 @@ describe('borrador', () => {
     const draft = demo();
     for (let i = 0; i < 4; i++) newProject(draft, 'Mi proyecto');
     expect(valid(draft)).toEqual([]);
+  });
+
+  it('un repo se construye y luego se amuebla, sin pisar lo que se haya escrito', () => {
+    const draft = starter('ada-demo', null);
+    expect(draft.projects).toEqual([]);
+    expect(valid(draft)).toEqual([]);
+    const repos = [
+      { id: 1, name: 'tienda.js' },
+      { id: 2, name: 'x'.repeat(100) },
+    ];
+    const [shop, long] = repos.map((r) => bringRepo(draft, r));
+    expect(valid(draft)).toEqual([]);
+    expect(long!.name).toHaveLength(60);
+    // Sin lo que cuenta GitHub ya vale: si no contesta, el edificio se queda.
+    expect(shop).toMatchObject({
+      name: 'tienda.js',
+      sources: [{ repoId: 1, repoVisibility: 'public', display: { branches: false } }],
+    });
+    const details = {
+      id: 1,
+      name: 'tienda.js',
+      about: 'Vende cosas.',
+      stack: ['TypeScript'],
+      links: [{ kind: 'site' as const, url: 'https://tienda.example/' }],
+    };
+    furnish(shop!, details);
+    expect(shop).toMatchObject({ summary: { es: 'Vende cosas.' }, stack: ['TypeScript'] });
+    shop!.summary = { es: 'Lo mío' };
+    shop!.links = [];
+    furnish(shop!, details);
+    expect(shop).toMatchObject({ summary: { es: 'Lo mío' }, links: [] });
+    // Solo se amuebla el de ese repo, y mientras nadie lo haya tocado.
+    expect([isBare(shop!, 1), isBare(long!, 2), isBare(long!, 1)]).toEqual([false, true, false]);
+    // Su id se ve en la página: no dice cómo se llama el repo.
+    expect(shop!.id).toMatch(/^p-[a-z0-9]+$/);
+    expect(valid(draft)).toEqual([]);
+    expect([...housed(draft)]).toEqual([1, 2]);
   });
 
   it('un campo vacío se quita, no se guarda vacío', () => {

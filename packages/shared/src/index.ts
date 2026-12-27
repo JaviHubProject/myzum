@@ -19,3 +19,4 @@ export * from './snapshot.ts';
 export * from './text.ts';
 export * from './visitor.ts';
 export * from './ws.ts';
+export * from './repo-card.ts';

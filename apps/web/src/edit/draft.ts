@@ -5,6 +5,8 @@ import type {
   Project,
   PublicPage,
   PublicProject,
+  RepoDetails,
+  RepoFacts,
   RoomKind,
 } from '@myzum/shared';
 import { officeOf } from '../office.ts';
@@ -63,10 +65,10 @@ export function move<T>(list: T[], from: number, to: number): boolean {
   return true;
 }
 
-export function newProject(draft: Draft, name: string): Project {
+export function newProject(draft: Draft, name: string, base = name): Project {
   const project: Project = {
     id: freshId(
-      name,
+      base,
       draft.projects.map((p) => p.id),
       'proyecto',
     ),
@@ -81,8 +83,48 @@ export function newProject(draft: Draft, name: string): Project {
   return project;
 }
 
-/** Primera ciudad de quien aún no tiene: se puede guardar tal cual. */
-export function starter(login: string, projectName: string): Draft {
+type GithubSource = Extract<Project['sources'][number], { connector: 'github' }>;
+
+/** Un repo recién conectado empieza sin enseñar ningún detalle: cada uno se activa a propósito. */
+export const sourceFor = (repo: RepoFacts): GithubSource => ({
+  connector: 'github',
+  repoId: repo.id,
+  repoVisibility: repo.private ? 'private' : 'public',
+  privateOptIn: false,
+  display: { commitMessages: false, branches: false, authors: false, securityDetails: false },
+});
+
+/** Los repos que ya tienen edificio. */
+export const housed = (draft: Draft): Set<number> =>
+  new Set(
+    draft.projects.flatMap((p) =>
+      p.sources.flatMap((x) => (x.connector === 'github' ? [x.repoId] : [])),
+    ),
+  );
+
+/** Un edificio para un repo público, aún sin amueblar. */
+export function bringRepo(draft: Draft, repo: Pick<RepoFacts, 'id' | 'name'>): Project {
+  // El id es público y no cambia: del nombre del repo no se deriva, que puede dejar de enseñarse.
+  const [n = 0] = crypto.getRandomValues(new Uint32Array(1));
+  const project = newProject(draft, repo.name.slice(0, 60), `p-${n.toString(36)}`);
+  project.sources = [sourceFor({ ...repo, private: false })];
+  return project;
+}
+
+/** Si sigue siendo el edificio de ese repo y nadie le ha puesto nada. */
+export const isBare = (project: Project, repoId: number): boolean =>
+  project.summary.es === project.name &&
+  project.sources.some((s) => s.connector === 'github' && s.repoId === repoId);
+
+/** Lo que cuenta GitHub de él, sin pisar lo que su dueño haya escrito mientras tanto. */
+export function furnish(project: Project, d: RepoDetails): void {
+  if (d.about && project.summary.es === project.name) project.summary = { es: d.about };
+  if (d.stack) project.stack ??= d.stack;
+  project.links ??= d.links;
+}
+
+/** Primera ciudad de quien aún no tiene. Sin nombre de proyecto, un solar vacío. */
+export function starter(login: string, projectName: string | null): Draft {
   const slug = freshId(login, [], 'mi-ciudad').slice(0, 32);
   const draft: Draft = {
     version: 1,
@@ -104,7 +146,7 @@ export function starter(login: string, projectName: string): Draft {
     },
     projects: [],
   };
-  newProject(draft, projectName);
+  if (projectName !== null) newProject(draft, projectName);
   return draft;
 }
 

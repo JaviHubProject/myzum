@@ -99,8 +99,8 @@ describe('una persona nueva', () => {
     await grace.click('.tabs >> text=Ciudad');
     await grace.getByLabel('Dirección', { exact: true }).fill('ciudad-grace');
     await grace.click('.tabs >> text=Edificios');
-    await grace.click('.buildings .open >> nth=0');
-    await grace.click('.tabs >> text=Datos');
+    await grace.click('text=Añadir proyecto');
+    await grace.click('text=Empezar uno vacío');
     await grace.getByLabel('Nombre', { exact: true }).fill('Compilador');
     await saved(grace);
 
@@ -280,10 +280,53 @@ describe('una persona nueva', () => {
     await guest.waitForSelector('.paper h1 >> text=Privacy');
   });
 
+  it('elige sus proyectos de GitHub, los ve construir y los conecta', async () => {
+    const leo = await signIn(54, 'leo');
+    await leo.click('text=Crear mi ciudad');
+    await leo.waitForSelector('text=¿Qué quieres construir?');
+    // Los de otros (copias) no salen.
+    expect(await leo.locator('.repos strong').allTextContents()).toEqual(['brujula', 'faro']);
+    await leo.click('.edit-top .save');
+    await leo.waitForSelector('.edit-status >> text=Añade al menos un proyecto');
+    await leo.click('.repos >> text=brujula');
+    await leo.click('.repos >> text=faro');
+    await leo.click('text=Construir 2 edificios');
+    await leo.waitForSelector('.tag >> text=Construyendo brujula');
+    await leo.waitForSelector('.edit-status >> text=Tu ciudad está lista');
+    await leo.click('.buildings .open >> text=brujula');
+    await leo.click('.tabs >> text=Datos');
+    expect(await leo.getByLabel('Qué es').first().inputValue()).toBe('Orienta a quien se pierde.');
+    await leo.click('.edit-panel .back');
+
+    // El permiso, con los dos ya marcados. Al volver a la pestaña, conectado sin recargar.
+    expect(await leo.locator('.connect a').getAttribute('href')).toBe(
+      'https://github.com/apps/myzum-e2e/installations/new/permissions?suggested_target_id=54&repository_ids%5B%5D=5400&repository_ids%5B%5D=5401',
+    );
+    await github('installation', {
+      action: 'created',
+      installation: { id: 8, account: { id: 54, type: 'User' } },
+      repositories: [
+        { id: 5400, name: 'brujula', private: false },
+        { id: 5401, name: 'faro', private: false },
+      ],
+    });
+    await leo.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await leo.waitForSelector('.edit-status >> text=Conectado');
+    expect(await leo.locator('.connect').count()).toBe(0);
+    await leo.click('.tabs >> text=Ciudad');
+    await leo.getByLabel('Dirección', { exact: true }).fill('ciudad-leo');
+    await saved(leo);
+    const page = await visit(`${ORIGIN}/p/ciudad-leo`);
+    await page.click('.top .seg >> text=Texto');
+    expect(await text(page, 'main')).toContain('Orienta a quien se pierde.');
+  });
+
   it('borra su cuenta y no queda nada', async () => {
     const eva = await signIn(52, 'eva');
     await eva.click('text=Crear mi ciudad');
     await eva.waitForSelector('.edit .scene canvas');
+    await eva.click('text=Empezar uno vacío');
+    await eva.click('.edit-panel .back');
     await eva.click('.tabs >> text=Ciudad');
     await eva.getByLabel('Dirección', { exact: true }).fill('ciudad-eva');
     await saved(eva);

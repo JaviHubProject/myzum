@@ -12,6 +12,9 @@ import { LiveOffice } from './room.ts';
 import { disposeTree, Stage } from './stage.ts';
 import type { Insets, ScreenPoint } from './stage.ts';
 
+/** Lo que tarda en levantarse una torre entera si nada la frena, en segundos. */
+export const BUILD_SECONDS = 6.5;
+
 export interface CityOptions {
   /** Una torre por proyecto, con el aspecto que haya elegido su dueño. */
   towers: readonly TowerLook[];
@@ -32,6 +35,11 @@ export interface CityView {
   select: (index: number | null) => void;
   /** Gira la cámara hasta tener una torre delante y se queda quieta; `null` la suelta. */
   face: (index: number | null) => void;
+  /**
+   * Pone una torre en obras: sube sola, poco a poco, hasta la parte `upTo` (de 0 a 1). Con `null` queda
+   * terminada.
+   */
+  construct: (index: number, upTo: number | null) => void;
   /** Enciende el filo de una torre: verde, ámbar o rojo. */
   light: (index: number, state: keyof typeof LIGHTS) => void;
   /** Torre que hay en un punto del lienzo, o -1. */
@@ -107,6 +115,16 @@ export function openCity(options: CityOptions): CityView {
   /** Mientras se mira una torre a propósito, la ciudad no gira sola. */
   let held = false;
 
+  /** Torres en obras: por dónde van y hasta dónde pueden llegar. */
+  const works = new Map<number, { now: number; upTo: number }>();
+  let clock = performance.now();
+  const finish = (index: number) => {
+    if (!works.delete(index)) return;
+    city.work(index, null, time);
+    stage.shade();
+    stage.dirty = true;
+  };
+
   const touch = () => (idle = 0);
 
   stage.onStep = (dt) => {
@@ -117,6 +135,17 @@ export function openCity(options: CityOptions): CityView {
       office?.step(dt);
       // Gira despacio mientras nadie toca nada.
       if (main < 0 && !held && idle > 4) orbit.goal.azimuth += dt * 0.035;
+      stage.dirty = true;
+    }
+    // Con el reloj de verdad: en un equipo lento la obra va a saltos, pero acaba a su hora.
+    const at = performance.now();
+    const spent = Math.min(1, (at - clock) / 1000);
+    clock = at;
+    for (const [i, w] of works) {
+      const step = o.calm ? 1 : spent / BUILD_SECONDS;
+      w.now = Math.min(Math.max(w.now, w.upTo), w.now + step);
+      city.work(i, w.now, time);
+      stage.shade();
       stage.dirty = true;
     }
     if (opened !== goal) {
@@ -178,6 +207,7 @@ export function openCity(options: CityOptions): CityView {
       (t, i) => (t.glow.emissiveIntensity = city.glow * (i === selected ? 1.6 : 1)),
     );
     if (main >= 0) city.open(main, opened);
+    for (const [i, w] of works) city.work(i, w.now, time);
     stage.shade();
     stage.dirty = true;
   }
@@ -213,6 +243,7 @@ export function openCity(options: CityOptions): CityView {
         leave();
       }
       if (selected !== null && selected >= o.towers.length) selected = null;
+      for (const i of [...works.keys()]) if (i >= o.towers.length) works.delete(i);
       city = raise();
       if (reach !== district.reach) {
         town = townOf();
@@ -243,6 +274,11 @@ export function openCity(options: CityOptions): CityView {
       [to.x, to.z] = [t.parcel.x * 0.75, t.parcel.z * 0.75];
       stage.dirty = true;
     },
+    construct: (index, upTo) => {
+      if (upTo === null || !city.towers[index]) return finish(index);
+      works.set(index, { now: works.get(index)?.now ?? 0, upTo });
+      restore();
+    },
     light: (index, state) => {
       city.towers[index]?.strip.color.set(LIGHTS[state]);
       stage.dirty = true;
@@ -260,11 +296,15 @@ export function openCity(options: CityOptions): CityView {
     },
     towerPoint: (index) => {
       const t = city.towers[index];
-      return t ? stage.toScreen(t.parcel.x, t.tip + 1, t.parcel.z) : { x: 0, y: 0 };
+      const w = works.get(index);
+      const top = t && w ? t.height * w.now + 5 : (t?.tip ?? 0) + 1;
+      return t ? stage.toScreen(t.parcel.x, top, t.parcel.z) : { x: 0, y: 0 };
     },
     enter: async (index, options) => {
       const tower = city.towers[index];
       if (!tower) throw new Error('esa torre no existe');
+      // Dentro no hay obras: se entra con todo terminado.
+      for (const i of [...works.keys()]) finish(i);
       const { preset } = options.layout;
       const kit = await loadKit(options.assets, preset.agents);
       const again = main === index && goal === 1;

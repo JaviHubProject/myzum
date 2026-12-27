@@ -1,3 +1,4 @@
+import type { AccountId } from '@myzum/shared';
 import type { Context, MiddlewareHandler } from 'hono';
 import { sha256Hex } from '../auth/tokens.ts';
 import { NO_STORE } from '../base.ts';
@@ -11,6 +12,8 @@ export interface LimitEnv {
   LIMIT_WRITE?: RateLimit;
   /** Lo que casi nunca se hace: denunciar. */
   LIMIT_RARE?: RateLimit;
+  /** Preguntar a GitHub, por cuenta. */
+  LIMIT_GITHUB?: RateLimit;
 }
 type Kind = keyof LimitEnv;
 
@@ -53,5 +56,11 @@ export const limited =
     await next();
   };
 
-const slowDown = (c: Context) =>
+/** Lo mismo, contando por cuenta: quien ya está dentro no se esconde cambiando de red. */
+export async function mayAsk(env: LimitEnv, account: AccountId): Promise<boolean> {
+  const key = await sha256Hex(`github:${account}`);
+  return !env.LIMIT_GITHUB || (await env.LIMIT_GITHUB.limit({ key })).success;
+}
+
+export const slowDown = (c: Context) =>
   c.json<ErrorBody>({ error: 'slow_down' }, 429, { ...NO_STORE, 'Retry-After': '60' });
