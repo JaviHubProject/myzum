@@ -10,6 +10,8 @@ import { cardsView } from './cards-view.ts';
 import type { LiveView } from './cards-view.ts';
 import { CityHost, cityView } from './city.ts';
 import { holoPages } from './cv.ts';
+import { h } from './dom.ts';
+import { favourites, toggleFavourite } from './favourites.ts';
 import { headerView } from './header.ts';
 import { homeView } from './home-view.ts';
 import type { Header, HeaderOptions, View } from './header.ts';
@@ -135,6 +137,35 @@ function takeCode(): string | null {
   return found;
 }
 
+/** Al pie del modo texto, que está siempre a mano: guardar, denunciar y privacidad. */
+function pageFooter(data: PublicPage): HTMLElement {
+  const { slug, displayName: name } = data.page;
+  const s = STRINGS[locale].footer;
+  const foot = h('footer', { class: 'page-foot' });
+  const report = h('button', { type: 'button' }, s.report);
+  report.addEventListener('click', () => {
+    void import('./places.ts').then(({ reportDialog }) => {
+      const box = reportDialog(slug, locale);
+      app?.append(box);
+      box.showModal();
+    });
+  });
+  const save = h('button', { type: 'button' });
+  const paint = (on: boolean) => {
+    save.setAttribute('aria-pressed', String(on));
+    save.replaceChildren(on ? s.saved : s.save);
+  };
+  paint(favourites().some((f) => f.slug === slug));
+  save.addEventListener('click', () => paint(toggleFavourite({ slug, name })));
+  foot.append(
+    save,
+    report,
+    h('a', { href: '/explorar' }, s.explore),
+    h('a', { href: '/privacidad' }, s.privacy),
+  );
+  return foot;
+}
+
 function render(): void {
   const data = page;
   if (!data) return;
@@ -190,7 +221,7 @@ function render(): void {
   const title = textIn(data.page.title, locale);
 
   if (screen.kind === 'text') {
-    mount(title, null, header.el, textView(data, locale));
+    mount(title, null, header.el, textView(data, locale), ...(data.live ? [pageFooter(data)] : []));
     const article = screen.project && document.getElementById(anchorOf(screen.project.id));
     if (article) article.focus();
     else scrollTo(0, 0);
@@ -314,9 +345,23 @@ async function edit(): Promise<void> {
   mount(BRAND, view, view.el);
 }
 
+/** Explorar, privacidad y moderar: también aparte. */
+async function place(): Promise<void> {
+  const { placeView, PLACE_PATHS } = await import('./places.ts');
+  const path = PLACE_PATHS.find((p) => p === location.pathname) ?? PLACE_PATHS[0];
+  const onLocale = () => {
+    locale = locale === 'es' ? 'en' : 'es';
+    saveLocale(locale);
+    void place().then(() => document.querySelector<HTMLElement>('.lang')?.focus());
+  };
+  const { title, el } = await placeView(path, { locale, onLocale });
+  mount(title, null, el);
+}
+
 async function start(): Promise<void> {
   if (location.pathname === '/') return home();
   if (location.pathname === '/editar') return edit();
+  if (['/explorar', '/privacidad', '/moderar'].includes(location.pathname)) return place();
   const slug = slugFromPath(location.pathname);
   // Si la primera carga falla, al reintentar ya no está en la dirección.
   arrived = takeCode() ?? arrived;

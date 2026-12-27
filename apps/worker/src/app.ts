@@ -2,6 +2,9 @@ import type { PublicPage } from '@myzum/shared';
 import { addAuthRoutes } from './auth/routes.ts';
 import { createBase, notFound, PUBLIC_PAGE_CACHE, shell } from './base.ts';
 import type { BaseEnv } from './base.ts';
+import { addNeighbourRoutes } from './neighbours/routes.ts';
+import { limited } from './security/limits.ts';
+import type { LimitEnv } from './security/limits.ts';
 import { pageIdBySlug } from './db/index.ts';
 import { addGithubRoutes, MAX_WEBHOOK_BYTES, WEBHOOK_PATH } from './github/routes.ts';
 import { addLiveRoutes } from './live/routes.ts';
@@ -11,7 +14,7 @@ import { pageStub } from './page/page-stub.ts';
 import type { PageDO } from './page/page-do.ts';
 
 /** Bindings del Worker. Se irán añadiendo en cada PR de M2 (D1, PageDO). */
-export interface Env extends BaseEnv {
+export interface Env extends BaseEnv, LimitEnv {
   /** Índice global (ADR 0001). */
   DB: D1Database;
   /** Un Durable Object por página. Solo se usa a través de page-stub.ts (ESLint). */
@@ -26,6 +29,11 @@ export interface Env extends BaseEnv {
   GITHUB_WEBHOOK_SECRET?: string;
   /** Ids numéricos de GitHub de las personas invitadas, separados por comas. */
   INVITED_GITHUB_IDS?: string;
+  /** `si`: entra cualquiera con GitHub, hasta `MAX_ACCOUNTS` cuentas (ADR 0037). */
+  OPEN_SIGNUP?: string;
+  MAX_ACCOUNTS?: string;
+  /** Quién modera, igual que las personas invitadas. */
+  ADMIN_GITHUB_IDS?: string;
 }
 
 /**
@@ -38,15 +46,28 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
     [CV_PATH]: MAX_CV_BYTES,
   });
 
+  // Antes que ninguna ruta. Los avisos de GitHub no: vienen firmados y todos de las mismas direcciones.
+  app.on(
+    ['PUT', 'POST', 'DELETE'],
+    ['/api/my/*', '/api/admin/*', '/auth/*'],
+    limited('LIMIT_WRITE'),
+  );
+  app.on('GET', '/auth/*', limited('LIMIT_WRITE'));
+  app.post('/api/p/:slug/report', limited('LIMIT_RARE'));
+  for (const path of ['/api/*', '/cv/*']) app.use(path, limited('LIMIT_READ'));
+
   // La portada: entrar y, cuando se está dentro, tu cuenta. El mismo HTML que el resto.
   app.get('/', (c) => shell(c.env, c.req.url, ['/index.html']));
-  // El editor. No dice si se está dentro: eso lo pregunta la web en /api/me.
-  app.get('/editar', (c) => shell(c.env, c.req.url, ['/index.html']));
+  // No dicen si se está dentro ni si se modera: eso lo pregunta la web en /api/me.
+  for (const path of ['/editar', '/explorar', '/privacidad', '/moderar']) {
+    app.get(path, (c) => shell(c.env, c.req.url, ['/index.html']));
+  }
   addCvRoutes(app);
   addAuthRoutes(app, send);
   addOwnerRoutes(app);
   addGithubRoutes(app);
   addLiveRoutes(app);
+  addNeighbourRoutes(app);
 
   // Página pública. Slug inexistente, reservado o inválido, página sin config o con una
   // config que ya no vale: la MISMA respuesta que cualquier ruta desconocida. Solo lee.

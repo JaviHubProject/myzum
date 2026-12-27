@@ -152,6 +152,8 @@ export interface EditStrings {
     mode: string;
     modes: Record<'sim' | 'safe', [string, string]>;
     real: string;
+    listed: string;
+    listedHint: string;
     time: string;
     times: Record<CityTime, string>;
     palette: string;
@@ -410,6 +412,8 @@ const es: EditStrings = {
       safe: ['En calma', 'Sin actividad.'],
     },
     real: 'Lo que pasa de verdad solo lo ve quien tenga un código tuyo. Se crean en Invitados.',
+    listed: 'Salir en Explorar',
+    listedHint: 'Cualquiera podrá encontrar tu ciudad sin tener su dirección.',
     time: 'Hora del día',
     times: { night: 'Noche', dusk: 'Atardecer', day: 'Día' },
     palette: 'Colores',
@@ -681,6 +685,8 @@ const en: EditStrings = {
       safe: ['Quiet', 'No activity.'],
     },
     real: 'What is really going on is only for people who have a code from you. Create them in Guests.',
+    listed: 'Show it in Explore',
+    listedHint: 'Anyone will be able to find your city without having its address.',
     time: 'Time of day',
     times: { night: 'Night', dusk: 'Dusk', day: 'Day' },
     palette: 'Colours',

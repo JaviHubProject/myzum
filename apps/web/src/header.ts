@@ -86,7 +86,10 @@ export function headerView(o: HeaderOptions): Header {
   const el = h(
     'header',
     { class: 'top' },
-    h('span', { class: 'brand' }, BRAND),
+    // En la plataforma lleva a las demás ciudades; en un sitio personal no hay otras.
+    o.codes
+      ? h('a', { class: 'brand', href: '/explorar', 'aria-label': s.explore }, BRAND)
+      : h('span', { class: 'brand' }, BRAND),
     segmented(
       s.view,
       VIEWS.map((value) => ({ value, text: s.views[value] })),

@@ -8,6 +8,7 @@ import { ownerOf, SESSION_CLEAR, sessionOf } from '../auth/routes.ts';
 import { SESSION_COOKIE } from '../auth/session.ts';
 import type { Session } from '../auth/session.ts';
 import { randomToken, sha256Hex } from '../auth/tokens.ts';
+import { describePage } from '../db/neighbours.ts';
 import { reposOf } from '../db/repos.ts';
 import {
   createPage,
@@ -141,6 +142,18 @@ export function addOwnerRoutes(app: App): void {
 type Config = Extract<ReturnType<typeof parseConfigInput>, { ok: true }>['config'];
 
 async function save(c: Ctx, owner: Session, revision: number, config: Config): Promise<Response> {
+  const res = await store(c, owner, revision, config);
+  if (res.ok) {
+    await describePage(c.env.DB, owner.accountId, {
+      listed: config.visitors.listed === true,
+      name: config.page.displayName,
+      title: config.page.title.es,
+    });
+  }
+  return res;
+}
+
+async function store(c: Ctx, owner: Session, revision: number, config: Config): Promise<Response> {
   const { DB } = c.env;
   const { slug } = config.page;
   // El nombre de GitHub lo pone la sesión, diga lo que diga el archivo.

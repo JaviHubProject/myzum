@@ -1,0 +1,39 @@
+import type { Context, MiddlewareHandler } from 'hono';
+import { sha256Hex } from '../auth/tokens.ts';
+import { NO_STORE } from '../base.ts';
+import type { ErrorBody } from '../base.ts';
+
+/** Límites de frecuencia de Cloudflare. Van en wrangler.jsonc; sin ellos no se limita (tests). */
+export interface LimitEnv {
+  /** Todo lo que lee cualquiera. */
+  LIMIT_READ?: RateLimit;
+  /** Lo que cambia algo: entrar, guardar, invitar. */
+  LIMIT_WRITE?: RateLimit;
+  /** Lo que casi nunca se hace: denunciar. */
+  LIMIT_RARE?: RateLimit;
+}
+type Kind = keyof LimitEnv;
+
+/**
+ * Frena a quien pide demasiado (T27, T28, T34). La dirección IP solo se usa aquí: ni se guarda
+ * ni se escribe en el registro. Al contador le llega su resumen, mezclado con un secreto de esta
+ * instancia y con el día: no sirve para seguir a nadie de un día a otro.
+ */
+export const limited =
+  <E extends LimitEnv & { GITHUB_CLIENT_SECRET?: string }>(
+    kind: Kind,
+  ): MiddlewareHandler<{ Bindings: E }> =>
+  async (c, next) => {
+    const limit = c.env[kind];
+    if (limit) {
+      const ip = c.req.header('CF-Connecting-IP') ?? '';
+      const day = Math.floor(Date.now() / 86_400_000);
+      const salt = c.env.GITHUB_CLIENT_SECRET ?? '';
+      const key = await sha256Hex(`${kind}:${day}:${salt}:${ip}`);
+      if (!(await limit.limit({ key })).success) return slowDown(c);
+    }
+    await next();
+  };
+
+const slowDown = (c: Context) =>
+  c.json<ErrorBody>({ error: 'slow_down' }, 429, { ...NO_STORE, 'Retry-After': '60' });

@@ -141,6 +141,8 @@ export const pageConfigV1 = z
     }),
     visitors: z.strictObject({
       defaultMode: visitorMode.default('safe'),
+      /** Sale en Explorar. Si falta, no: es una decisión explícita (ADR 0037). */
+      listed: z.boolean().optional(),
       reception: reception.default({
         enabledIn: { full: true, safe: true, sim: false },
         showNames: false,

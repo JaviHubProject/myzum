@@ -47,7 +47,8 @@ export default async function setup(project: TestProject): Promise<() => void> {
     'GITHUB_CLIENT_SECRET:inventado',
     'GITHUB_APP_SLUG:myzum-e2e',
     `GITHUB_WEBHOOK_SECRET:${webhookSecret}`,
-    'INVITED_GITHUB_IDS:51,52',
+    'INVITED_GITHUB_IDS:51,52,53',
+    'ADMIN_GITHUB_IDS:53',
     'DEV_FAKE_GITHUB:si',
   ].flatMap((v) => ['--var', v]);
   const args = ['dev', 'src/dev-entry.ts', ...local, ...vars];

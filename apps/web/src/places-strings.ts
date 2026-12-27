@@ -1,0 +1,172 @@
+import type { Locale, ReportReason } from '@myzum/shared';
+
+export interface PlacesStrings {
+  locale: Locale;
+  otherLanguage: string;
+  explore: {
+    title: string;
+    text: string;
+    mine: string;
+    all: string;
+    none: string;
+    noMore: string;
+    failed: string;
+    save: string;
+    saved: string;
+  };
+  /** Cada parte: su título y lo que dice. */
+  privacy: { title: string; text: string; parts: readonly (readonly [string, ...string[]])[] };
+  report: {
+    title: string;
+    text: string;
+    reasons: Record<ReportReason, string>;
+    thanks: string;
+    failed: string;
+    close: string;
+  };
+  admin: {
+    title: string;
+    text: string;
+    none: string;
+    closed: string;
+    block: string;
+    restore: string;
+    blocked: string;
+    failed: string;
+  };
+}
+
+export const PLACES: Record<Locale, PlacesStrings> = {
+  es: {
+    locale: 'es',
+    otherLanguage: 'English',
+    explore: {
+      title: 'Explorar ciudades',
+      text: 'Ciudades de otras personas que han querido salir aquí.',
+      mine: 'Tus favoritas',
+      all: 'Las últimas',
+      none: 'Todavía no hay ninguna.',
+      noMore: 'No hay más por ahora.',
+      failed: 'No se han podido cargar. Recarga la página.',
+      save: 'Guardar',
+      saved: 'Guardada',
+    },
+    privacy: {
+      title: 'Privacidad',
+      text: 'Qué guarda Myzum, para qué y cómo se borra.',
+      parts: [
+        [
+          'Si solo visitas',
+          'No guardamos tu dirección IP, tu ubicación ni qué navegador usas. No hay analítica ni publicidad.',
+          'Tu dirección IP se usa un momento para frenar a quien pide demasiado, resumida y mezclada con un dato que cambia cada día.',
+          'El idioma, la vista, tus favoritas y, mientras dure la pestaña, el código que te hayan dado se quedan en tu navegador.',
+          'Si denuncias una página se apunta el motivo y el día, no quién eres.',
+        ],
+        [
+          'Si tienes una ciudad',
+          'De GitHub guardamos tu número y tu nombre de usuario. Ni tu correo ni tu contraseña.',
+          'Lo que escribes en tu ciudad y tu CV son públicos: los ve cualquiera que abra tu dirección.',
+          'Si conectas repositorios guardamos su nombre, para que los elijas, y si algo ha ido bien o mal. Nunca tu código.',
+          'De lo que pasa en ellos se guardan los últimos 30 avisos de cada edificio, un mes como mucho, y solo los detalles que actives. Los ve quien tenga un código tuyo.',
+          'Una cookie recuerda que has entrado, una semana. No hay ninguna más.',
+        ],
+        [
+          'Dónde está y cómo se borra',
+          'En Cloudflare, que es quien aloja esta web.',
+          'En Copia, dentro del editor, puedes llevarte tus datos o borrar la cuenta. Se borra todo en el momento y no se puede deshacer.',
+          'Al quitar un repositorio, o la App en GitHub, se borra lo que hubiera de él.',
+        ],
+      ],
+    },
+    report: {
+      title: 'Denunciar esta página',
+      text: '¿Qué le pasa? Lo revisará quien lleva esta web. No se guarda quién denuncia.',
+      reasons: {
+        impersonation: 'Se hace pasar por otra persona o empresa',
+        personal: 'Enseña datos personales de alguien',
+        offensive: 'Es ofensiva o acosa a alguien',
+        illegal: 'Es ilegal o peligrosa',
+        spam: 'Es publicidad o un engaño',
+      },
+      thanks: 'Apuntado. Gracias por avisar.',
+      failed: 'No se ha podido enviar. Prueba dentro de un minuto.',
+      close: 'Cerrar',
+    },
+    admin: {
+      title: 'Moderar',
+      text: 'Páginas denunciadas o retiradas. Una retirada deja de verse en el momento; su dueño la conserva y puede borrarla.',
+      none: 'No hay nada que revisar.',
+      closed: 'Aquí no hay nada para esta cuenta.',
+      block: 'Retirar',
+      restore: 'Devolver',
+      blocked: 'Retirada',
+      failed: 'No se ha podido. Recarga la página.',
+    },
+  },
+  en: {
+    locale: 'en',
+    otherLanguage: 'Español',
+    explore: {
+      title: 'Explore cities',
+      text: 'Cities from other people who chose to be listed here.',
+      mine: 'Your favourites',
+      all: 'Latest',
+      none: 'There are none yet.',
+      noMore: 'No more for now.',
+      failed: 'They could not be loaded. Reload the page.',
+      save: 'Save',
+      saved: 'Saved',
+    },
+    privacy: {
+      title: 'Privacy',
+      text: 'What Myzum keeps, why, and how to delete it.',
+      parts: [
+        [
+          'If you just visit',
+          'We do not keep your IP address, your location or which browser you use. There are no analytics or ads.',
+          'Your IP address is used for a moment to slow down anyone asking for too much, hashed and mixed with something that changes every day.',
+          'Your language, view, favourites and, for as long as the tab lasts, any code you were given stay in your browser.',
+          'If you report a page we note the reason and the day, not who you are.',
+        ],
+        [
+          'If you have a city',
+          'From GitHub we keep your number and your user name. Neither your email nor your password.',
+          'What you write in your city and your CV are public: anyone who opens your address can see them.',
+          'If you connect repositories we keep their name, so you can choose them, and whether something went well or badly. Never your code.',
+          'Of what happens in them we keep the last 30 notices for each building, for a month at most, and only the details you turn on. People who have a code from you can see them.',
+          'One cookie remembers that you signed in, for a week. There are no others.',
+        ],
+        [
+          'Where it is and how to delete it',
+          'At Cloudflare, which hosts this site.',
+          'Under Backup, in the editor, you can take your data with you or delete your account. Everything is deleted right away and it cannot be undone.',
+          'When you remove a repository, or the App on GitHub, whatever we had about it is deleted.',
+        ],
+      ],
+    },
+    report: {
+      title: 'Report this page',
+      text: 'What is wrong with it? Whoever runs this site will look into it. We do not keep who reports.',
+      reasons: {
+        impersonation: 'It pretends to be another person or company',
+        personal: 'It shows someone’s personal data',
+        offensive: 'It is offensive or harasses someone',
+        illegal: 'It is illegal or dangerous',
+        spam: 'It is advertising or a scam',
+      },
+      thanks: 'Noted. Thank you for telling us.',
+      failed: 'It could not be sent. Try again in a minute.',
+      close: 'Close',
+    },
+    admin: {
+      title: 'Moderate',
+      text: 'Reported or removed pages. A removed one stops being visible right away; its owner keeps it and can delete it.',
+      none: 'There is nothing to review.',
+      closed: 'There is nothing here for this account.',
+      block: 'Remove',
+      restore: 'Restore',
+      blocked: 'Removed',
+      failed: 'That did not work. Reload the page.',
+    },
+  },
+};

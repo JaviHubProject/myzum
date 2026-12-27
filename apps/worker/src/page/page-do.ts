@@ -210,6 +210,12 @@ export class PageDO extends DurableObject<Env> {
     return Promise.resolve(removed);
   }
 
+  /** Corta a todo el que mire: la página se ha retirado (ADR 0037). */
+  closeLive(): Promise<void> {
+    this.#live.close();
+    return Promise.resolve();
+  }
+
   /** Lo que ve quien trae ese código. Sin página publicada, lo mismo que si no existiera. */
   getLive(hash: string): Promise<LiveState | 'no_page' | 'no_code'> {
     const now = Date.now();

@@ -67,9 +67,32 @@ export async function accountForGithub(
   return accountIdSchema.parse(row?.id);
 }
 
-/** Dirección de la página de una cuenta, o null si aún no tiene. */
-export async function slugOfAccount(db: D1Database, account: AccountId): Promise<string | null> {
-  return db.prepare('SELECT slug FROM pages WHERE account_id = ?').bind(account).first('slug');
+/** Dirección de la página de una cuenta y si la han retirado, o null si aún no tiene. */
+export async function addressOf(
+  db: D1Database,
+  account: AccountId,
+): Promise<{ slug: string; blocked: boolean } | null> {
+  const row = await db
+    .prepare('SELECT slug, blocked_at FROM pages WHERE account_id = ?')
+    .bind(account)
+    .first<{ slug: string; blocked_at: number | null }>();
+  return row && { slug: row.slug, blocked: row.blocked_at !== null };
+}
+
+/** ¿Cabe otra cuenta? Una persona que ya la tiene entra siempre. */
+export async function hasRoom(
+  db: D1Database,
+  githubUserId: number,
+  most: number,
+): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT EXISTS (SELECT 1 FROM accounts WHERE github_user_id = ?) AS known,
+         (SELECT count(*) FROM accounts) AS total`,
+    )
+    .bind(githubUserId)
+    .first<{ known: number; total: number }>();
+  return row !== null && (row.known === 1 || row.total < most);
 }
 
 /** La página de una cuenta. La cuenta sale siempre de una sesión (ADR 0001). */
@@ -150,12 +173,15 @@ export async function createPage(
   return id;
 }
 
-/** Resuelve un slug público a su `pageId`. Un slug inválido no llega a consultar. */
+/**
+ * Resuelve un slug público a su `pageId`. Un slug inválido no llega a consultar, y una página
+ * retirada es como si no existiera.
+ */
 export async function pageIdBySlug(db: D1Database, rawSlug: string): Promise<PageId | null> {
   const slug = pageSlug.safeParse(rawSlug);
   if (!slug.success) return null;
   const row = await db
-    .prepare('SELECT id FROM pages WHERE slug = ?')
+    .prepare('SELECT id FROM pages WHERE slug = ? AND blocked_at IS NULL')
     .bind(slug.data)
     .first<{ id: string }>();
   if (!row) return null;
@@ -173,10 +199,19 @@ export async function ownedPageBySlug(
   const row = await db
     .prepare(
       `SELECT p.id, a.github_user_id FROM pages p JOIN accounts a ON a.id = p.account_id
-       WHERE p.slug = ?`,
+       WHERE p.slug = ? AND p.blocked_at IS NULL`,
     )
     .bind(slug.data)
     .first<{ id: string; github_user_id: number }>();
   const id = pageIdSchema.safeParse(row?.id);
   return row && id.success ? { id: id.data, ownerId: row.github_user_id } : null;
+}
+
+/** Cualquier página, también retirada. Solo para moderar. */
+export async function anyPageBySlug(db: D1Database, rawSlug: string): Promise<PageId | null> {
+  const slug = pageSlug.safeParse(rawSlug);
+  if (!slug.success) return null;
+  const id = await db.prepare('SELECT id FROM pages WHERE slug = ?').bind(slug.data).first('id');
+  const page = pageIdSchema.safeParse(id);
+  return page.success ? page.data : null;
 }

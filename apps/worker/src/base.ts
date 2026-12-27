@@ -8,7 +8,14 @@ import { allowedHostOf, isSafeHost, parseAllowedHosts } from './security/host.ts
 
 /** Cuerpo de error genérico: nunca lleva mensaje, stack ni datos de la petición. */
 export interface ErrorBody {
-  error: 'not_found' | 'internal' | 'misdirected' | 'too_large' | 'signed_out' | 'forbidden';
+  error:
+    | 'not_found'
+    | 'internal'
+    | 'misdirected'
+    | 'too_large'
+    | 'signed_out'
+    | 'forbidden'
+    | 'slow_down';
   /** Identificador aleatorio para cruzar la respuesta con el log del servidor. */
   errorId?: string;
 }

@@ -4,7 +4,8 @@ import type { CookieOptions } from 'hono/utils/cookie';
 import { NO_STORE, notFound } from '../base.ts';
 import type { Env } from '../app.ts';
 import type { ErrorBody } from '../base.ts';
-import { accountForGithub, slugOfAccount } from '../db/index.ts';
+import { accountForGithub, addressOf, hasRoom } from '../db/index.ts';
+import { isAdmin } from '../neighbours/routes.ts';
 import { authorizeUrl, identify, isCode, isTrip, newTrip } from './github.ts';
 import type { GithubApp } from './github.ts';
 import {
@@ -24,7 +25,7 @@ type App = Hono<{ Bindings: Env; Variables: { host: string } }>;
 type Ctx = Context<{ Bindings: Env; Variables: { host: string } }>;
 
 /** Cómo ha acabado un intento de entrar. Lista cerrada: es lo único que va en la dirección. */
-export type Outcome = 'invitacion' | 'error';
+export type Outcome = 'invitacion' | 'completo' | 'error';
 /** Diez minutos para volver de GitHub. */
 const TRIP_SECONDS = 600;
 export const CSRF_HEADER = 'X-Myzum-CSRF';
@@ -44,8 +45,15 @@ function githubApp(env: Env): GithubApp | null {
   return clientId && clientSecret ? { clientId, clientSecret } : null;
 }
 
-/** Personas invitadas, por id numérico de GitHub: el nombre de usuario puede cambiar de manos. */
+/** Cuentas que admite una instancia abierta si su operador no dice otra cosa: el plan es gratuito. */
+const DEFAULT_MAX_ACCOUNTS = 200;
+
+/**
+ * Quién puede entrar: las personas invitadas, por id numérico de GitHub (el nombre de usuario puede
+ * cambiar de manos), o cualquiera si quien opera la instancia lo ha abierto a propósito (ADR 0037).
+ */
 export function isInvited(env: Env, githubUserId: number): boolean {
+  if (env.OPEN_SIGNUP === 'si') return true;
   return (env.INVITED_GITHUB_IDS ?? '').split(',').some((id) => id.trim() === String(githubUserId));
 }
 
@@ -115,6 +123,9 @@ export function addAuthRoutes(app: App, send: typeof fetch): void {
     // Quien no está invitado no deja rastro: ni cuenta ni sesión.
     if (!isInvited(c.env, found.user.id)) return back('invitacion');
 
+    const most = Number(c.env.MAX_ACCOUNTS ?? DEFAULT_MAX_ACCOUNTS);
+    if (!(await hasRoom(c.env.DB, found.user.id, most))) return back('completo');
+
     const now = Date.now();
     const account = await accountForGithub(c.env.DB, found.user, now);
     const token = await openSession(c.env.DB, account, before, now);
@@ -133,10 +144,13 @@ export function addAuthRoutes(app: App, send: typeof fetch): void {
   // 200 también sin sesión: no estar dentro es lo normal, no un error.
   app.get('/api/me', async (c) => {
     const session = await sessionOf(c);
+    const page = session && (await addressOf(c.env.DB, session.accountId));
     const user = session && {
       login: session.login,
       csrf: session.csrf,
-      slug: await slugOfAccount(c.env.DB, session.accountId),
+      slug: page?.slug ?? null,
+      ...(page?.blocked && { blocked: true }),
+      ...(isAdmin(c.env, session.githubUserId) && { admin: true }),
     };
     return c.json({ canSignIn: githubApp(c.env) !== null, user }, 200, NO_STORE);
   });
