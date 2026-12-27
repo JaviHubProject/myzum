@@ -24,22 +24,22 @@
   `@cloudflare/vitest-plugin` (informe en `docs/security/`). No queda la doble copia de
   `wrangler`/`workerd` ni `miniflare` alpha: el plugin usa la misma `miniflare` que
   `wrangler`. Al actualizar uno, actualiza el otro a la pareja compatible.
-- **Cambiar a "Simulación" es solo una forma de mirar** (auditoría de M4a): quien tiene
-  asignado "completo" o "seguro" ya ha recibido los datos de su modo. Hoy el texto no promete
-  otra cosa. **Cuando haya sockets (M5)**, elegir simulación tiene que pedir ese modo al
-  servidor y cerrar el socket anterior.
 - **Fluidez sin medir en equipos reales** (M4a): el entorno del agente no tiene GPU. Objetivo: 60
   fps en un portátil normal y 30 en un móvil medio. Se cierra con una prueba del Director.
-- **ESLint mira los temporales de Wrangler** (`apps/worker/.wrangler/tmp`) si `wrangler dev` se
-  corta a medias, y `pnpm lint` falla hasta que se borran. Añadir `**/.wrangler/**` a los
-  ignorados en el próximo PR que tenga `eslint.config.js` entre sus zonas de control.
-- **La regla de ESLint que aísla el simulador no ve un `import()`** (auditoría de M3a): lo cubren
-  los tests de los bundles. Añadir un selector `ImportExpression` en el mismo PR que lo anterior.
-- **Guardar y borrar no tienen límite de frecuencia** (ADR 0030): una persona invitada, o una sesión
-  robada, puede gastar la cuota diaria de todas las páginas. Hay que ponerlo antes del registro
-  abierto (M7a).
 - **El servicio y un `pnpm site:deploy` a mano no se esperan** (ADR 0033): si coinciden, el servicio
   puede volver a subir lo publicado antes. Solo sale contenido ya aprobado. Un bloqueo común en la
   carpeta de estado lo cierra.
 - **Las actualizaciones del servicio se instalan sobre la misma carpeta** (ADR 0033): un corte a
   mitad obliga a repetir `--install`. Preparar cada versión en otra carpeta y cambiar al final.
+- **Quien pierde la invitación no puede entrar a borrar su cuenta** (ADR 0037): tiene que pedírselo a quien
+  lleva la instancia. Una sesión que solo deje copiar y borrar lo cierra; hace falta antes de abrir una
+  instancia a mucha gente.
+- **El límite de frecuencia de Cloudflare no se ha probado en una cuenta gratuita real**: la documentación
+  no dice en qué planes está. Si al poner en marcha la plataforma Wrangler lo rechaza, el asistente lo
+  enseña; sin él, quedan los topes diarios por página.
+- **Una cuenta que abuse a propósito puede gastar la cuota de escritura de todas** (auditoría de M6b):
+  borrarse y volver estrena los topes diarios, y poner y quitar cientos de repos en la App no tiene tope.
+  Falta uno por persona, en D1, antes de abrir una instancia a mucha gente. Al borrar la cuenta tampoco se
+  conservan las denuncias pendientes.
+- **Nada comprueba que una migración "solo añade"** (ADR 0038): la 0003 y la 0004 lo cumplen. Un test que lea
+  los `.sql` y rechace `DROP`, `RENAME` y columnas obligatorias sin valor lo cierra.

@@ -63,6 +63,13 @@ const noPageBinding = {
   message: 'Usa pageStub() de src/page/page-stub.ts: es la única entrada a un PageDO.',
 };
 
+/** Lo mismo con `import()`, que `no-restricted-imports` no ve. */
+const noLazySimulator = {
+  selector:
+    'ImportExpression > Literal[value=/(^@myzum\\u002Fsimulator|packages\\u002Fsimulator)/]',
+  message: noSimulator.message,
+};
+
 /** Nada de fabricar ids con un cast. */
 const noIdCasts = {
   selector: 'TSAsExpression[typeAnnotation.typeName.name=/^(PageId|AccountId)$/]',
@@ -75,6 +82,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/coverage/**',
       '**/node_modules/**',
+      '**/.wrangler/**',
       'prototipos/**',
       'vendor/**',
       '.assets-cache/**',
@@ -120,7 +128,7 @@ export default tseslint.config(
         ...restrictedProperties,
         { object: 'Math', property: 'random', message: 'Usa crypto.getRandomValues.' },
       ],
-      'no-restricted-syntax': ['error', ...sqlRules, noPageBinding, noIdCasts],
+      'no-restricted-syntax': ['error', ...sqlRules, noLazySimulator, noPageBinding, noIdCasts],
     },
   },
   {
@@ -128,7 +136,7 @@ export default tseslint.config(
     files: ['apps/worker/src/ids.ts', 'apps/worker/src/db/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [noSimulator, noDevEntry] }],
-      'no-restricted-syntax': ['error', ...sqlRules, noPageBinding],
+      'no-restricted-syntax': ['error', ...sqlRules, noLazySimulator, noPageBinding],
     },
   },
   {
@@ -146,6 +154,6 @@ export default tseslint.config(
   {
     // Única puerta de entrada a los Durable Objects de página.
     files: ['apps/worker/src/page/page-stub.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...sqlRules, noIdCasts] },
+    rules: { 'no-restricted-syntax': ['error', ...sqlRules, noLazySimulator, noIdCasts] },
   },
 );

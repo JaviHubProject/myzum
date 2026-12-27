@@ -115,6 +115,7 @@ pnpm install --frozen-lockfile
 pnpm check            # lint + formato + tipos + tests + licencias de assets (lo mismo que CI)
 pnpm lint | pnpm typecheck | pnpm test | pnpm format
 pnpm test:e2e         # la web en un Chrome real con la CSP de producción (también en la CI)
+pnpm --filter @myzum/worker build:check   # compila el Worker de la plataforma sin subir nada
 pnpm site:build       # compila el sitio personal; `site:deploy` lo lanza solo el Director
 pnpm assets:fetch     # usa vendor/kenney/*.zip si existen; descarga solo si faltan; verifica SHA-256
 pnpm assets:build     # extrae los modelos de los presets y optimiza (meshopt + WebP)
@@ -139,11 +140,11 @@ pnpm 12 (versión exacta en `packageManager`). Node ≥ 24.
 4. **Simulación sin datos reales** (ADR 0005): el simulador corre en el cliente.
    `apps/worker` no puede importar `@myzum/simulator` (ESLint). Los sockets en modo
    simulación no reciben frames derivados de `ingest()`.
-5. **Enlaces compartidos** (ADR 0004): token de 256 bits en el **fragmento** (`#k=`),
-   guardado como SHA-256, con caducidad y revocación.
+5. **Códigos de invitado** (ADR 0004, 0035): token de 256 bits en el **fragmento** (`#k=`), guardado
+   como SHA-256 en su `PageDO`, con caducidad y revocación. Sin código no hay eventos reales.
 6. **GitHub App sin `Contents`** (ADR 0007): permisos de solo lectura Metadata, Actions,
    Checks, Code scanning alerts y Dependabot alerts. No se guardan tokens OAuth de
-   usuario; al repo solo se accede con tokens de instalación de corta vida.
+   usuario ni se usan tokens de instalación: todo llega por webhooks firmados (ADR 0034).
 7. **Sin sumideros de HTML** (ADR 0010): prohibidos `innerHTML`, `outerHTML`,
    `insertAdjacentHTML`, `document.write` y `eval` (ESLint). DOM con `h()` y
    `textContent`. CSP estricta con `require-trusted-types-for 'script'`. Si una
@@ -169,17 +170,16 @@ Workers: 100.000 peticiones/día, 10 ms de CPU por petición, 50 subpeticiones.
 Durable Objects (solo SQLite): 100.000 peticiones/día, 13.000 GB-s/día, 5 GB en total,
 5 M filas leídas y 100.000 escritas al día. Los mensajes WS entrantes cuentan 20:1 y los
 salientes son gratis. D1: 10 bases de 500 MB. Los static assets son gratis e ilimitados.
-Las peticiones de visitantes no deben escribir en D1. Detalle y degradación en
+Las peticiones de visitantes no deben escribir en D1, salvo una denuncia (ADR 0037). Detalle y degradación en
 `docs/limites-plan-gratuito.md`.
 
 ## Estado actual
 
-- Terminados: Fase 0, M0 (versión simple, ADR 0017), M1, M2, M4a, M4b y M3a (resúmenes en
-  `docs/hitos/`). M3 en pausa con #21 y #22 fusionados (`docs/hitos/M3-notas.md`).
-- Hay dos despliegues: el **sitio personal** sin base de datos (ADR 0027, ya utilizable) y la
-  plataforma completa (pendiente de M5 y M6).
+- Terminados: Fase 0, M0 (versión simple, ADR 0017), M1, M2, M4a, M4b, M3a, M6a y M6b, que incluye lo
+  que quedaba de M3, M5, M6 y M7a (resúmenes en `docs/hitos/`).
+- Hay dos despliegues: el **sitio personal** sin base de datos (ADR 0027) y la **plataforma**, que el
+  Director pone en marcha desde su editor, en `/plataforma` (ADR 0038). **Fusionar en `main` despliega
+  los dos** (ADR 0033).
 - El orden de los hitos está en `docs/ROADMAP.md`.
-- Alcance del MVP: login con GitHub, página pública con los tres modos, lobby, preset
-  web-app en 3D, webhooks de la GitHub App y agentes en directo, recepción básica
-  anónima. El editor visual, YAML import/export, export/borrado de cuenta y los nombres
-  de visitante pasan a la **Fase 1.5**.
+- Queda fuera: ver a otros visitantes y emotes (M7), el lanzamiento con releases firmadas (M8) y los
+  nombres de visitante (Fase 1.5).

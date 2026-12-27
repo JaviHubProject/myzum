@@ -1,8 +1,6 @@
 # Hoja de ruta
 
-<!-- Propuesta por el Jefe con /adoptar y aprobada por el Director el 2026-12-17. Fase 0, M1 y
-M2 ya están cerrados (ver docs/m2-resumen.md). M3 queda en pausa: lo fusionado (#21, #22)
-se mantiene y lo que falta se retoma después del piloto. -->
+<!-- Propuesta por el Jefe con /adoptar y aprobada por el Director el 2026-12-17. -->
 
 | Hito | Objetivo                                                                                           | Entra                                                                                                                                                                                                                                                                                                                                                                                                                        | Queda fuera                                                                            | Terminado cuando                                                                                                                                                         | Estado                                                               |
 | ---- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
@@ -20,8 +18,11 @@ se mantiene y lo que falta se retoma después del piloto. -->
 | M7   | Recepción básica                                                                                   | Visitantes anónimos visibles y emotes predefinidos, con anti-abuso                                                                                                                                                                                                                                                                                                                                                           | Nombres de visitante y chat                                                            | Los visitantes se ven sin guardar IP, ubicación ni user-agent; los límites del plan Free se respetan bajo carga                                                          | Pendiente                                                            |
 | M8   | Lanzamiento                                                                                        | Presupuesto de rendimiento, degradación según los límites del plan, releases con SBOM y SLSA, documentación de despliegue y autoalojamiento                                                                                                                                                                                                                                                                                  | Fase 1.5                                                                               | Despliegue en `*.workers.dev` y primera release firmada                                                                                                                  | Pendiente                                                            |
 
-**Siguiente tras el MVP:** Fase 1.5 (editor visual, YAML, exportación y borrado de cuenta,
-nombres de visitante).
+**Estado a 2026-12-27:** M6a y M6b cerrados. M6b se amplió a petición del Director e incluye lo que quedaba
+de M3, M5, M6 y M7a (`docs/hitos/M6b-resumen.md`). Quedan M4 (filtro pixel), M7 y M8.
+
+**Siguiente tras el MVP:** Fase 1.5 (nombres de visitante). El editor visual, las copias y el borrado de
+cuenta ya están.
 
 ## M0: detalle
 
