@@ -17,9 +17,11 @@ export const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 export const MAX_FOLLOWERS = 5;
 /** Un build que lleva tanto "en marcha" es que su final se perdió por el camino. */
 export const STUCK_MS = 6 * 60 * 60 * 1000;
-/** Lo que se retrasa el modo seguro, al azar entre estos dos (T10). */
+/** Lo que se retrasa el modo seguro: al azar, entre 1 minuto y algo más de 5 (T10). */
 export const SAFE_MIN_MS = 60_000;
-export const SAFE_MAX_MS = 300_000;
+/** 18 bits a uno: hasta 262 segundos más. */
+export const SAFE_SPREAD = 0x3ffff;
+export const SAFE_MAX_MS = SAFE_MIN_MS + SAFE_SPREAD;
 
 const storedList = storedEvent.array().max(MAX_EVENTS);
 

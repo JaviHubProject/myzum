@@ -3,7 +3,7 @@ import type { PageConfig, PublicPage, RepoFacts, RepoSignal } from '@myzum/share
 import type { Env } from '../app.ts';
 import { parseConfigInput, validateConfig } from './config-input.ts';
 import type { ConfigInputError, ConfigIssue } from './config-input.ts';
-import { History, SAFE_MAX_MS, SAFE_MIN_MS } from './history.ts';
+import { History, SAFE_MIN_MS, SAFE_SPREAD } from './history.ts';
 import { sourceOf } from './project-event.ts';
 import { projectPublicPage } from './public-page.ts';
 
@@ -186,5 +186,6 @@ export class PageDO extends DurableObject<Env> {
 /** Al azar, para que la hora a la que se ve algo en modo seguro no diga cuándo pasó (T10). */
 function safeDelay(): number {
   const [n = 0] = crypto.getRandomValues(new Uint32Array(1));
-  return SAFE_MIN_MS + Math.floor((n / 2 ** 32) * (SAFE_MAX_MS - SAFE_MIN_MS));
+  // Con una máscara de bits, todos los valores salen igual de a menudo.
+  return SAFE_MIN_MS + (n & SAFE_SPREAD);
 }
