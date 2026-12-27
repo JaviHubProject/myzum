@@ -208,7 +208,6 @@ describe('una persona nueva', () => {
     await pick('cv.pdf', pdfWith(['Grace Demo', 'grace@example.com', 'Compiladores']));
     await grace.waitForSelector('dialog[open] .proofs img');
     expect(await text(grace, 'dialog[open] .warn')).toContain('correo o un teléfono');
-    await grace.click('dialog[open] summary');
     expect(await text(grace, 'dialog[open] .outgoing')).toContain('Compiladores');
     await grace.click('dialog[open] >> text=Publicar CV');
     await grace.waitForSelector('.edit-status >> text=Subido, 1 página');
