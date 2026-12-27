@@ -3,7 +3,7 @@
  * Wrangler que ya usa tu página. Aquí se decide qué se hace y en qué orden; lo que se ve está en
  * platform-page.ts.
  */
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isSafeHost } from '../../../apps/worker/src/security/host.ts';
@@ -15,6 +15,8 @@ import type { Run } from './release.ts';
 export const PLATFORM = '/plataforma';
 const WORKER = 'apps/worker';
 const DATABASE = 'myzum-index';
+/** El sitio personal: que esté dice que es la cuenta de siempre. */
+const SITE = 'myzum-portfolio';
 /** Marcador de wrangler.jsonc: el identificador real no está en el repo. */
 const NO_DATABASE = '00000000-0000-4000-8000-000000000000';
 /** Lo que da GitHub para acabar de crear la App. */
@@ -32,6 +34,8 @@ interface Saved {
   host: string;
   database: string;
   app: { slug: string; owner: Person } | null;
+  /** Cloudflare ya tiene las claves de esa App. */
+  keys: boolean;
   people: Person[];
   open: boolean;
 }
@@ -48,6 +52,8 @@ export interface Status {
   why: string;
   /** Quedan claves de GitHub por entregar a Cloudflare: basta con volver a intentarlo. */
   half: boolean;
+  /** Se perdieron antes de entregarlas: hay que borrar esa App en GitHub y crear otra. */
+  lost: boolean;
   host: string;
   app: Saved['app'];
   people: readonly Person[];
@@ -107,6 +113,7 @@ export function manifestFor(host: string, name: string) {
 
 const reason = (error: unknown) =>
   printable(error instanceof Error ? error.message : 'error desconocido');
+const markOf = (state: string) => createHash('sha256').update(state).digest('hex');
 const isId = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
 const isText = (v: unknown): v is string => typeof v === 'string' && /^[\w.-]{1,200}$/.test(v);
 
@@ -117,9 +124,12 @@ export class Platform {
   readonly #built: Note;
   #doing = '';
   #why = '';
+  /** Lo último que se ha mandado a GitHub. En disco, su resumen: sobrevive a un reinicio. */
   #trip: { state: string; until: number } | null = null;
+  readonly #trips: Note;
   /** Solo en memoria, y solo hasta que las tiene Cloudflare. */
   #secrets: Secrets | null = null;
+  #waitUntil = 0;
   #tried = { version: '', until: 0 };
 
   constructor(options: PlatformOptions) {
@@ -127,6 +137,7 @@ export class Platform {
     this.#note = new Note('plataforma', this.#o.state);
     this.#version = new Note('plataforma-version', this.#o.state);
     this.#built = new Note('compilado', this.#o.state);
+    this.#trips = new Note('plataforma-viaje', this.#o.state);
   }
 
   #saved(): Saved | null {
@@ -152,12 +163,13 @@ export class Platform {
   status(): Status {
     const saved = this.#saved();
     const host = saved?.host ?? this.#host();
-    const step = !host ? 'no-site' : !saved ? 'prepare' : saved.app ? 'ready' : 'github';
+    const step = !host ? 'no-site' : !saved ? 'prepare' : saved.keys ? 'ready' : 'github';
     return {
       step: this.#secrets ? 'github' : step,
       doing: this.#doing,
       why: this.#why,
       half: this.#secrets !== null,
+      lost: saved?.app != null && !saved.keys && this.#secrets === null && this.#doing === '',
       host,
       app: saved?.app ?? null,
       people: saved?.people ?? [],
@@ -165,10 +177,12 @@ export class Platform {
     };
   }
 
-  /** Con algo a medias no se cambia de versión: se perdería lo que solo está en memoria. */
+  /**
+   * Con algo a medias no se cambia de versión: se perdería lo que solo está en memoria. Las claves que
+   * Cloudflare no acepta esperan una hora y no más: quizá el arreglo venga en la versión siguiente.
+   */
   busy(): boolean {
-    const waiting = this.#trip !== null && this.#o.now() < this.#trip.until;
-    return this.#doing !== '' || this.#secrets !== null || waiting;
+    return this.#doing !== '' || (this.#secrets !== null && this.#o.now() < this.#waitUntil);
   }
 
   /** De uno en uno. Falso si ya hay algo en marcha. */
@@ -195,8 +209,9 @@ export class Platform {
     return this.#job(
       'Creando la base de datos y subiendo Myzum a tu cuenta de Cloudflare',
       async () => {
+        await this.#sameAccount();
         const database = (await this.#findDatabase()) ?? (await this.#createDatabase());
-        const saved: Saved = { host, database, app: null, people: [], open: false };
+        const saved: Saved = { host, database, app: null, keys: false, people: [], open: false };
         await this.#deploy(saved);
         this.#save(saved);
       },
@@ -206,6 +221,15 @@ export class Platform {
   #wrangler(args: readonly string[], input?: string): Promise<string> {
     const bin = join(WORKER, 'node_modules/wrangler/bin/wrangler.js');
     return this.#o.exec(process.execPath, [bin, ...args], 10, input);
+  }
+
+  /** Antes de crear o sustituir nada: esta sesión es la de la cuenta donde ya está tu página. */
+  async #sameAccount(): Promise<void> {
+    await this.#wrangler(['deployments', 'list', '--name', SITE, '--json']).catch(() => {
+      throw new Error(
+        `No se encuentra tu página (${SITE}) en la cuenta de Cloudflare de este equipo. ¿Ha caducado la sesión, o es otra cuenta?`,
+      );
+    });
   }
 
   async #findDatabase(): Promise<string | null> {
@@ -226,7 +250,15 @@ export class Platform {
 
   /** Migraciones y código. Las migraciones solo añaden: la versión de antes sigue funcionando. */
   async #deploy(saved: Saved): Promise<void> {
-    const { root } = this.#o;
+    const { root, exec, state } = this.#o;
+    // Mientras no acabe bien, `keepUp` lo volverá a intentar.
+    this.#version.write('');
+    // Una actualización que falló a mitad deja código nuevo con la web de antes: eso no se sube.
+    const head = (await exec('git', ['rev-parse', 'HEAD'], 1)).trim();
+    if (head !== new Note('version', state).read()) {
+      throw new Error('Myzum está a medio actualizar en este equipo. Se reintentará solo');
+    }
+    await this.#sameAccount();
     // Las páginas del sitio personal se escriben en la misma carpeta: aquí no pintan nada.
     rmSync(join(root, 'apps/web/dist/pages'), { recursive: true, force: true });
     const file = join(root, WORKER, 'wrangler.platform.jsonc');
@@ -247,8 +279,8 @@ export class Platform {
       };
       const flags = Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`]);
       const real = hostFrom(await this.#wrangler(['deploy', ...config, ...flags]));
-      if (real && real !== saved.host) {
-        throw new Error(`Se ha subido a ${real}, que es otra cuenta de Cloudflare`);
+      if (real !== saved.host) {
+        throw new Error(`Se esperaba en ${saved.host}, y Wrangler dice ${real ?? 'otra cosa'}`);
       }
     } finally {
       rmSync(file, { force: true });
@@ -261,7 +293,7 @@ export class Platform {
   async #answers(host: string): Promise<void> {
     for (let i = 0; i < 20; i++) {
       const res = await this.#o
-        .get(`https://${host}/health`, { redirect: 'error', signal: AbortSignal.timeout(10_000) })
+        .get(`https://${host}/`, { redirect: 'error', signal: AbortSignal.timeout(10_000) })
         .catch(() => null);
       if (res?.ok) return;
       await new Promise((next) => setTimeout(next, this.#o.pause));
@@ -276,24 +308,34 @@ export class Platform {
     const now = this.#o.now();
     if (!this.#trip || now >= this.#trip.until) {
       this.#trip = { state: randomBytes(32).toString('hex'), until: now + TRIP_MS };
+      const mine = `${markOf(this.#trip.state)} ${this.#trip.until}`;
+      this.#trips.write([mine, ...this.#openTrips()].slice(0, 3).join('\n'));
     }
     return this.#trip.state;
   }
 
+  #openTrips(): string[] {
+    const lines = this.#trips.read().split('\n');
+    return lines.filter((l) => this.#o.now() < Number(l.split(' ')[1]));
+  }
+
   finish(code: string | undefined, state: string | undefined): boolean {
-    const trip = this.#trip;
-    const [a, b] = [Buffer.from(state ?? ''), Buffer.from(trip?.state ?? '')];
-    const ours = trip !== null && a.length === b.length && timingSafeEqual(a, b);
-    if (!ours || this.#o.now() >= trip.until || !/^[\w-]{8,200}$/.test(code ?? '')) return false;
+    // Se comparan resúmenes: lo que tarde no dice nada de lo que se esperaba.
+    const ours = this.#openTrips().some((l) => l.split(' ')[0] === markOf(state ?? ''));
+    if (!ours || !/^[\w-]{8,200}$/.test(code ?? '')) return false;
     const saved = this.#saved();
-    if (!saved || saved.app || this.#secrets) return false;
+    if (!saved || saved.keys || this.#secrets) return false;
     const started = this.#job('Conectando la App de GitHub', async () => {
       const { app, secrets } = await this.#convert(code ?? '');
       this.#secrets = secrets;
-      this.#save({ ...saved, app });
+      this.#waitUntil = this.#o.now() + TRIP_MS;
+      this.#save({ ...saved, app, keys: false });
       await this.#connect();
     });
-    if (started) this.#trip = null;
+    if (started) {
+      this.#trip = null;
+      this.#trips.write('');
+    }
     return started;
   }
 
@@ -339,6 +381,7 @@ export class Platform {
       // Sin lo que haya dicho Wrangler: podría repetir lo que se le ha dado.
       throw new Error('Cloudflare no ha guardado las claves de GitHub');
     });
+    this.#save({ ...saved, keys: true });
     this.#secrets = null;
   }
 
@@ -359,7 +402,7 @@ export class Platform {
   /** Quién puede entrar, por su nombre en GitHub. Se guarda su número: el nombre puede cambiar. */
   letIn(logins: readonly string[], open: boolean): boolean {
     const saved = this.#saved();
-    if (!saved?.app || this.#secrets) return false;
+    if (!saved?.app || !saved.keys) return false;
     return this.#job('Cambiando quién puede entrar', async () => {
       const people: Person[] = [];
       for (const login of new Set(logins.map((l) => l.toLowerCase()))) {
@@ -368,8 +411,9 @@ export class Platform {
         if (person.id !== saved.app?.owner.id) people.push(person);
       }
       const next = { ...saved, people, open };
-      await this.#deploy(next);
+      // Antes de subirlo: si algo falla, lo que se reintenta es esto y no la lista de antes.
       this.#save(next);
+      await this.#deploy(next);
     });
   }
   async #person(login: string): Promise<Person> {

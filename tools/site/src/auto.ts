@@ -14,7 +14,7 @@ import type { Publisher } from './edit-app.ts';
 import { HOST, serverOf } from './edit-server.ts';
 import { printable } from './pages.ts';
 import { Platform } from './platform.ts';
-import { Note, OWN_CODE, release, ROOT, runIn, samePage, Shelf } from './release.ts';
+import { Note, OWN_CODE, release, ROOT, runIn, samePage, settled, Shelf } from './release.ts';
 import { unitOf } from './unit.ts';
 import { repoOf, update } from './updates.ts';
 
@@ -116,20 +116,23 @@ async function serve(file: string): Promise<void> {
 
   const platform = new Platform({ root: ROOT, exec, line });
   let said = '';
+  let leaving = false;
   const check = async () => {
     // Va antes, y con el código que ya está en marcha: es el que se compiló en la última vuelta.
     const kept = await platform.keepUp();
     if (kept === 'updated') say('✔ La plataforma, al día.');
     if (kept === 'failed') say(`✖ Plataforma sin actualizar: ${platform.status().why}`);
-    if (platform.busy()) return;
+    if (leaving || platform.busy()) return;
     const result = await update({ repo, exec }).catch((error: unknown) => ({
       did: 'failed' as const,
       why: reason(error),
     }));
     if (result.did === 'updated') {
       say(`✔ Myzum ${result.commit.slice(0, 7)}${result.published ? ', ya en tu web' : ''}.`);
-      // systemd vuelve a arrancarlo, ya con el código nuevo.
-      process.exit(0);
+      // systemd vuelve a arrancarlo, ya con el código nuevo. Antes, lo que se haya pedido entretanto.
+      leaving = true;
+      void settled(line, () => platform.busy()).then(() => process.exit(0));
+      return;
     }
     // El mismo aviso cada cinco minutos solo ensucia el registro.
     const why = result.did === 'nothing' ? '' : result.why;

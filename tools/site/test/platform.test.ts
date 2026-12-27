@@ -44,7 +44,13 @@ let now = 1_000_000;
 let platform: Platform;
 let queue = Promise.resolve();
 
-const exec: Run = (_c, args, _m, input = '') => {
+const COMMIT = 'c'.repeat(40);
+let head = COMMIT;
+/** Mientras no sea falso, la web nueva no contesta. */
+let silent = false;
+
+const exec: Run = (command, args, _m, input = '') => {
+  if (command === 'git') return Promise.resolve(`${head}\n`);
   const line = args.slice(1).join(' ');
   const at = args.indexOf('--config');
   const config = at > 0 ? readFileSync(args[at + 1]!, 'utf8') : '';
@@ -69,7 +75,7 @@ const get = ((url: string) => {
         : Response.json({ id: login.length * 100, login }),
     );
   }
-  return Promise.resolve(Response.json({ status: 'ok' }));
+  return Promise.resolve(new Response(null, { status: silent ? 503 : 200 }));
 }) as typeof fetch;
 const start = () =>
   new Platform({
@@ -92,7 +98,8 @@ beforeEach(() => {
   writeFileSync(join(root, 'apps/worker/wrangler.jsonc'), WRANGLER);
   writeFileSync(join(root, 'apps/web/.site-host'), 'myzum-portfolio.ada-demo.workers.dev\n');
   new Note('compilado', state).write('100');
-  [calls, asked, databases, broken] = [[], [], [], ''];
+  new Note('version', state).write(COMMIT);
+  [calls, asked, databases, broken, head, silent] = [[], [], [], '', COMMIT, false];
   converted = {
     slug: 'myzum-ada',
     client_id: 'Iv1.demo',
@@ -164,9 +171,11 @@ describe('ponerla en marcha', () => {
     await queue;
     expect(platform.status()).toMatchObject({ step: 'github', doing: '', why: '' });
     expect(calls.map((c) => c.args.slice(0, 2).join(' '))).toEqual([
+      'deployments list',
       'd1 list',
       'd1 create',
       'd1 list',
+      'deployments list',
       'd1 migrations',
       'deploy --config',
     ]);
@@ -265,6 +274,67 @@ describe('ponerla en marcha', () => {
     expect(asked.filter((u) => u.includes('conversions'))).toHaveLength(1);
   });
 
+  it('en otra cuenta de Cloudflare no crea ni sustituye nada', async () => {
+    broken = 'deployments list';
+    platform.prepare();
+    await queue;
+    expect(platform.status()).toMatchObject({ step: 'prepare' });
+    expect(platform.status().why).toContain('myzum-portfolio');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('con una actualización a medias no sube una mezcla', async () => {
+    head = 'd'.repeat(40);
+    platform.prepare();
+    await queue;
+    expect(platform.status().why).toContain('a medio actualizar');
+    expect(deploys()).toEqual([]);
+  });
+
+  it('un reinicio antes de entregar las claves se dice, y se puede crear otra App', async () => {
+    platform.prepare();
+    await queue;
+    broken = 'secret bulk';
+    platform.finish('codigo-de-github', platform.trip());
+    await queue;
+    platform = start();
+    expect(platform.status()).toMatchObject({ step: 'github', half: false, lost: true });
+    expect(platform.letIn(['bea'], true)).toBe(false);
+    broken = '';
+    converted = { ...(converted as object), slug: 'myzum-ada-2' };
+    expect(platform.finish('codigo-de-github', platform.trip())).toBe(true);
+    await queue;
+    expect(platform.status()).toMatchObject({ step: 'ready', lost: false });
+    expect(platform.status().app?.slug).toBe('myzum-ada-2');
+    expect(start().status()).toMatchObject({ step: 'ready' });
+  });
+
+  it('un reinicio mientras se está en GitHub no pierde la vuelta', async () => {
+    platform.prepare();
+    await queue;
+    const trip = platform.trip();
+    expect(onDisk(state)).not.toContain(trip);
+    platform = start();
+    // Que alguien abra la página entretanto tampoco la estropea.
+    platform.trip();
+    expect(platform.finish('codigo-de-github', trip)).toBe(true);
+    await queue;
+    expect(platform.status().step).toBe('ready');
+  });
+
+  it('abrir la página, o unas claves que no entran, no paran las actualizaciones para siempre', async () => {
+    platform.prepare();
+    await queue;
+    platform.trip();
+    expect(platform.busy()).toBe(false);
+    broken = 'secret bulk';
+    platform.finish('codigo-de-github', platform.trip());
+    await queue;
+    expect(platform.busy()).toBe(true);
+    now += 61 * 60_000;
+    expect(platform.busy()).toBe(false);
+  });
+
   it('si GitHub responde otra cosa, no se sigue', async () => {
     platform.prepare();
     await queue;
@@ -275,8 +345,10 @@ describe('ponerla en marcha', () => {
       { ...(converted as object), slug: 'a b' },
     ]) {
       converted = bad;
-      platform.finish('codigo-de-github', platform.trip());
+      const trip = platform.trip();
+      expect(platform.finish('codigo-de-github', trip)).toBe(true);
       await queue;
+      expect(platform.finish('codigo-de-github', trip)).toBe(false);
       expect(platform.status()).toMatchObject({ step: 'github', half: false });
       expect(platform.status().why).not.toBe('');
     }
@@ -311,13 +383,31 @@ describe('ya en marcha', () => {
     expect(platform.status().why).toContain('nadie');
   });
 
+  it('si algo falla al quitar a alguien, reintentar no lo devuelve', async () => {
+    await ready();
+    platform.letIn(['bea'], true);
+    await queue;
+    silent = true;
+    platform.letIn([], false);
+    await queue;
+    expect(platform.status().why).toContain('aún no responde');
+    silent = false;
+    // Lo pida su dueño o lo haga el servicio solo.
+    expect(await platform.keepUp()).toBe('updated');
+    platform.retry();
+    await queue;
+    for (const { args } of deploys().slice(-2)) {
+      expect(varsOf(args)).toMatchObject({ INVITED_GITHUB_IDS: '41', OPEN_SIGNUP: '' });
+    }
+  });
+
   it('se pone al día con cada versión, y si falla no insiste sin parar', async () => {
     expect(await platform.keepUp()).toBe('nothing');
     await ready();
     const before = deploys().length;
     expect(await platform.keepUp()).toBe('nothing');
     new Note('compilado', state).write('200');
-    broken = 'deploy';
+    broken = 'deploy --config';
     expect(await platform.keepUp()).toBe('failed');
     expect(await platform.keepUp()).toBe('nothing');
     broken = '';
@@ -406,6 +496,11 @@ describe('la página', () => {
       redirect_url: `${ORIGIN}/plataforma/github`,
     });
     const sent = /settings\/apps\/new\?state=([0-9a-f]{64})"/.exec(html)?.[1];
+    // Una vuelta que no es la esperada se dice, sin repetir lo que traiga.
+    await e.fetch(new Request(`${ORIGIN}/plataforma/github?code=CANARY-otro&state=CANARY`));
+    const wrong = (await page(e)).html;
+    expect(wrong).toContain('GitHub ha vuelto tarde');
+    expect(wrong).not.toContain('CANARY');
     const back = `/plataforma/github?code=codigo-de-github&state=${sent}`;
     expect((await e.fetch(new Request(`${ORIGIN}${back}`))).status).toBe(303);
     await queue;

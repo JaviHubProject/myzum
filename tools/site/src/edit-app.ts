@@ -267,7 +267,9 @@ export function createEditor(
     });
     // La vuelta de GitHub. Lo que la autoriza es el `state`, que solo se ha dado a esta página.
     app.get(`${PLATFORM}/github`, (c) => {
-      platform.finish(c.req.query('code'), c.req.query('state'));
+      if (!platform.finish(c.req.query('code'), c.req.query('state'))) {
+        platform.refuse('GitHub ha vuelto tarde, o no era la vuelta que se esperaba.');
+      }
       return c.redirect(PLATFORM, 303);
     });
     app.post(`${PLATFORM}/:what`, async (c) => {

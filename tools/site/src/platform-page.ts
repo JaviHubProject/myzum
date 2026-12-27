@@ -115,8 +115,18 @@ function steps(s: Status, platform: Platform, o: PageOptions): Html {
       </section>`;
   }
   if (s.step === 'github') {
+    const lost = s.lost
+      ? html`<section role="alert">
+          <h2>La App se quedó a medias</h2>
+          <p class="warn">
+            Este equipo se reinició antes de entregar sus claves a Cloudflare, y GitHub no las
+            repite. Borra <b>${s.app?.slug ?? ''}</b> en
+            <a href="https://github.com/settings/apps">tu GitHub</a> y crea otra aquí.
+          </p>
+        </section>`
+      : null;
     const manifest = JSON.stringify(manifestFor(s.host, `Myzum ${o.slug}`.slice(0, 34).trim()));
-    return html`${failed}
+    return html`${failed}${lost}
       <section>
         <h2>2 de 2 · GitHub</h2>
         <p>

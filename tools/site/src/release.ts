@@ -152,6 +152,22 @@ export const runIn =
       });
     });
 
+/**
+ * Espera a que no quede nada por hacer: ni en la cola, ni a medias. Lo que se pida mientras tanto,
+ * también cuenta.
+ */
+export async function settled(
+  line: (job: () => Promise<void>) => Promise<void>,
+  busy: () => boolean,
+  pause = 5000,
+): Promise<void> {
+  for (;;) {
+    await line(() => Promise.resolve());
+    if (!busy()) return;
+    await new Promise((next) => setTimeout(next, pause));
+  }
+}
+
 const tool = (name: string) => join('tools/site/src', name);
 
 /**
