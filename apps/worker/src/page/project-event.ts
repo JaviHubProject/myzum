@@ -1,0 +1,150 @@
+import { fullVisitorEvent, HOUR_MS, safeVisitorEvent, SECURITY_EVENT_KINDS } from '@myzum/shared';
+import type {
+  EventKind,
+  EventStatus,
+  FullVisitorEvent,
+  GenericAction,
+  MyzumEvent,
+  PageConfig,
+  RepoFacts,
+  RepoSignal,
+  SafeVisitorEvent,
+  Source,
+} from '@myzum/shared';
+import { isPublished } from './public-page.ts';
+
+type Project = PageConfig['projects'][number];
+type GithubSource = Extract<Source, { connector: 'github' }>;
+
+/**
+ * Orígenes de los que un proyecto puede contar algo: el proyecto se publica y, si el repo es privado
+ * de verdad, su dueño lo ha permitido a propósito (T16).
+ */
+export function sourceOf(
+  project: Project,
+  repo: Pick<RepoFacts, 'id' | 'private'>,
+): GithubSource | null {
+  if (!isPublished(project)) return null;
+  const source = project.sources.find(
+    (s): s is GithubSource => s.connector === 'github' && s.repoId === repo.id,
+  );
+  return source && (!repo.private || source.privateOptIn) ? source : null;
+}
+
+/** De seguridad no se cuenta ni que existe una alerta mientras el dueño no lo active. */
+const mayTell = (kind: EventKind, source: GithubSource) =>
+  !SECURITY_EVENT_KINDS.has(kind) || source.display.securityDetails;
+
+type Told = Pick<MyzumEvent, 'ref' | 'sha' | 'workflow' | 'message' | 'actor' | 'severity'>;
+
+/** Los datos sensibles, uno a uno, y solo los que el dueño ha activado. */
+function told(e: Told, { display }: GithubSource): Told {
+  return {
+    ...(display.branches && e.ref !== undefined && { ref: e.ref }),
+    ...(display.branches && e.sha !== undefined && { sha: e.sha }),
+    ...(display.branches && e.workflow !== undefined && { workflow: e.workflow }),
+    ...(display.commitMessages && e.message !== undefined && { message: e.message }),
+    ...(display.authors && e.actor !== undefined && { actor: e.actor }),
+    ...(display.securityDetails && e.severity !== undefined && { severity: e.severity }),
+  };
+}
+
+/**
+ * El evento tal como se guarda (ADR 0003): lo que el dueño no ha activado no llega a escribirse. Si
+ * lo activa después, no aparece lo de antes.
+ */
+export function eventFor(
+  project: Project,
+  source: GithubSource,
+  signal: RepoSignal,
+  now: number,
+): MyzumEvent | null {
+  const release =
+    source.releaseWorkflow !== undefined && signal.workflow === source.releaseWorkflow;
+  const kind = release && signal.kind === 'ci.run' ? 'release.published' : signal.kind;
+  if (!mayTell(kind, source)) return null;
+  return {
+    id: signal.key,
+    projectId: project.id,
+    connector: 'github',
+    kind,
+    status: signal.status,
+    // Un reloj adelantado no puede dejar un evento por encima de los siguientes.
+    occurredAt: Math.min(signal.occurredAt, now),
+    receivedAt: now,
+    ...told(signal, source),
+  };
+}
+
+/** Un evento guardado, sin lo que el dueño ha dejado de enseñar desde entonces. */
+export function scrub(e: MyzumEvent, source: GithubSource): MyzumEvent | null {
+  if (!mayTell(e.kind, source)) return null;
+  return {
+    id: e.id,
+    projectId: e.projectId,
+    connector: e.connector,
+    kind: e.kind,
+    status: e.status,
+    occurredAt: e.occurredAt,
+    receivedAt: e.receivedAt,
+    ...told(e, source),
+  };
+}
+
+/** Modo completo (ADR 0002): objeto nuevo, campo a campo, y solo con lo que hoy está activado. */
+export function toFull(e: MyzumEvent, source: GithubSource): FullVisitorEvent | null {
+  if (!mayTell(e.kind, source)) return null;
+  return checked(
+    fullVisitorEvent.safeParse({
+      mode: 'full',
+      projectId: e.projectId,
+      kind: e.kind,
+      status: e.status,
+      at: e.occurredAt,
+      ...told(e, source),
+    }),
+  );
+}
+
+const ACTIONS: Readonly<Record<EventKind, GenericAction | null>> = {
+  'ci.run': 'building',
+  'ci.check': 'testing',
+  deploy: 'deploying',
+  'release.published': 'releasing',
+  'manual.status': 'working',
+  'security.alert': null,
+};
+const OUTCOMES: Readonly<Record<EventStatus, SafeVisitorEvent['outcome']>> = {
+  queued: 'running',
+  in_progress: 'running',
+  success: 'ok',
+  neutral: 'ok',
+  cancelled: 'ok',
+  resolved: 'ok',
+  failure: 'fail',
+  opened: 'fail',
+};
+
+export const roundedHour = (at: number): number => at - (at % HOUR_MS);
+
+/** Modo seguro: una acción genérica, cómo ha ido y la hora redondeada. Nada de seguridad. */
+export function toSafe(e: MyzumEvent): SafeVisitorEvent | null {
+  const action = ACTIONS[e.kind];
+  if (!action) return null;
+  return checked(
+    safeVisitorEvent.safeParse({
+      mode: 'safe',
+      projectId: e.projectId,
+      action,
+      outcome: OUTCOMES[e.status],
+      at: roundedHour(e.occurredAt),
+    }),
+  );
+}
+
+type Parsed<T> = { success: true; data: T } | { success: false };
+function checked<T>(result: Parsed<T>): T | null {
+  if (result.success) return result.data;
+  console.error('event_projection_invalid', {});
+  return null;
+}

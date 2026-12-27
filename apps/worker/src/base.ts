@@ -59,11 +59,13 @@ export interface BaseEnv {
 /**
  * Cabeceras, lista blanca de Host, tope de cuerpo, HTML y errores: igual en todos. `shells` da
  * los HTML que se prueban para un slug, por orden; la plataforma usa siempre el genérico. `maxBody`
- * solo lo cambia el editor de tu equipo, que además recibe el PDF del CV (ADR 0032).
+ * solo lo cambia el editor de tu equipo, que además recibe el PDF del CV (ADR 0032). `limits`, el
+ * tope de rutas concretas.
  */
 export function createBase<E extends BaseEnv>(
   shells: (slug: string) => readonly string[] = () => ['/index.html'],
   maxBody = MAX_CONFIG_BYTES,
+  limits: Readonly<Record<string, number>> = {},
 ) {
   const app = new Hono<{ Bindings: E; Variables: { host: string } }>();
 
@@ -91,12 +93,13 @@ export function createBase<E extends BaseEnv>(
 
   // 3. Ningún cuerpo de petición supera el tope de una config: se corta en el Worker,
   //    antes de leerlo entero o de despertar a un Durable Object.
-  app.use(
-    bodyLimit({
-      maxSize: maxBody,
-      onError: (c) => c.json<ErrorBody>({ error: 'too_large' }, 413, NO_STORE),
-    }),
-  );
+  const tooLarge = (c: Context) => c.json<ErrorBody>({ error: 'too_large' }, 413, NO_STORE);
+  const capped = (maxSize: number) => bodyLimit({ maxSize, onError: tooLarge });
+  const [usual, special] = [
+    capped(maxBody),
+    new Map(Object.entries(limits).map(([path, max]) => [path, capped(max)])),
+  ];
+  app.use((c, next) => (special.get(c.req.path) ?? usual)(c, next));
 
   app.get('/health', (c) => c.json({ status: 'ok' }, 200, NO_STORE));
 

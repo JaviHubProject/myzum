@@ -33,7 +33,7 @@ const publicCv = (cv: Cv): Cv => ({
  * permitido a propósito (`privateOptIn`, T16). `visibility` vale "public" por defecto, así que
  * por sí sola no es una decisión.
  */
-const isPublished = (p: PageConfig['projects'][number]): boolean =>
+export const isPublished = (p: PageConfig['projects'][number]): boolean =>
   p.visibility === 'public' &&
   p.sources.every(
     (s) => s.connector === 'manual' || s.repoVisibility === 'public' || s.privateOptIn,

@@ -1,0 +1,205 @@
+import { storedEvent } from '@myzum/shared';
+import type {
+  FullVisitorEvent,
+  PageConfig,
+  RepoFacts,
+  RepoSignal,
+  SafeVisitorEvent,
+  Snapshot,
+  StoredEvent,
+} from '@myzum/shared';
+import { eventFor, roundedHour, scrub, sourceOf, toFull, toSafe } from './project-event.ts';
+
+/** Eventos que se recuerdan por proyecto, y durante cuánto. */
+export const MAX_EVENTS = 30;
+export const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+/** Proyectos que pueden seguir un mismo repo: cada uno cuesta una escritura por evento. */
+export const MAX_FOLLOWERS = 5;
+/** Un build que lleva tanto "en marcha" es que su final se perdió por el camino. */
+export const STUCK_MS = 6 * 60 * 60 * 1000;
+/** Lo que se retrasa el modo seguro: al azar, entre 1 minuto y algo más de 5 (T10). */
+export const SAFE_MIN_MS = 60_000;
+/** 18 bits a uno: hasta 262 segundos más. */
+export const SAFE_SPREAD = 0x3ffff;
+export const SAFE_MAX_MS = SAFE_MIN_MS + SAFE_SPREAD;
+
+const storedList = storedEvent.array().max(MAX_EVENTS);
+
+/**
+ * El historial de una página, en su propio almacenamiento. Una fila por proyecto: guardar un evento
+ * escribe una fila y enseñar la página lee, como mucho, una por proyecto.
+ */
+export class History {
+  readonly #sql: SqlStorage;
+  constructor(sql: SqlStorage) {
+    this.#sql = sql;
+  }
+
+  /**
+   * Guarda el evento en los proyectos que siguen ese repo y devuelve lo que ve ahora el modo
+   * completo.
+   */
+  add(
+    config: PageConfig,
+    repo: RepoFacts,
+    signal: RepoSignal,
+    now: number,
+    safeAt: number,
+  ): FullVisitorEvent[] {
+    if (signal.occurredAt < now - KEEP_MS) return [];
+    const following = config.projects.flatMap((project) => {
+      const source = sourceOf(project, repo);
+      return source ? [{ project, source }] : [];
+    });
+    return following.slice(0, MAX_FOLLOWERS).flatMap(({ project, source }) => {
+      const event = eventFor(project, source, signal, now);
+      if (!event) return [];
+      const before = this.#read(project.id, now);
+      // GitHub repite avisos: el mismo hecho cuenta una vez.
+      if (before.some((s) => s.event.id === event.id)) return [];
+      const entry: StoredEvent = { repo: { id: repo.id, private: repo.private }, safeAt, event };
+      const next = [entry, ...before].sort((a, b) => b.event.occurredAt - a.event.occurredAt);
+      this.#write(project.id, next.slice(0, MAX_EVENTS));
+      // Uno que llega tarde se guarda, pero no se cuenta como si acabase de pasar.
+      const late = before.some(
+        (s) => s.event.kind === event.kind && s.event.occurredAt > event.occurredAt,
+      );
+      const full = late ? null : toFull(event, source);
+      return full ? [full] : [];
+    });
+  }
+
+  /** Lo que se ha guardado de un repo sigue su visibilidad de hoy, no la de aquel día (T16). */
+  relabel(repo: Pick<RepoFacts, 'id' | 'private'>, now: number): boolean {
+    return this.#rewrite(now, (entry) =>
+      entry.repo.id === repo.id && entry.repo.private !== repo.private
+        ? { ...entry, repo: { id: repo.id, private: repo.private } }
+        : entry,
+    );
+  }
+
+  /** Repos que ya no se pueden ver: se borra lo suyo. */
+  forget(repos: readonly number[], now: number): void {
+    this.#rewrite(now, (entry) => (repos.includes(entry.repo.id) ? null : entry));
+  }
+
+  /** Cómo está cada proyecto: lo último de cada tipo, del más antiguo al más nuevo. */
+  snapshot<M extends 'full' | 'safe'>(config: PageConfig, mode: M, now: number): Snapshot<M>;
+  snapshot(config: PageConfig, mode: 'full' | 'safe', now: number): Snapshot<'full' | 'safe'> {
+    const full: FullVisitorEvent[] = [];
+    const safe: SafeVisitorEvent[] = [];
+    for (const { entry, source } of this.#visible(config, mode, now)) {
+      if (mode === 'full') {
+        const e = toFull(entry.event, source);
+        if (e && !full.some((x) => x.projectId === e.projectId && x.kind === e.kind)) full.push(e);
+      } else if (entry.safeAt <= now) {
+        const e = toSafe(entry.event);
+        if (e && !safe.some((x) => x.projectId === e.projectId && x.action === e.action)) {
+          safe.push(e);
+        }
+      }
+    }
+    return mode === 'full' ? { mode, events: full.reverse() } : { mode, events: safe.reverse() };
+  }
+
+  /**
+   * Tras guardar la config: olvida los proyectos que ya no se publican y borra de lo guardado los
+   * datos que el dueño ha dejado de enseñar.
+   */
+  tidy(config: PageConfig, now: number): void {
+    const projects = new Map(config.projects.map((p) => [p.id, p]));
+    this.#rewrite(now, (entry, projectId) => {
+      const project = projects.get(projectId);
+      const source = project && sourceOf(project, entry.repo);
+      const event = source && scrub(entry.event, source);
+      return event ? { ...entry, event } : null;
+    });
+  }
+
+  /** Tira lo de hace más de un mes. Devuelve si queda algo. */
+  purge(now: number): boolean {
+    this.#rewrite(now, (entry) => entry);
+    return this.#rows().length > 0;
+  }
+
+  /** Repasa todo lo guardado y escribe solo las filas que cambian. Devuelve si ha cambiado algo. */
+  #rewrite(
+    now: number,
+    change: (entry: StoredEvent, projectId: string) => StoredEvent | null,
+  ): boolean {
+    let changed = false;
+    for (const { project_id: id, json } of this.#rows()) {
+      const all = parse(json);
+      const kept = recent(all, now).flatMap((entry) => change(entry, id) ?? []);
+      if (JSON.stringify(kept) === JSON.stringify(all)) continue;
+      this.#write(id, kept);
+      changed = true;
+    }
+    return changed;
+  }
+
+  #rows(): { project_id: string; json: string }[] {
+    if (!this.#exists()) return [];
+    return this.#sql
+      .exec<{ project_id: string; json: string }>('SELECT project_id, json FROM history')
+      .toArray();
+  }
+
+  /**
+   * Lo que puede salir, con el origen que lo permite. En modo seguro, cuándo deja de verse también se
+   * calcula con la hora redondeada: si no, el momento en que desaparece diría la hora exacta (T10).
+   */
+  *#visible(config: PageConfig, mode: 'full' | 'safe', now: number) {
+    if (!this.#exists()) return;
+    for (const project of config.projects) {
+      for (const entry of this.#read(project.id, now)) {
+        const { status, occurredAt } = entry.event;
+        const at = mode === 'safe' ? roundedHour(occurredAt) : occurredAt;
+        const running = status === 'queued' || status === 'in_progress';
+        const source = sourceOf(project, entry.repo);
+        if (source && at >= now - (running ? STUCK_MS : KEEP_MS)) yield { entry, source };
+      }
+    }
+  }
+
+  #exists(): boolean {
+    return (
+      this.#sql
+        .exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'history'")
+        .toArray().length > 0
+    );
+  }
+
+  #read(projectId: string, now: number): StoredEvent[] {
+    if (!this.#exists()) return [];
+    const [row] = this.#sql
+      .exec<{ json: string }>('SELECT json FROM history WHERE project_id = ?', projectId)
+      .toArray();
+    return row ? recent(parse(row.json), now) : [];
+  }
+
+  #write(projectId: string, list: readonly StoredEvent[]): void {
+    this.#sql.exec(`
+      CREATE TABLE IF NOT EXISTS history (
+        project_id TEXT PRIMARY KEY,
+        json TEXT NOT NULL
+      ) STRICT, WITHOUT ROWID
+    `);
+    if (list.length) {
+      this.#sql.exec(
+        `INSERT INTO history (project_id, json) VALUES (?, ?)
+         ON CONFLICT (project_id) DO UPDATE SET json = excluded.json`,
+        projectId,
+        JSON.stringify(list),
+      );
+    } else this.#sql.exec('DELETE FROM history WHERE project_id = ?', projectId);
+  }
+}
+
+/** De una versión anterior o estropeado: se empieza de cero, que es solo historial. */
+function parse(json: string): StoredEvent[] {
+  const list = storedList.safeParse(JSON.parse(json));
+  return list.success ? list.data : [];
+}
+const recent = (list: readonly StoredEvent[], now: number) =>
+  list.filter((s) => s.event.occurredAt >= now - KEEP_MS);

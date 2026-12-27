@@ -6,6 +6,7 @@ import type { ErrorBody } from '../base.ts';
 import { ownerOf, SESSION_CLEAR, sessionOf } from '../auth/routes.ts';
 import { SESSION_COOKIE } from '../auth/session.ts';
 import type { Session } from '../auth/session.ts';
+import { reposOf } from '../db/repos.ts';
 import {
   createPage,
   deleteAccount,
@@ -65,6 +66,13 @@ export function addOwnerRoutes(app: App): void {
       return refuse(c, { error: 'invalid', ...(issues && { issues }) }, 400);
     }
     return save(c, owner, revision, input.config);
+  });
+
+  /** Los repos que puede conectar. Llegan cuando instala la GitHub App (ADR 0034). */
+  app.get('/api/my/repos', async (c) => {
+    const session = await sessionOf(c);
+    if (!session) return c.json<ErrorBody>({ error: 'signed_out' }, 401, NO_STORE);
+    return c.json({ repos: await reposOf(c.env.DB, session.accountId) }, 200, NO_STORE);
   });
 
   // Se borra todo y de verdad: la página, la cuenta y todas sus sesiones.

@@ -1,9 +1,16 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { PageConfig, PublicPage } from '@myzum/shared';
+import type { PageConfig, PublicPage, RepoFacts, RepoSignal } from '@myzum/shared';
 import type { Env } from '../app.ts';
 import { parseConfigInput, validateConfig } from './config-input.ts';
 import type { ConfigInputError, ConfigIssue } from './config-input.ts';
+import { History, SAFE_MIN_MS, SAFE_SPREAD } from './history.ts';
+import { sourceOf } from './project-event.ts';
 import { projectPublicPage } from './public-page.ts';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Avisos al día que se guardan por página. */
+export const MAX_EVENTS_PER_DAY = 600;
+const METER = 'events-today';
 
 export type PutConfigResult =
   | { ok: true; schemaVersion: number; revision: number }
@@ -14,6 +21,8 @@ export type PutConfigResult =
  * un pageId. Desde fuera solo se llega a ella con `pageStub()` (page-stub.ts).
  */
 export class PageDO extends DurableObject<Env> {
+  readonly #history = new History(this.ctx.storage.sql);
+
   /**
    * El esquema se crea en la primera escritura, no al arrancar: una visita a una página
    * sin config no escribe nada (cero escrituras por visita, ADR 0015). Las migraciones
@@ -59,6 +68,7 @@ export class PageDO extends DurableObject<Env> {
         Date.now(),
       )
       .one();
+    this.#history.tidy(input.config, Date.now());
     return Promise.resolve({
       ok: true,
       schemaVersion: input.config.version,
@@ -81,6 +91,7 @@ export class PageDO extends DurableObject<Env> {
    * guardado que ya estuviera en camino no puede devolverle la vida.
    */
   async erase(): Promise<void> {
+    await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS erased (id INTEGER PRIMARY KEY) STRICT');
   }
@@ -92,6 +103,43 @@ export class PageDO extends DurableObject<Env> {
     const page = projectPublicPage(config);
     if (!page) console.error('public_projection_invalid', {});
     return Promise.resolve(page);
+  }
+
+  /**
+   * Algo ha pasado en un repo de la persona dueña de esta página (ADR 0034). Lo guarda en los
+   * proyectos que lo siguen; si no hay ninguno, no queda nada. Sin `signal`, solo cuenta si el repo
+   * es privado.
+   */
+  async ingest(repo: RepoFacts, signal: RepoSignal | null): Promise<void> {
+    const alarm = await this.ctx.storage.getAlarm();
+    const now = Date.now();
+    const config = this.readConfig();
+    if (config && this.#history.relabel(repo, now)) this.#history.tidy(config, now);
+    if (!config || !signal || !config.projects.some((p) => sourceOf(p, repo))) return;
+    if (!this.withinDay(now)) return;
+    this.#history.add(config, repo, signal, now, now + safeDelay());
+    if (alarm === null) await this.ctx.storage.setAlarm(now + DAY_MS);
+  }
+
+  forgetRepos(ids: readonly number[]): Promise<void> {
+    this.#history.forget(ids, Date.now());
+    return Promise.resolve();
+  }
+
+  /** Una vez al día, mientras quede algo: lo de hace más de un mes se borra de verdad. */
+  override async alarm(): Promise<void> {
+    const now = Date.now();
+    if (this.#history.purge(now)) await this.ctx.storage.setAlarm(now + DAY_MS);
+  }
+
+  /** Un repo muy ruidoso no puede gastar la cuota de escritura de todas las páginas. */
+  private withinDay(now: number): boolean {
+    const day = Math.floor(now / DAY_MS);
+    const before = this.ctx.storage.kv.get<{ day: number; count: number }>(METER);
+    const count = before?.day === day ? before.count + 1 : 1;
+    if (count > MAX_EVENTS_PER_DAY) return false;
+    this.ctx.storage.kv.put(METER, { day, count });
+    return true;
   }
 
   /** Solo SELECT: preguntar no crea la tabla. */
@@ -133,4 +181,11 @@ export class PageDO extends DurableObject<Env> {
     }
     return result.config;
   }
+}
+
+/** Al azar, para que la hora a la que se ve algo en modo seguro no diga cuándo pasó (T10). */
+function safeDelay(): number {
+  const [n = 0] = crypto.getRandomValues(new Uint32Array(1));
+  // Con una máscara de bits, todos los valores salen igual de a menudo.
+  return SAFE_MIN_MS + (n & SAFE_SPREAD);
 }
