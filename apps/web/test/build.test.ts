@@ -15,11 +15,16 @@ const html = () => text(/^index\.html$/)[0]!.bytes.toString();
 /** Lo que se descarga sin entrar en una oficina: el HTML, lo que enlaza y la fuente. */
 const isFirst = (name: string) =>
   name === 'index.html' || name.endsWith('.woff2') || html().includes(name);
+/** El lector de PDF del editor. */
+const isPdf = (name: string) => /^assets\/app\/pdf-[\w-]+\.js$/.test(name);
 const weight = (list: typeof files) =>
   list.reduce((n, f) => n + (f.name.endsWith('.woff2') ? f.bytes : gzipSync(f.bytes)).length, 0);
 
 /** `i.test` no es un dominio: es el final de una expresión regular, `/…//i.test(x)`. */
 const MENTIONS = ['www.w3.org', 'i.test', 'json-schema.org'];
+
+/** Nombres que el lector de PDF compara con los de un archivo: no pide nada a ninguno (ADR 0036). */
+const PDF_MENTIONS = ['example.com', 'foo.bar', 'www.xfa.org', 'ns.adobe.com'];
 
 describe('web compilada', () => {
   it('fuera de /assets/ solo están el HTML y _headers', () => {
@@ -77,11 +82,12 @@ describe('web compilada', () => {
       expect(s, name).not.toMatch(
         /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(/,
       );
-      expect(s, name).not.toMatch(/data:(?:application|font)\//);
+      // El lector de PDF las reconoce dentro de un archivo; la CSP no deja cargar ninguna.
+      if (!isPdf(name)) expect(s, name).not.toMatch(/data:(?:application|font)\//);
       // Three.js usa el espacio de nombres del W3C para crear elementos, y zod (solo al cargar una
       // copia en el editor), el nombre de JSON Schema: no piden nada.
       const hosts = [...s.matchAll(/(?:https?:)?\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})/gi)];
-      const known = isFirst(name) ? [] : MENTIONS;
+      const known = isFirst(name) ? [] : isPdf(name) ? [...MENTIONS, ...PDF_MENTIONS] : MENTIONS;
       expect(
         [...new Set(hosts.map((m) => m[1]))].filter((h) => !known.includes(h!)),
         name,
@@ -100,9 +106,12 @@ describe('web compilada', () => {
     const first = weight(files.filter((f) => isFirst(f.name)));
     expect(first).toBeGreaterThan(10_000);
     expect(first).toBeLessThan(70_000);
-    expect(weight(text(/^assets\/app\/.*\.js$/).filter((f) => !isFirst(f.name)))).toBeLessThan(
-      250_000,
-    );
+    const later = text(/^assets\/app\/.*\.js$/).filter((f) => !isFirst(f.name));
+    expect(weight(later.filter((f) => !isPdf(f.name)))).toBeLessThan(250_000);
+    // Solo se descarga al elegir un PDF en el editor.
+    const reader = later.filter((f) => isPdf(f.name));
+    expect(reader).toHaveLength(1);
+    expect(weight(reader)).toBeLessThan(550_000);
     // Los modelos solo están si se han compilado (`pnpm assets:build`): en la CI, no.
     const models = text(/^assets\/kenney\/.*\.glb$/).reduce((n, f) => n + f.bytes.length, 0);
     expect(models).toBeLessThan(1_500_000);

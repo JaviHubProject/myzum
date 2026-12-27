@@ -54,6 +54,16 @@ export function cvImage(slug: string, page: number, alt: string): HTMLImageEleme
   return img;
 }
 
+/** Una hoja del CV recién convertida, para revisarla antes de subirla. Solo de este navegador. */
+export function proofOf(image: Blob): HTMLImageElement {
+  const img = document.createElement('img');
+  const url = URL.createObjectURL(image);
+  img.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
+  img.setAttribute('src', url);
+  img.setAttribute('alt', '');
+  return img;
+}
+
 /** Descarga un texto como archivo. */
 export function saveFile(name: string, text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));

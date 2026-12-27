@@ -58,3 +58,28 @@ export function contactsIn(value: unknown, path = 'cv'): string[] {
   if (typeof value !== 'object' || value === null) return [];
   return Object.entries(value).flatMap(([key, inner]) => contactsIn(inner, `${path}.${key}`));
 }
+
+/** Dónde va una palabra en la página, en puntos desde la esquina de arriba a la izquierda. */
+const point = z.number().min(-5000).max(5000);
+const size = z.number().positive().max(5000);
+export const cvWord = z.strictObject({
+  text: z.string().min(1).max(500),
+  x: point,
+  y: point,
+  width: size,
+  height: size,
+});
+export type CvWord = z.infer<typeof cvWord>;
+/** Una página del CV sin su imagen: cuánto mide y qué texto lleva. */
+export const cvSheet = z.strictObject({
+  width: size,
+  height: size,
+  words: z.array(cvWord).max(3000),
+});
+export type CvSheet = z.infer<typeof cvSheet>;
+export const cvSheets = z.array(cvSheet).min(1).max(CV_PAGES);
+
+/** Lo que puede pesar la imagen de una página: cabe en una fila de SQLite (2 MB). */
+export const MAX_SHEET_BYTES = 1_000_000;
+/** Y el texto de todas juntas. */
+export const MAX_WORDS_BYTES = 400_000;

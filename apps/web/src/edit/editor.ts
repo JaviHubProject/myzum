@@ -3,8 +3,9 @@ import type { Invite, Locale, NewInvite } from '@myzum/shared';
 import type { User } from '../account.ts';
 import { BRAND } from '../brand.ts';
 import type { LiveView } from '../cards-view.ts';
-import { h, saveFile } from '../dom.ts';
+import { h, proofOf, saveFile } from '../dom.ts';
 import { STRINGS } from '../i18n.ts';
+import { saveCode } from '../live.ts';
 import { applyTheme, palette } from '../theme.ts';
 import {
   createInvite,
@@ -17,6 +18,7 @@ import {
   removeInvite,
   saveDraft,
   sendCv,
+  sendSheets,
 } from './api.ts';
 import type { CvInfo, Issue, Loaded, Made, Offer, Repos } from './api.ts';
 import { arrange, History, previewOf, starter } from './draft.ts';
@@ -227,7 +229,10 @@ export function editorView(o: EditorOptions): LiveView {
       ),
     watch: () =>
       void invite({ label: s.guests.me, mode: 'full', days: 1 }).then((done) => {
-        if (done && slug !== null) location.assign(`/p/${slug}#k=${done.code}`);
+        if (!done || slug === null) return;
+        // Sin pasar por la dirección: el historial la guardaría.
+        saveCode(slug, done.code);
+        location.assign(`/p/${slug}`);
       }),
   });
 
@@ -262,11 +267,17 @@ export function editorView(o: EditorOptions): LiveView {
     draft.projects.forEach((p, i) => (p.order = i));
     const sent = JSON.stringify(draft);
     const { slug: address } = draft.page;
+    const first = slug === null;
     const result = await saveDraft(o.user, revision, draft);
     saving = false;
     if (result.ok) {
       ({ revision } = result);
       [saved, slug] = [sent, address];
+      if (first) {
+        // Ya hay ciudad: ahora sí se puede subir un CV e invitar.
+        cvFile ??= null;
+        render();
+      }
       // Mientras se guardaba se ha podido seguir editando.
       dirty = JSON.stringify(draft) !== sent;
       say(dirty ? s.unsaved : o.local ? s.localNote : s.saved);
@@ -357,13 +368,61 @@ export function editorView(o: EditorOptions): LiveView {
 
   async function uploadCv(file: File | null): Promise<void> {
     say(s.cv.sending);
+    // En la plataforma el PDF no se sube: aquí se convierte y se enseña antes lo que va a salir.
+    if (file && !o.local) return readCv(file);
     const result = await sendCv(o.user, file);
     if (!result.ok) return say(result.why ? `${s.cv.refused}: ${result.why}.` : s.cv.refused);
-    cvFile = result.cvFile as CvInfo | null;
+    changedCv(result.cvFile);
+  }
+
+  function changedCv(now: CvInfo | null): void {
+    cvFile = now;
     scene.refreshCv();
     say(cvFile ? s.cv.has(cvFile.pages) : '');
     render();
     preview(0);
+  }
+
+  async function readCv(file: File): Promise<void> {
+    const { readPdf } = await import('./pdf.ts');
+    const read = await readPdf(file);
+    if (closed) return;
+    if (typeof read === 'string') return say(`${s.cv.refused}: ${s.cv.problem[read]}`);
+    say('');
+    const sheets = h('div', { class: 'proofs' }, ...read.images.map((image) => proofOf(image)));
+    const box = h(
+      'dialog',
+      { class: 'edit-publish', 'aria-labelledby': 'cv-revisar' },
+      h('h2', { id: 'cv-revisar' }, s.cv.check),
+      h('p', { class: 'hint' }, s.cv.checkHint),
+      read.contacts ? h('p', { class: 'warn' }, s.cv.contacts) : null,
+      sheets,
+      ...(read.text.length
+        ? [
+            h('h3', {}, s.cv.copyable),
+            h('ul', { class: 'outgoing' }, ...read.text.map((line) => h('li', {}, line))),
+          ]
+        : [h('p', { class: 'warn' }, s.cv.noText)]),
+      h(
+        'div',
+        { class: 'row' },
+        button(
+          s.cv.accept,
+          () => {
+            box.close();
+            say(s.cv.sending);
+            void sendSheets(o.user, read.sheets, read.images).then((now) =>
+              now ? changedCv(now) : say(s.cv.refused),
+            );
+          },
+          'save',
+        ),
+        button(s.publish.cancel, () => box.close()),
+      ),
+    );
+    box.addEventListener('close', () => box.remove());
+    el.append(box);
+    box.showModal();
   }
 
   async function restore(file: File): Promise<void> {

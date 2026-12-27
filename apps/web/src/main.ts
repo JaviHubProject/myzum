@@ -32,6 +32,8 @@ let page: PublicPage | null = null;
 let look: Look = 'calm';
 /** Código de invitado de esta visita, si lo hay (ADR 0035). */
 let code: string | null = null;
+/** El que ha llegado en el enlace. */
+let arrived: string | null = null;
 let link: LiveLink | null = null;
 let onAir: HeaderOptions['live'] = null;
 let header: Header | null = null;
@@ -316,7 +318,8 @@ async function start(): Promise<void> {
   if (location.pathname === '/') return home();
   if (location.pathname === '/editar') return edit();
   const slug = slugFromPath(location.pathname);
-  const arrived = takeCode();
+  // Si la primera carga falla, al reintentar ya no está en la dirección.
+  arrived = takeCode() ?? arrived;
   const result = slug ? await loadPage(slug) : ({ ok: false, reason: 'missing' } as const);
   if (!result.ok) {
     const failed = result.reason === 'error';
@@ -329,6 +332,7 @@ async function start(): Promise<void> {
   if (page.live) {
     code = arrived ?? savedCode(page.page.slug);
     if (arrived) saveCode(page.page.slug, arrived);
+    arrived = null;
   }
   watch(looksFor(page.mode, code !== null)[0] ?? 'calm');
   applyTheme(root.style, palette(page.page.theme));
@@ -338,8 +342,8 @@ async function start(): Promise<void> {
 // Atrás y adelante. Los enlaces internos del modo texto también pasan por aquí, pero ahí el
 // navegador ya hace lo correcto: solo se repinta si cambia la pantalla.
 addEventListener('popstate', () => {
-  const arrived = takeCode();
-  if (arrived) return useCode(arrived);
+  const found = takeCode();
+  if (found) return useCode(found);
   if (page && keyOf(screenOf(page)) !== current) render();
 });
 calm.addEventListener('change', () => {

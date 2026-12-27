@@ -23,3 +23,8 @@ blockExoticSubdeps: true
 allowBuilds:
   esbuild: false
   workerd: false
+
+# `pdfjs-dist` pide un lienzo nativo para usarse en Node. Aquí solo corre en el navegador (ADR 0036):
+# un binario menos que instalar.
+overrides:
+  'pdfjs-dist>@napi-rs/canvas': '-'

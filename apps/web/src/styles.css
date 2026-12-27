@@ -1720,12 +1720,13 @@ main#proyectos {
   .city .chosen > p,
   .city .chosen > p:not(.state),
   .city .stack,
-  #app:has(.lobby, .office, .city) .note:not(.invented) {
+  #app:has(.lobby, .office, .city) .note:not(.invented, .broken) {
     display: none;
   }
 
   /* Lo inventado se dice siempre: bajo el selector de modo, o en su sitio si no lo hay. */
-  .note.invented {
+  .note.invented,
+  .note.broken {
     max-width: 15rem;
     padding: 0.35rem 0.7rem;
     font-size: 0.8rem;

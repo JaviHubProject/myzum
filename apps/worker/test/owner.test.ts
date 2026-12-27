@@ -12,7 +12,10 @@ const configFor = (slug: string, title = 'Mi ciudad') => {
   const c = validConfig(title);
   return { ...c, page: { ...c.page, slug } };
 };
-const load = async (b: Browser) => (await (await b.go('/api/my/page')).json()) as Loaded;
+const load = async (b: Browser) => {
+  const { revision, config } = (await (await b.go('/api/my/page')).json()) as Loaded;
+  return { revision, config };
+};
 const put = async (b: Browser, config: unknown, revision: number | string, extra = {}) => {
   const res = await b.go('/api/my/page', {
     method: 'PUT',
@@ -227,7 +230,7 @@ describe('peticiones a la vez', () => {
       ok: false,
       error: 'erased',
     });
-    expect(await stub.getForOwner()).toEqual({ revision: 0, config: null });
+    expect(await stub.getForOwner()).toEqual({ revision: 0, config: null, cvPages: 0 });
     expect(await stub.getPublicPage()).toBeNull();
   });
 });
@@ -295,6 +298,7 @@ describe('borrar la cuenta', () => {
     expect(await pageStub(env, pageId.parse(row)).getForOwner()).toEqual({
       revision: 0,
       config: null,
+      cvPages: 0,
     });
     expect(await load(bea)).toEqual(kept);
     // Volver a entrar es empezar de cero.

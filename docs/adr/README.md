@@ -36,3 +36,4 @@ sustituidas por la nueva.
 | [0033](0033-actualizacion-automatica.md)                         | La web se actualiza sola desde `main`, con la CI en verde                               |
 | [0034](0034-eventos-reales-por-webhook.md)                       | Eventos reales de GitHub solo por webhook, sin clave privada                            |
 | [0035](0035-codigos-de-invitado-y-directo.md)                    | Los eventos reales, solo con un código que da el dueño                                  |
+| [0036](0036-cv-en-pdf-en-la-plataforma.md)                       | El CV en PDF, convertido en el navegador de su dueño                                    |
