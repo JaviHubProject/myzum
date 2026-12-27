@@ -1,9 +1,19 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { PageConfig, PublicPage, RepoFacts, RepoSignal } from '@myzum/shared';
+import type {
+  Invite,
+  LiveState,
+  NewInvite,
+  PageConfig,
+  PublicPage,
+  RepoFacts,
+  RepoSignal,
+} from '@myzum/shared';
 import type { Env } from '../app.ts';
 import { parseConfigInput, validateConfig } from './config-input.ts';
 import type { ConfigInputError, ConfigIssue } from './config-input.ts';
-import { History, SAFE_MIN_MS, SAFE_SPREAD } from './history.ts';
+import { History, SAFE_MAX_MS, SAFE_MIN_MS, SAFE_SPREAD } from './history.ts';
+import { Invites } from './invites.ts';
+import { Live, refuseMessage } from './live.ts';
 import { sourceOf } from './project-event.ts';
 import { projectPublicPage } from './public-page.ts';
 
@@ -11,6 +21,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Avisos al día que se guardan por página. */
 export const MAX_EVENTS_PER_DAY = 600;
 const METER = 'events-today';
+
+/** Hasta cuándo se ha contado todo al modo seguro. */
+const SAFE_SENT = 'safe-sent';
+/** Interna, entre el Worker y su Durable Object: el SHA-256 del código. */
+export const HASH_HEADER = 'X-Myzum-Code-Hash';
 
 export type PutConfigResult =
   | { ok: true; schemaVersion: number; revision: number }
@@ -22,6 +37,8 @@ export type PutConfigResult =
  */
 export class PageDO extends DurableObject<Env> {
   readonly #history = new History(this.ctx.storage.sql);
+  readonly #invites = new Invites(this.ctx.storage.sql);
+  readonly #live = new Live(this.ctx);
 
   /**
    * El esquema se crea en la primera escritura, no al arrancar: una visita a una página
@@ -91,6 +108,7 @@ export class PageDO extends DurableObject<Env> {
    * guardado que ya estuviera en camino no puede devolverle la vida.
    */
   async erase(): Promise<void> {
+    this.#live.close();
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS erased (id INTEGER PRIMARY KEY) STRICT');
@@ -117,8 +135,11 @@ export class PageDO extends DurableObject<Env> {
     if (config && this.#history.relabel(repo, now)) this.#history.tidy(config, now);
     if (!config || !signal || !config.projects.some((p) => sourceOf(p, repo))) return;
     if (!this.withinDay(now)) return;
-    this.#history.add(config, repo, signal, now, now + safeDelay());
-    if (alarm === null) await this.ctx.storage.setAlarm(now + DAY_MS);
+    // El modo seguro se entera a la vez de todo lo que haya pasado mientras tanto (T10).
+    const together = alarm !== null && alarm >= now + SAFE_MIN_MS && alarm <= now + SAFE_MAX_MS;
+    const safeAt = together ? alarm : now + safeDelay();
+    this.#live.tell(this.#history.add(config, repo, signal, now, safeAt), now);
+    if (alarm === null || alarm > safeAt) await this.ctx.storage.setAlarm(safeAt);
   }
 
   forgetRepos(ids: readonly number[]): Promise<void> {
@@ -126,10 +147,67 @@ export class PageDO extends DurableObject<Env> {
     return Promise.resolve();
   }
 
-  /** Una vez al día, mientras quede algo: lo de hace más de un mes se borra de verdad. */
+  /**
+   * Le toca al modo seguro: cómo ha quedado cada cosa desde la última vez. Y una vez al día, mientras
+   * quede algo, lo de hace más de un mes se borra de verdad.
+   */
   override async alarm(): Promise<void> {
     const now = Date.now();
-    if (this.#history.purge(now)) await this.ctx.storage.setAlarm(now + DAY_MS);
+    this.#live.expire(now);
+    const config = this.readConfig();
+    if (config) {
+      const since = this.ctx.storage.kv.get<number>(SAFE_SENT) ?? 0;
+      this.#live.tell(this.#history.snapshot(config, 'safe', now, since).events, now);
+      this.ctx.storage.kv.put(SAFE_SENT, now);
+    }
+    if (this.#history.purge(now)) {
+      await this.ctx.storage.setAlarm(this.#history.nextSafe(now) ?? now + DAY_MS);
+    }
+  }
+
+  /** Crea un código. Aquí solo llega su SHA-256 (ADR 0004). `null` si ya hay demasiados. */
+  createInvite(input: NewInvite, hash: string): Promise<Invite | null> {
+    if (!this.readConfig()) return Promise.resolve(null);
+    return Promise.resolve(this.#invites.create(input, hash, Date.now()));
+  }
+
+  listInvites(): Promise<Invite[]> {
+    return Promise.resolve(this.#invites.list(Date.now()));
+  }
+
+  /** Anula un código y corta en el momento a quien estuviera mirando con él. */
+  removeInvite(id: string): Promise<boolean> {
+    const removed = this.#invites.remove(id);
+    if (removed) this.#live.close(id);
+    return Promise.resolve(removed);
+  }
+
+  /** Lo que ve quien trae ese código. Sin página publicada, lo mismo que si no existiera. */
+  getLive(hash: string): Promise<LiveState | 'no_page' | 'no_code'> {
+    const now = Date.now();
+    const config = this.readConfig();
+    if (!config) return Promise.resolve('no_page');
+    const invite = this.#invites.find(hash, now);
+    if (!invite) return Promise.resolve('no_code');
+    return Promise.resolve({
+      until: invite.expiresAt,
+      now: this.#history.snapshot(config, invite.mode, now),
+    });
+  }
+
+  /** Solo abre el directo. La dirección no llega de fuera: la pone `openLive` (page-stub.ts). */
+  override async fetch(request: Request): Promise<Response> {
+    const now = Date.now();
+    const config = this.readConfig();
+    if (!config) return new Response(null, { status: 404 });
+    const invite = this.#invites.find(request.headers.get(HASH_HEADER) ?? '', now);
+    if (!invite) return new Response(null, { status: 403 });
+    const { events } = this.#history.snapshot(config, invite.mode, now);
+    return this.#live.open(invite, events, now) ?? new Response(null, { status: 429 });
+  }
+
+  override webSocketMessage(ws: WebSocket): void {
+    refuseMessage(ws);
   }
 
   /** Un repo muy ruidoso no puede gastar la cuota de escritura de todas las páginas. */

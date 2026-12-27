@@ -45,6 +45,7 @@ export const isPublished = (p: PageConfig['projects'][number]): boolean =>
  */
 export function projectPublicPage(cfg: PageConfig): PublicPage | null {
   const { page } = cfg;
+  const publicMode = cfg.visitors.defaultMode === 'sim' ? 'sim' : 'safe';
   const projects = cfg.projects
     .filter(isPublished)
     .sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1))
@@ -76,8 +77,9 @@ export function projectPublicPage(cfg: PageConfig): PublicPage | null {
       }),
     }));
   const result = publicPage.safeParse({
-    // Hasta M5 (enlaces compartidos) el modo de toda visita es el de la config del dueño.
-    mode: cfg.visitors.defaultMode,
+    // Sin código, la ciudad animada con cosas inventadas o en calma (ADR 0035). Nunca "completo": lo
+    // que esta respuesta permite ver no lleva ningún evento.
+    mode: publicMode,
     page: {
       slug: page.slug,
       displayName: page.displayName,
@@ -92,7 +94,7 @@ export function projectPublicPage(cfg: PageConfig): PublicPage | null {
         font: page.theme.font,
         ...(page.theme.time && { time: page.theme.time }),
       },
-      defaultMode: cfg.visitors.defaultMode,
+      defaultMode: publicMode,
     },
     projects,
   });

@@ -45,6 +45,11 @@ export const publicPage = z.strictObject({
     /** Modo por defecto de la página. El de cada visita es `mode` (ADR 0015). */
     defaultMode: visitorMode,
   }),
+  /**
+   * Este Myzum tiene directo y se puede usar un código. No dice si hay alguno: es igual en todas las
+   * páginas. En un sitio personal no está.
+   */
+  live: z.literal(true).optional(),
   /** Solo proyectos públicos, ya ordenados. */
   projects: z.array(publicProject).max(LIMITS.projects),
 });

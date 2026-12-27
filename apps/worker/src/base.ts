@@ -86,6 +86,8 @@ export function createBase<E extends BaseEnv>(
       c.set('host', host);
       await next();
     }
+    // Un directo que se abre no es una página: ni lleva contenido ni deja tocar sus cabeceras.
+    if (c.res.status === 101) return;
     for (const [name, value] of Object.entries(securityHeaders(ctx))) {
       c.res.headers.set(name, value);
     }
