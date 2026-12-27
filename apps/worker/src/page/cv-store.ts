@@ -11,7 +11,7 @@ export class CvStore {
     this.#sql = sql;
   }
 
-  /** Cambia el CV entero. Todo o nada: el Durable Object lo guarda en una sola escritura. */
+  /** Cambia el CV entero. Quien llama lo envuelve en una transacción. */
   set(sheets: readonly { sheet: CvSheet; jpeg: ArrayBuffer }[]): void {
     this.#sql.exec(`
       CREATE TABLE IF NOT EXISTS cv_sheets (

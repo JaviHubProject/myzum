@@ -446,7 +446,7 @@ const es: EditStrings = {
       'Esto es lo que verá y podrá descargar cualquiera. Se publica una copia: el archivo original no sale de tu equipo.',
     copyable: 'Texto que se podrá copiar, incluido lo que esté tapado',
     noText:
-      'No lleva texto que se pueda leer: los programas que filtran candidaturas no verán nada.',
+      'No lleva texto que se pueda leer: los programas que filtran candidaturas no verán nada, y aquí no se puede avisar si enseña un correo o un teléfono.',
     accept: 'Publicar CV',
     sending: 'Preparando el PDF…',
     written: 'CV escrito',
@@ -716,7 +716,8 @@ const en: EditStrings = {
     checkHint:
       'This is what anyone will see and be able to download. A copy is published: the original file never leaves your computer.',
     copyable: 'Text people will be able to copy, including anything covered up',
-    noText: 'It has no readable text: the programs that screen applications will see nothing.',
+    noText:
+      'It has no readable text: the programs that screen applications will see nothing, and we cannot warn you if it shows an email or a phone number.',
     accept: 'Publish CV',
     sending: 'Preparing the PDF…',
     written: 'Written CV',

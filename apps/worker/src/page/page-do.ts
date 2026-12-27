@@ -113,8 +113,11 @@ export class PageDO extends DurableObject<Env> {
   /** Cambia el CV, o lo quita con `null` (ADR 0036). Falso si aún no hay página. */
   setCv(sheets: readonly { sheet: CvSheet; jpeg: ArrayBuffer }[] | null): Promise<boolean> {
     if (!this.readConfig()) return Promise.resolve(false);
-    if (sheets) this.#cv.set(sheets);
-    else this.#cv.clear();
+    // Todo o nada: si una hoja no entra, se queda el CV que había.
+    this.ctx.storage.transactionSync(() => {
+      if (sheets) this.#cv.set(sheets);
+      else this.#cv.clear();
+    });
     return Promise.resolve(true);
   }
 

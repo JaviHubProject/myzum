@@ -38,6 +38,47 @@ export function jpegSize(jpeg: Uint8Array): { width: number; height: number } | 
   return null;
 }
 
+/** Trozos de un JPEG que hacen falta para pintarlo: cabecera, tablas y la imagen. */
+const NEEDED = new Set([0xe0, 0xdb, 0xc4, 0xc0, 0xc1, 0xc2, 0xdd, 0xda]);
+const [SOI, EOI, SOS] = [0xd8, 0xd9, 0xda];
+
+/**
+ * Copia de un JPEG con solo lo que hace falta para pintarlo: sin comentarios, sin datos de la cámara y
+ * sin nada detrás. `null` si no es un JPEG de color, entero y normal.
+ */
+export function cleanJpeg(jpeg: Uint8Array): Uint8Array<ArrayBuffer> | null {
+  const size = jpegSize(jpeg);
+  if (!size?.width || !size.height) return null;
+  const view = new DataView(jpeg.buffer, jpeg.byteOffset, jpeg.byteLength);
+  const kept: Uint8Array[] = [Uint8Array.of(0xff, SOI)];
+  let at = 2;
+  let drawn = false;
+  while (at + 1 < jpeg.length) {
+    const marker = jpeg[at + 1] ?? 0;
+    if (jpeg[at] !== 0xff) return null;
+    if (marker === EOI) return drawn ? join([...kept, Uint8Array.of(0xff, EOI)]) : null;
+    if (at + 4 > jpeg.length) return null;
+    let end = at + 2 + view.getUint16(at + 2);
+    // Ocho bits y tres colores: lo que sale de un lienzo.
+    const frame = marker >= 0xc0 && marker <= 0xc2;
+    if (frame && (jpeg[at + 4] !== 8 || jpeg[at + 9] !== 3)) return null;
+    if (marker === SOS) {
+      drawn = true;
+      // La imagen llega hasta la siguiente marca; `ff00` y los reinicios son parte de ella.
+      for (;;) {
+        end = jpeg.indexOf(0xff, end);
+        const next = jpeg[end + 1];
+        if (end < 0 || next === undefined) return null;
+        if (next !== 0 && (next < 0xd0 || next > 0xd7)) break;
+        end += 2;
+      }
+    }
+    if (NEEDED.has(marker)) kept.push(jpeg.subarray(at, end));
+    at = end;
+  }
+  return null;
+}
+
 /** Todo lo que se escribe es ASCII: el texto del CV va en hexadecimal. */
 const bytes = (text: string): Uint8Array => Uint8Array.from(text, (c) => c.charCodeAt(0));
 function join(parts: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {

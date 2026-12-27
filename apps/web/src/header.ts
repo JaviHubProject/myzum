@@ -58,11 +58,18 @@ export function headerView(o: HeaderOptions): Header {
     return look === 'sim' && live ? s.simView : s.mode[look === 'sim' ? 'sim' : 'calm'];
   };
   // En simulación el aviso no se esconde nunca, ni en pantallas pequeñas: `styles.css`.
-  const noteClass = (look: Look) =>
-    look === 'sim' ? 'note invented' : look === 'live' ? 'note real' : 'note';
+  // Tampoco que el directo se ha cortado: lo último recibido seguiría pareciendo de ahora.
+  const noteClass = (look: Look, live: HeaderOptions['live']) =>
+    [
+      'note',
+      look === 'sim' ? 'invented' : look === 'live' ? 'real' : '',
+      live && live.state !== 'live' ? 'broken' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
   const note = h('p', { 'aria-live': 'polite' });
   const refresh: Header['refresh'] = (look, live) => {
-    note.setAttribute('class', noteClass(look));
+    note.setAttribute('class', noteClass(look, live));
     note.replaceChildren(explain(look, live));
   };
   refresh(o.look, o.live);

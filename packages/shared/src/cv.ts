@@ -81,3 +81,5 @@ export const cvSheets = z.array(cvSheet).min(1).max(CV_PAGES);
 
 /** Lo que puede pesar la imagen de una página: cabe en una fila de SQLite (2 MB). */
 export const MAX_SHEET_BYTES = 1_000_000;
+/** Y el texto de todas juntas. */
+export const MAX_WORDS_BYTES = 400_000;

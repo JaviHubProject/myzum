@@ -6,15 +6,13 @@ import { pageStub } from '../src/page/page-stub.ts';
 import { Browser, ours, person } from './browser.ts';
 import { validConfig } from './fixtures.ts';
 
-/** El JPEG de 8 × 8 más corto que se puede escribir, con algo detrás para distinguirlo. */
-const jpeg = (mark = 'uno', side = '0008') =>
-  Uint8Array.from([
-    ...(
-      `ffd8ffe000104a46494600010100000100010000ffc0000b08${side}${side}03011100ffd9`.match(/../g) ??
-      []
-    ).map((b) => parseInt(b, 16)),
-    ...new TextEncoder().encode(mark),
-  ]);
+const bytes = (hex: string) => Uint8Array.from(hex.match(/../g) ?? [], (b) => parseInt(b, 16));
+/** Un JPEG mínimo: cabecera, medidas y una imagen de `mark` bytes para distinguirlo. */
+const jpeg = (mark = 1, side = '0008') =>
+  bytes(
+    `ffd8ffe000104a46494600010100000100010000ffc0001108${side}${side}03012200021101031101` +
+      `ffda000c03010002110311003f00${'11'.repeat(mark)}ff0022ffd9`,
+  );
 const sheet = (text = 'Ada Demo') => ({
   width: 595,
   height: 842,
@@ -66,13 +64,13 @@ describe('el CV en la plataforma (ADR 0036)', () => {
 
   it('se ve, se lee y se descarga; el PDF lo monta Myzum', async () => {
     expect(await cvOf('cv-ada')).toBeUndefined();
-    const res = await upload(ada, [sheet(), sheet('Dos')], [jpeg(), jpeg('dos')]);
+    const res = await upload(ada, [sheet(), sheet('Dos')], [jpeg(), jpeg(2)]);
     expect([res.status, await res.json()]).toEqual([200, { cvFile: { pages: 2 } }]);
     expect(await cvOf('cv-ada')).toEqual({ pages: 2 });
     const page = await get('/cv/cv-ada/2.png');
     expect(page.headers.get('Content-Type')).toBe('image/jpeg');
     expect(page.headers.get('X-Content-Type-Options')).toBe('nosniff');
-    expect(new Uint8Array(await page.arrayBuffer())).toEqual(jpeg('dos'));
+    expect(new Uint8Array(await page.arrayBuffer())).toEqual(jpeg(2));
     const pdf = await get('/cv/cv-ada/cv.pdf');
     expect(pdf.headers.get('Content-Type')).toBe('application/pdf');
     expect(pdf.headers.get('Content-Disposition')).toBe('attachment; filename="cv-cv-ada.pdf"');
@@ -97,18 +95,65 @@ describe('el CV en la plataforma (ADR 0036)', () => {
       ['sin imagen', [sheet()], []],
       ['texto en vez de imagen', [sheet()], ['hola']],
       ['demasiado grande', [sheet()], [huge]],
-      ['medidas imposibles', [sheet()], [jpeg('x', 'ffff')]],
+      ['medidas imposibles', [sheet()], [jpeg(1, 'ffff')]],
       ['demasiadas hojas', Array(5).fill(sheet()), Array(5).fill(jpeg())],
       ['ninguna', [], []],
       ['campos de más', [{ ...sheet(), js: 'x' }], [jpeg()]],
       ['números raros', [{ ...sheet(), width: 1e9 }], [jpeg()]],
       ['no es JSON', '{roto', [jpeg()]],
+      ['demasiado texto', `${' '.repeat(400_001)}${JSON.stringify([sheet()])}`, [jpeg()]],
+      ['a medias', [sheet()], [jpeg().slice(0, -2)]],
+      [
+        'sin imagen dentro',
+        [sheet()],
+        [bytes('ffd8ffc0001108000800080301220002110103110' + '1ffd9')],
+      ],
+      [
+        'en blanco y negro',
+        [sheet()],
+        [bytes('ffd8ffc0000b080008000801012200ffda000801010000' + '3f0011ffd9')],
+      ],
     ];
     for (const [name, sheets, images] of bad) {
       expect((await upload(ada, sheets, images)).status, name).toBe(400);
     }
     // Y lo que había sigue igual.
     expect(await cvOf('cv-ada')).toEqual({ pages: 2 });
+  });
+
+  it('lo que venga escondido en la imagen no se guarda ni se sirve', async () => {
+    const clean = jpeg(4);
+    const [head, tail] = [clean.slice(0, 20), clean.slice(20)];
+    const dirty = new Uint8Array([
+      ...head,
+      // Datos de la cámara y un comentario.
+      ...bytes('ffe1000843414e415259'),
+      ...bytes('fffe000843414e415259'),
+      ...tail,
+      // Un ZIP detrás.
+      ...new TextEncoder().encode('PK\u0003\u0004CANARY'),
+    ]);
+    expect((await upload(ada, [sheet()], [dirty])).status).toBe(200);
+    expect(new Uint8Array(await (await get('/cv/cv-ada/1.png')).arrayBuffer())).toEqual(clean);
+    const pdf = new TextDecoder('latin1').decode(
+      await (await get('/cv/cv-ada/cv.pdf')).arrayBuffer(),
+    );
+    expect(pdf).not.toMatch(/CANARY|PK/);
+  });
+
+  it('si una hoja no entra, se queda el CV que había', async () => {
+    const stub = pageStub(env, (await pageIdBySlug(env.DB, 'cv-ada'))!);
+    const before = await (await get('/cv/cv-ada/1.png')).arrayBuffer();
+    await runInDurableObject(stub, async (page) => {
+      // La quinta no cabe en la tabla, y las cuatro primeras ya se han escrito.
+      const all = Array.from({ length: 5 }, () => ({
+        sheet: sheet('Nueva'),
+        jpeg: jpeg(9).buffer,
+      }));
+      await expect((async () => page.setCv(all))()).rejects.toThrow();
+    });
+    expect(await cvOf('cv-ada')).toEqual({ pages: 1 });
+    expect(await (await get('/cv/cv-ada/1.png')).arrayBuffer()).toEqual(before);
   });
 
   it('solo lo cambia su dueña, desde nuestra web', async () => {
@@ -124,7 +169,7 @@ describe('el CV en la plataforma (ADR 0036)', () => {
   });
 
   it('cambiarlo no deja hojas de antes, y quitarlo o borrar la cuenta lo borra', async () => {
-    await upload(ada, [sheet()], [jpeg('tres')]);
+    await upload(ada, [sheet()], [jpeg(3)]);
     expect(await cvOf('cv-ada')).toEqual({ pages: 1 });
     expect((await get('/cv/cv-ada/2.png')).status).toBe(404);
     const stub = pageStub(env, (await pageIdBySlug(env.DB, 'cv-ada'))!);

@@ -32,6 +32,11 @@ export async function readPdf(file: Blob): Promise<ReadPdf | PdfProblem> {
     // Ni formularios dinámicos ni código: solo se quiere ver la página.
     enableXfa: false,
     stopAtErrors: false,
+    // Un archivo hecho para bloquear la pestaña se queda sin su imagen gigante.
+    maxImageSize: 50_000_000,
+    canvasMaxAreaInBytes: 100_000_000,
+    // Las letras se dibujan como trazos: sus fuentes no se cargan en la página.
+    disableFontFace: true,
   });
   try {
     const pdf = await task.promise;

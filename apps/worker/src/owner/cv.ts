@@ -1,4 +1,11 @@
-import { CV_PAGES, cvSheets, jpegSize, MAX_SHEET_BYTES } from '@myzum/shared';
+import {
+  cleanJpeg,
+  CV_PAGES,
+  cvSheets,
+  jpegSize,
+  MAX_SHEET_BYTES,
+  MAX_WORDS_BYTES,
+} from '@myzum/shared';
 import type { CvSheet } from '@myzum/shared';
 import type { Hono } from 'hono';
 import type { Env } from '../app.ts';
@@ -59,7 +66,7 @@ export function addCvRoutes(app: App): void {
 async function sheetsOf(req: Request): Promise<{ sheet: CvSheet; jpeg: ArrayBuffer }[] | null> {
   const form = await req.formData().catch(() => null);
   const text = form?.get('sheets');
-  if (!form || typeof text !== 'string') return null;
+  if (!form || typeof text !== 'string' || text.length > MAX_WORDS_BYTES) return null;
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -72,10 +79,11 @@ async function sheetsOf(req: Request): Promise<{ sheet: CvSheet; jpeg: ArrayBuff
   for (const [i, sheet] of sheets.data.entries()) {
     const file = form.get(`page-${i + 1}`);
     if (!(file instanceof File) || file.size > MAX_SHEET_BYTES) return null;
-    const jpeg = await file.arrayBuffer();
-    const size = jpegSize(new Uint8Array(jpeg));
+    // Se guarda una copia con solo la imagen: nada escondido detrás ni en los comentarios.
+    const jpeg = cleanJpeg(new Uint8Array(await file.arrayBuffer()));
+    const size = jpeg && jpegSize(jpeg);
     if (!size || Math.max(size.width, size.height) > MAX_SIDE) return null;
-    out.push({ sheet, jpeg });
+    out.push({ sheet, jpeg: jpeg.buffer });
   }
   return out;
 }

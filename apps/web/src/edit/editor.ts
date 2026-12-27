@@ -5,6 +5,7 @@ import { BRAND } from '../brand.ts';
 import type { LiveView } from '../cards-view.ts';
 import { h, proofOf, saveFile } from '../dom.ts';
 import { STRINGS } from '../i18n.ts';
+import { saveCode } from '../live.ts';
 import { applyTheme, palette } from '../theme.ts';
 import {
   createInvite,
@@ -228,7 +229,10 @@ export function editorView(o: EditorOptions): LiveView {
       ),
     watch: () =>
       void invite({ label: s.guests.me, mode: 'full', days: 1 }).then((done) => {
-        if (done && slug !== null) location.assign(`/p/${slug}#k=${done.code}`);
+        if (!done || slug === null) return;
+        // Sin pasar por la dirección: el historial la guardaría.
+        saveCode(slug, done.code);
+        location.assign(`/p/${slug}`);
       }),
   });
 
@@ -393,14 +397,12 @@ export function editorView(o: EditorOptions): LiveView {
       h('p', { class: 'hint' }, s.cv.checkHint),
       read.contacts ? h('p', { class: 'warn' }, s.cv.contacts) : null,
       sheets,
-      h(
-        'details',
-        {},
-        h('summary', {}, s.cv.copyable),
-        read.text.length
-          ? h('ul', { class: 'outgoing' }, ...read.text.map((line) => h('li', {}, line)))
-          : h('p', { class: 'warn' }, s.cv.noText),
-      ),
+      ...(read.text.length
+        ? [
+            h('h3', {}, s.cv.copyable),
+            h('ul', { class: 'outgoing' }, ...read.text.map((line) => h('li', {}, line))),
+          ]
+        : [h('p', { class: 'warn' }, s.cv.noText)]),
       h(
         'div',
         { class: 'row' },

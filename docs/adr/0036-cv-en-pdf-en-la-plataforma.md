@@ -16,9 +16,10 @@ código, los adjuntos y los metadatos que llevaran.
 1. **El PDF no sale del equipo de su dueño.** Su navegador pinta cada página y lee el texto, con
    `pdfjs-dist`, el lector de Firefox. Se enseña lo que va a salir, con el texto que se podrá copiar y
    el aviso si parece llevar un correo o un teléfono, y solo se sube al aceptarlo.
-2. **El servidor no admite PDF.** Entran imágenes JPEG, comprobadas por su cabecera y con topes de peso
-   y medidas, y palabras con su sitio, con un esquema estricto. Saltarse la web no sirve para colar otra
-   cosa.
+2. **El servidor no admite PDF.** Entran palabras con su sitio, con un esquema estricto, e imágenes JPEG
+   con topes de peso y medidas. De cada imagen se guarda **una copia con solo lo que hace falta para
+   pintarla**: ni comentarios, ni datos de la cámara, ni nada escondido detrás. Saltarse la web no sirve
+   para alojar otra cosa.
 3. **El PDF que se descarga lo monta Myzum** en ese momento, con el mismo código que el sitio personal
    (`flatPdf`): imágenes y texto en hexadecimal, sin nada más. Siempre como descarga.
 4. Hasta 4 páginas de 1 MB cada una, en el Durable Object de su página. Se borran al quitarlo y con la
@@ -42,3 +43,5 @@ opcional que pide para Node.
 - Los enlaces de dentro del PDF dejan de ser pulsables, como en el sitio personal.
 - Con un PDF muy raro el resultado puede no ser idéntico. Por eso se enseña antes de subirlo.
 - `zod` deja de probar si puede compilar código (`jitless`): saltaba un aviso de la CSP por nada.
+- **Riesgo aceptado:** un PDF hecho para atacar al lector correría en la pestaña de quien lo elige, con su
+  sesión y dentro de la CSP. Tiene que elegirlo esa persona, y no le llega a nadie más.
