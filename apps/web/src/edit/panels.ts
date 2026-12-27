@@ -187,6 +187,14 @@ function city(d: Desk): HTMLElement[] {
       'tall',
     ),
     d.local ? null : h('p', { class: 'hint' }, s.city.real),
+    d.local
+      ? null
+      : checkField(form, {
+          label: s.city.listed,
+          hint: s.city.listedHint,
+          value: visitors.listed === true,
+          onPick: (v) => d.change('listed', () => put(visitors, 'listed', v || undefined)),
+        }),
     choices<CityTime>(
       s.city.time,
       keysOf(s.city.times).map((value) => ({ value, text: s.city.times[value] })),

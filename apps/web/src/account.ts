@@ -4,6 +4,10 @@ export interface User {
   csrf: string;
   /** Dirección de su página, si ya tiene. */
   slug: string | null;
+  /** Quien opera la instancia ha retirado su ciudad. */
+  blocked?: boolean;
+  /** Puede moderar. */
+  admin?: boolean;
 }
 export interface Me {
   /** Esta instancia permite entrar (tiene su GitHub App). */

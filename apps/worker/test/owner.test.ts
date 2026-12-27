@@ -1,8 +1,12 @@
+import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { accountId, pageId } from '@myzum/shared';
+import type { AccountId } from '@myzum/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createAccount, createPage, deleteAccount, renamePage } from '../src/db/index.ts';
+import { createAccount, createPage, deleteAccount, HOLD_MS, renamePage } from '../src/db/index.ts';
+import { pageOfGithub } from '../src/db/repos.ts';
 import { newPageId } from '../src/ids.ts';
+import { DAILY } from '../src/page/page-do.ts';
 import { pageStub } from '../src/page/page-stub.ts';
 import { BASE, Browser, ours, person } from './browser.ts';
 import { validConfig } from './fixtures.ts';
@@ -181,8 +185,6 @@ describe('aislamiento entre dos dueños (T1)', () => {
 });
 
 describe('peticiones a la vez', () => {
-  const slugOf = async (b: Browser) => (await b.me()).user?.slug;
-
   it('dos cambios de dirección: gana uno, y lo guardado y la dirección coinciden', async () => {
     const start = await load(bea);
     const results = await Promise.all(
@@ -201,9 +203,9 @@ describe('peticiones a la vez', () => {
     );
     const account = accountId.parse(me);
     const now = (await slugOf(bea))!;
-    expect(await renamePage(env.DB, account, 'otra-de-antes', 'bea-tres')).toBe(false);
+    expect(await renamePage(env.DB, account, 'otra-de-antes', 'bea-tres', 1)).toBe(false);
     expect(await slugOf(bea)).toBe(now);
-    expect(await renamePage(env.DB, account, now, 'bea-tres')).toBe(true);
+    expect(await renamePage(env.DB, account, now, 'bea-tres', 1)).toBe(true);
     // La del índice manda, aunque lo guardado diga otra.
     expect((await load(bea)).config?.page['slug']).toBe('bea-tres');
     const seen = (await (await visit('bea-tres')).json()) as { page: { slug: string } };
@@ -230,8 +232,87 @@ describe('peticiones a la vez', () => {
       ok: false,
       error: 'erased',
     });
-    expect(await stub.getForOwner()).toEqual({ revision: 0, config: null, cvPages: 0 });
+    expect(await stub.getForOwner()).toMatchObject({ revision: 0, config: null, cvPages: 0 });
     expect(await stub.getPublicPage()).toBeNull();
+  });
+});
+
+const slugOf = async (b: Browser) => (await b.me()).user?.slug;
+
+describe('direcciones que se dejan (ADR 0037)', () => {
+  const owner = (githubUserId: number) =>
+    createAccount(env.DB, { githubUserId, githubLogin: `persona-${githubUserId}` }, 1);
+  const free = (account: AccountId, slug: string, now = 2) =>
+    createPage(env.DB, account, slug, now).then(
+      () => true,
+      () => false,
+    );
+
+  it('al cambiar de dirección, la anterior espera a su dueña, no a otra persona', async () => {
+    const [eva, fran] = [await owner(501), await owner(502)];
+    await createPage(env.DB, eva, 'eva-uno', 1);
+    expect(await renamePage(env.DB, eva, 'eva-uno', 'eva-dos', 1)).toBe(true);
+    expect(await free(fran, 'eva-uno')).toBe(false);
+    expect(await free(fran, 'fran-uno')).toBe(true);
+    await expect(renamePage(env.DB, fran, 'fran-uno', 'eva-uno', 2)).rejects.toThrow();
+    expect(await renamePage(env.DB, eva, 'eva-dos', 'eva-uno', 3)).toBe(true);
+    // Pasado el plazo, para quien la quiera.
+    await expect(renamePage(env.DB, fran, 'fran-uno', 'eva-dos', HOLD_MS)).rejects.toThrow();
+    expect(await renamePage(env.DB, fran, 'fran-uno', 'eva-dos', HOLD_MS + 4)).toBe(true);
+  });
+
+  it('un cambio que no llega a hacerse no guarda nada', async () => {
+    const gema = await owner(503);
+    await createPage(env.DB, gema, 'gema-uno', 1);
+    expect(await renamePage(env.DB, gema, 'gema-otra', 'gema-dos', 1)).toBe(false);
+    expect(await free(await owner(504), 'gema-otra')).toBe(true);
+  });
+
+  it('solo se guardan las tres últimas: no sirve para quedarse con todas', async () => {
+    const [hugo, ines] = [await owner(505), await owner(506)];
+    await createPage(env.DB, hugo, 'hugo-0', 1);
+    for (let i = 0; i < 5; i++) {
+      await renamePage(env.DB, hugo, `hugo-${i}`, `hugo-${i + 1}`, i + 1);
+    }
+    const held = env.DB.prepare('SELECT slug FROM held_slugs WHERE account_id = ? ORDER BY slug');
+    const { results } = await held.bind(hugo).all<{ slug: string }>();
+    expect(results.map((r) => r.slug)).toEqual(['hugo-2', 'hugo-3', 'hugo-4']);
+    expect(await free(ines, 'hugo-0', 9)).toBe(true);
+  });
+
+  it('al borrar la cuenta también, y sin que quede su número de GitHub', async () => {
+    const juan = await owner(507507);
+    await createPage(env.DB, juan, 'juan-uno', 1);
+    await deleteAccount(env.DB, juan, 1);
+    expect(await free(await owner(508), 'juan-uno')).toBe(false);
+    const row = await env.DB.prepare("SELECT * FROM held_slugs WHERE slug = 'juan-uno'").first();
+    expect(JSON.stringify(row)).not.toContain('507507');
+    expect(row).toMatchObject({ account_id: null });
+    expect(await free(await owner(507507), 'juan-uno')).toBe(true);
+  });
+});
+
+describe('lo que se puede escribir en un día', () => {
+  it('una página que guarda sin parar se frena, y no cambia de dirección', async () => {
+    const start = await load(bea);
+    const stub = pageStub(env, (await pageOfGithub(env.DB, 42))!);
+    const day = Math.floor(Date.now() / 86_400_000);
+    await runInDurableObject(stub, (_, state) => {
+      state.storage.kv.put('saves-today', { day, count: DAILY.saves - 1 });
+    });
+    const slug = (await slugOf(bea))!;
+    const once = await put(bea, configFor(slug, 'La última de hoy'), start.revision);
+    expect(once.status).toBe(200);
+    for (const to of [slug, 'bea-de-mas']) {
+      const res = await put(bea, configFor(to, 'Una de más'), start.revision + 1);
+      expect([res.status, res.body]).toEqual([429, { error: 'slow_down' }]);
+    }
+    expect(await slugOf(bea)).toBe(slug);
+    expect((await load(bea)).config?.page).toMatchObject({ title: { es: 'La última de hoy' } });
+    await runInDurableObject(stub, (_, state) => {
+      state.storage.kv.put('saves-today', { day: day - 1, count: DAILY.saves });
+    });
+    expect((await put(bea, configFor(slug, 'Mañana'), start.revision + 1)).status).toBe(200);
   });
 });
 
@@ -295,7 +376,7 @@ describe('borrar la cuenta', () => {
       // eslint-disable-next-line no-restricted-syntax -- consultas fijas de este test
       expect(await env.DB.prepare(sql).first('n')).toBe(0);
     }
-    expect(await pageStub(env, pageId.parse(row)).getForOwner()).toEqual({
+    expect(await pageStub(env, pageId.parse(row)).getForOwner()).toMatchObject({
       revision: 0,
       config: null,
       cvPages: 0,
@@ -308,7 +389,7 @@ describe('borrar la cuenta', () => {
   it('el índice dice qué página tenía en ese momento, por si nació mientras se borraba', async () => {
     const account = await createAccount(env.DB, { githubUserId: 77, githubLogin: 'dana' }, 1);
     const id = await createPage(env.DB, account, 'ciudad-dana', 1);
-    expect(await deleteAccount(env.DB, account)).toBe(id);
-    expect(await deleteAccount(env.DB, account)).toBeNull();
+    expect(await deleteAccount(env.DB, account, 1)).toBe(id);
+    expect(await deleteAccount(env.DB, account, 1)).toBeNull();
   });
 });

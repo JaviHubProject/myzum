@@ -1766,3 +1766,25 @@ main#proyectos {
     grid-column: 2;
   }
 }
+
+.brand[href] {
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-links,
+.page-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.5rem;
+  align-items: center;
+}
+
+.home-links a,
+.page-foot a {
+  color: inherit;
+}
+
+.page-foot {
+  padding: 2rem 1.5rem 3rem;
+}

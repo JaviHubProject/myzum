@@ -20,9 +20,13 @@ import { sourceOf } from './project-event.ts';
 import { projectPublicPage } from './public-page.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Avisos al día que se guardan por página. */
-export const MAX_EVENTS_PER_DAY = 600;
-const METER = 'events-today';
+/**
+ * Lo que puede escribir una página al día (ADR 0037). La cuota gratuita de escritura es de todas.
+ */
+export const DAILY = { events: 200, saves: 200, cv: 20, invites: 100 } as const;
+type Metered = keyof typeof DAILY;
+/** Marca de que quien opera la instancia ha retirado la página. */
+const RETIRED = 'retired';
 
 /** Hasta cuándo se ha contado todo al modo seguro. */
 const SAFE_SENT = 'safe-sent';
@@ -31,7 +35,7 @@ export const HASH_HEADER = 'X-Myzum-Code-Hash';
 
 export type PutConfigResult =
   | { ok: true; schemaVersion: number; revision: number }
-  | { ok: false; error: ConfigInputError | 'stale' | 'erased'; issues?: ConfigIssue[] };
+  | { ok: false; error: ConfigInputError | 'stale' | 'erased' | 'full'; issues?: ConfigIssue[] };
 
 /**
  * Una página Myzum (ADR 0001). Solo conoce su propio almacenamiento: ningún método recibe
@@ -72,6 +76,7 @@ export class PageDO extends DurableObject<Env> {
     if (expected !== undefined && this.readRevision() !== expected) {
       return Promise.resolve({ ok: false, error: 'stale' });
     }
+    if (!this.withinDay('saves')) return Promise.resolve({ ok: false, error: 'full' });
     this.ensureSchema();
     const row = this.ctx.storage.sql
       .exec<{ revision: number }>(
@@ -101,9 +106,18 @@ export class PageDO extends DurableObject<Env> {
     return Promise.resolve(this.readConfig());
   }
 
-  /** Lo que edita su dueño: la config entera y la revisión sobre la que trabaja. */
-  getForOwner(): Promise<{ revision: number; config: PageConfig | null; cvPages: number }> {
+  /**
+   * Lo que edita su dueño: la config entera y la revisión sobre la que trabaja. `full`: hoy ya no puede
+   * guardar más.
+   */
+  getForOwner(): Promise<{
+    revision: number;
+    config: PageConfig | null;
+    cvPages: number;
+    full: boolean;
+  }> {
     return Promise.resolve({
+      full: this.today('saves') >= DAILY.saves,
       revision: this.readRevision(),
       config: this.readConfig(),
       cvPages: this.#cv.pages,
@@ -112,7 +126,7 @@ export class PageDO extends DurableObject<Env> {
 
   /** Cambia el CV, o lo quita con `null` (ADR 0036). Falso si aún no hay página. */
   setCv(sheets: readonly { sheet: CvSheet; jpeg: ArrayBuffer }[] | null): Promise<boolean> {
-    if (!this.readConfig()) return Promise.resolve(false);
+    if (!this.readConfig() || !this.withinDay('cv')) return Promise.resolve(false);
     // Todo o nada: si una hoja no entra, se queda el CV que había.
     this.ctx.storage.transactionSync(() => {
       if (sheets) this.#cv.set(sheets);
@@ -161,8 +175,9 @@ export class PageDO extends DurableObject<Env> {
     const now = Date.now();
     const config = this.readConfig();
     if (config && this.#history.relabel(repo, now)) this.#history.tidy(config, now);
+    if (this.retired()) return;
     if (!config || !signal || !config.projects.some((p) => sourceOf(p, repo))) return;
-    if (!this.withinDay(now)) return;
+    if (!this.withinDay('events')) return;
     // El modo seguro se entera a la vez de todo lo que haya pasado mientras tanto (T10).
     const together = alarm !== null && alarm >= now + SAFE_MIN_MS && alarm <= now + SAFE_MAX_MS;
     const safeAt = together ? alarm : now + safeDelay();
@@ -195,7 +210,7 @@ export class PageDO extends DurableObject<Env> {
 
   /** Crea un código. Aquí solo llega su SHA-256 (ADR 0004). `null` si ya hay demasiados. */
   createInvite(input: NewInvite, hash: string): Promise<Invite | null> {
-    if (!this.readConfig()) return Promise.resolve(null);
+    if (!this.readConfig() || !this.withinDay('invites')) return Promise.resolve(null);
     return Promise.resolve(this.#invites.create(input, hash, Date.now()));
   }
 
@@ -210,11 +225,22 @@ export class PageDO extends DurableObject<Env> {
     return Promise.resolve(removed);
   }
 
+  /** La retira o la devuelve (ADR 0037). Retirada, corta a todo el que mire y no abre a nadie más. */
+  setRetired(retired: boolean): Promise<void> {
+    if (retired) this.ctx.storage.kv.put(RETIRED, true);
+    else this.ctx.storage.kv.delete(RETIRED);
+    if (retired) this.#live.close();
+    return Promise.resolve();
+  }
+  private retired(): boolean {
+    return this.ctx.storage.kv.get<boolean>(RETIRED) === true;
+  }
+
   /** Lo que ve quien trae ese código. Sin página publicada, lo mismo que si no existiera. */
   getLive(hash: string): Promise<LiveState | 'no_page' | 'no_code'> {
     const now = Date.now();
     const config = this.readConfig();
-    if (!config) return Promise.resolve('no_page');
+    if (!config || this.retired()) return Promise.resolve('no_page');
     const invite = this.#invites.find(hash, now);
     if (!invite) return Promise.resolve('no_code');
     return Promise.resolve({
@@ -227,7 +253,7 @@ export class PageDO extends DurableObject<Env> {
   override async fetch(request: Request): Promise<Response> {
     const now = Date.now();
     const config = this.readConfig();
-    if (!config) return new Response(null, { status: 404 });
+    if (!config || this.retired()) return new Response(null, { status: 404 });
     const invite = this.#invites.find(request.headers.get(HASH_HEADER) ?? '', now);
     if (!invite) return new Response(null, { status: 403 });
     const { events } = this.#history.snapshot(config, invite.mode, now);
@@ -238,13 +264,15 @@ export class PageDO extends DurableObject<Env> {
     refuseMessage(ws);
   }
 
-  /** Un repo muy ruidoso no puede gastar la cuota de escritura de todas las páginas. */
-  private withinDay(now: number): boolean {
-    const day = Math.floor(now / DAY_MS);
-    const before = this.ctx.storage.kv.get<{ day: number; count: number }>(METER);
-    const count = before?.day === day ? before.count + 1 : 1;
-    if (count > MAX_EVENTS_PER_DAY) return false;
-    this.ctx.storage.kv.put(METER, { day, count });
+  private today(what: Metered): number {
+    const kept = this.ctx.storage.kv.get<{ day: number; count: number }>(`${what}-today`);
+    return kept?.day === Math.floor(Date.now() / DAY_MS) ? kept.count : 0;
+  }
+  /** Una sola página no puede gastar la cuota de escritura de todas. */
+  private withinDay(what: Metered): boolean {
+    const count = this.today(what) + 1;
+    if (count > DAILY[what]) return false;
+    this.ctx.storage.kv.put(`${what}-today`, { day: Math.floor(Date.now() / DAY_MS), count });
     return true;
   }
 

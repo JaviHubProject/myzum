@@ -39,7 +39,7 @@ borren el trabajo entre ellas.
 ## Consecuencias
 
 - Al cambiar de dirección, la anterior queda libre y otra persona puede cogerla. Con invitación el
-  riesgo es bajo; antes del registro abierto (M7a) habrá que reservarla un tiempo.
+  riesgo es bajo; antes del registro abierto (M7a) habrá que reservarla un tiempo. Hecho: el ADR 0037 la guarda 90 días.
 - Un proyecto puede declarar un `repoId` que no es suyo. Hoy no hace nada; M6b tiene que comprobarlo
   contra la instalación de la GitHub App antes de enseñar un solo evento (T14).
 

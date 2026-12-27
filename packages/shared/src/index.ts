@@ -11,6 +11,7 @@ export * from './invite.ts';
 export * from './links.ts';
 export * from './looks.ts';
 export * from './modes.ts';
+export * from './neighbours.ts';
 export * from './presets.ts';
 export * from './public.ts';
 export * from './repo-event.ts';

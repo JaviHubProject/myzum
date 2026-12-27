@@ -8,6 +8,7 @@ import { ownerOf, SESSION_CLEAR, sessionOf } from '../auth/routes.ts';
 import { SESSION_COOKIE } from '../auth/session.ts';
 import type { Session } from '../auth/session.ts';
 import { randomToken, sha256Hex } from '../auth/tokens.ts';
+import { describePage } from '../db/neighbours.ts';
 import { reposOf } from '../db/repos.ts';
 import {
   createPage,
@@ -131,7 +132,7 @@ export function addOwnerRoutes(app: App): void {
     // Primero el contenido: si algo falla después, se puede repetir. Y si la página ha nacido
     // mientras tanto, el índice dice cuál es.
     if (page) await pageStub(c.env, page.id).erase();
-    const late = await deleteAccount(c.env.DB, owner.accountId);
+    const late = await deleteAccount(c.env.DB, owner.accountId, Date.now());
     if (late && late !== page?.id) await pageStub(c.env, late).erase();
     deleteCookie(c, SESSION_COOKIE, SESSION_CLEAR);
     return c.body(null, 204, NO_STORE);
@@ -141,6 +142,22 @@ export function addOwnerRoutes(app: App): void {
 type Config = Extract<ReturnType<typeof parseConfigInput>, { ok: true }>['config'];
 
 async function save(c: Ctx, owner: Session, revision: number, config: Config): Promise<Response> {
+  const res = await store(c, owner, revision, config);
+  if (res.ok) {
+    const { revision: saved } = await res.clone().json<{ revision: number }>();
+    const copy = () =>
+      describePage(c.env.DB, owner.accountId, saved, {
+        listed: config.visitors.listed === true,
+        name: config.page.displayName,
+        title: config.page.title.es,
+      });
+    // Quien se quita de Explorar tiene que dejar de salir: un fallo suelto de la base no lo impide.
+    await copy().catch(copy).catch(copy);
+  }
+  return res;
+}
+
+async function store(c: Ctx, owner: Session, revision: number, config: Config): Promise<Response> {
   const { DB } = c.env;
   const { slug } = config.page;
   // El nombre de GitHub lo pone la sesión, diga lo que diga el archivo.
@@ -160,7 +177,8 @@ async function save(c: Ctx, owner: Session, revision: number, config: Config): P
     // Cambia de dirección: antes se mira que nadie haya guardado entre medias.
     const current = await stub.getForOwner();
     if ((current?.revision ?? 0) !== revision) return refuse(c, { error: 'stale' }, 409);
-    if (!(await renamePage(DB, owner.accountId, page.slug, slug))) {
+    if (current?.full) return slowDown(c);
+    if (!(await renamePage(DB, owner.accountId, page.slug, slug, Date.now()))) {
       return refuse(c, { error: 'stale' }, 409);
     }
     const result = await stub.putConfig(json, revision);
@@ -168,7 +186,9 @@ async function save(c: Ctx, owner: Session, revision: number, config: Config): P
       // Vuelta atrás, solo si la dirección sigue siendo la que ha puesto esta petición y nadie ha
       // guardado ya con ella (un doble clic).
       const kept = (await stub.getForOwner()).config?.page.slug === slug;
-      if (!kept) await renamePage(DB, owner.accountId, slug, page.slug).catch(() => false);
+      if (!kept) {
+        await renamePage(DB, owner.accountId, slug, page.slug, Date.now()).catch(() => false);
+      }
     }
     return done(c, result);
   } catch (err) {
@@ -178,9 +198,13 @@ async function save(c: Ctx, owner: Session, revision: number, config: Config): P
   }
 }
 
+/** Ha gastado lo que le toca hoy (ADR 0037). */
+const slowDown = (c: Ctx) => c.json<ErrorBody>({ error: 'slow_down' }, 429, NO_STORE);
+
 type Saved = { ok: true; revision: number } | { ok: false; error: string; issues?: ConfigIssue[] };
 function done(c: Ctx, result: Saved): Response {
   if (result.ok) return c.json({ revision: result.revision }, 200, NO_STORE);
+  if (result.error === 'full') return slowDown(c);
   if (result.error === 'stale' || result.error === 'erased')
     return refuse(c, { error: 'stale' }, 409);
   return refuse(c, { error: 'invalid', ...(result.issues && { issues: result.issues }) }, 400);

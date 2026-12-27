@@ -6,10 +6,14 @@ import type { Env } from '../src/app.ts';
 export const BASE = 'https://myzum.test';
 export const SECRET = 'CANARY-client-secret-7f3e';
 export const GITHUB_TOKEN = 'ghu_CANARYtoken7f3e';
-const APP: Partial<Env> = {
+const APP = {
   GITHUB_CLIENT_ID: 'Iv1.demo',
   GITHUB_CLIENT_SECRET: SECRET,
   INVITED_GITHUB_IDS: ' 41, 42 ',
+  // Todos los tests salen de la misma dirección: los límites se prueban aparte.
+  LIMIT_READ: undefined,
+  LIMIT_WRITE: undefined,
+  LIMIT_RARE: undefined,
 };
 type Call = { url: string; init: RequestInit };
 
@@ -35,8 +39,8 @@ const github = ((input: string, init: RequestInit = {}) => {
 export class Browser {
   readonly jar = new Map<string, string>();
   readonly raw: string[] = [];
-  readonly #vars: Partial<Env>;
-  constructor(vars: Partial<Env> = {}) {
+  readonly #vars: object;
+  constructor(vars: object = {}) {
     this.#vars = vars;
   }
   async go(path: string, init: RequestInit = {}): Promise<Response> {
@@ -48,7 +52,7 @@ export class Browser {
     if (sent.length) headers.set('Cookie', sent.map((c) => c.join('=')).join('; '));
     const res = await createApp(github).fetch(
       new Request(`${BASE}${path}`, { redirect: 'manual', ...init, headers }),
-      { ...env, ALLOWED_HOSTS: 'myzum.test', ...APP, ...this.#vars },
+      { ...env, ALLOWED_HOSTS: 'myzum.test', ...APP, ...this.#vars } as unknown as Env,
       ctx,
     );
     await waitOnExecutionContext(ctx);

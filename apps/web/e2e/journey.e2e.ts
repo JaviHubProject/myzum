@@ -232,6 +232,54 @@ describe('una persona nueva', () => {
     expect(new URL(grace.url()).hash).toBe('');
   });
 
+  it('sale en Explorar si quiere, se guarda como favorita y se puede denunciar y retirar', async () => {
+    const grace = await signIn(51, 'grace');
+    await grace.click('text=Explorar ciudades');
+    await grace.waitForSelector('.paper >> text=Todavía no hay ninguna');
+    await grace.goto(`${ORIGIN}/editar`);
+    await grace.click('.tabs >> text=Ciudad');
+    await grace.getByLabel('Salir en Explorar').check();
+    await saved(grace);
+
+    // Alguien pasea por la ciudad, vuelve a Explorar y la guarda.
+    const guest = await visit(`${ORIGIN}/p/ada-demo`);
+    await guest.click('a.brand');
+    await guest.click('.star');
+    await guest.reload();
+    expect(await text(guest, '.paper')).toContain('Tus favoritas');
+    await guest.click('.cities a');
+    await guest.click('.top .seg >> text=Texto');
+    expect(await text(guest, '.page-foot')).toContain('En tus favoritas');
+    await guest.click('text=Denunciar esta página');
+    await guest.click('dialog >> text=publicidad');
+    await guest.waitForSelector('dialog >> text=Gracias por avisar');
+
+    // Quien modera la retira y la devuelve.
+    const mod = await signIn(53, 'moderadora');
+    await mod.click('text=Moderar');
+    await mod.waitForSelector('.cities >> text=ciudad-grace');
+    expect(await text(mod, '.cities')).toContain('Es publicidad o un engaño: 1');
+    await mod.click('.cities >> text=Retirar');
+    await mod.waitForSelector('.cities >> text=Devolver');
+    await guest.reload();
+    await guest.waitForSelector('main.notice');
+    await grace.goto(ORIGIN);
+    expect(await text(grace, '.home-status')).toContain('ha retirado tu ciudad');
+    // También buscándola por su dirección, copiada entera.
+    await mod.reload();
+    await mod.getByLabel('Buscar una página').fill(`${ORIGIN}/p/ciudad-grace`);
+    await mod.click('.look-up button');
+    await mod.click('.look-up + div >> text=Devolver');
+    await mod.waitForSelector('.look-up + div >> text=Retirar');
+    await guest.reload();
+    await guest.waitForSelector('.page-foot');
+    await guest.click('.page-foot >> text=Privacidad');
+    await guest.waitForSelector('.paper h1 >> text=Privacidad');
+    expect(await text(guest, '.paper')).toContain('responde de tus datos');
+    await guest.click('.lang');
+    await guest.waitForSelector('.paper h1 >> text=Privacy');
+  });
+
   it('borra su cuenta y no queda nada', async () => {
     const eva = await signIn(52, 'eva');
     await eva.click('text=Crear mi ciudad');

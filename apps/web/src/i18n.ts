@@ -107,6 +107,9 @@ interface Strings {
     privacy: string;
     closed: string;
     notInvited: string;
+    full: string;
+    blocked: string;
+    moderate: string;
     failed: string;
     hello: (login: string) => string;
     ready: string;
@@ -117,6 +120,8 @@ interface Strings {
     signOut: string;
     stillIn: string;
   };
+  explore: string;
+  footer: Record<'save' | 'saved' | 'report' | 'explore' | 'privacy', string>;
   missing: { title: string; text: string };
   error: { title: string; text: string; retry: string };
 }
@@ -271,6 +276,10 @@ export const STRINGS: Record<Locale, Strings> = {
         'De GitHub solo guardamos tu nombre de usuario y su número. Ni tu correo ni tu código.',
       closed: 'En esta instancia no se puede entrar.',
       notInvited: 'De momento solo se entra con invitación, y esta cuenta de GitHub no la tiene.',
+      full: 'Ahora mismo no caben más cuentas en esta instancia.',
+      blocked:
+        'Quien lleva esta web ha retirado tu ciudad y no la ve nadie. Puedes editarla, llevarte una copia o borrar tu cuenta.',
+      moderate: 'Moderar',
       failed: 'No se ha podido entrar con GitHub. Vuelve a intentarlo.',
       hello: (login) => `Hola, ${login}`,
       ready: 'Tu ciudad está publicada.',
@@ -280,6 +289,14 @@ export const STRINGS: Record<Locale, Strings> = {
       create: 'Crear mi ciudad',
       signOut: 'Salir',
       stillIn: 'No se ha podido cerrar la sesión. Vuelve a intentarlo.',
+    },
+    explore: 'Myzum: explorar otras ciudades',
+    footer: {
+      save: 'Guardar en favoritas',
+      saved: 'En tus favoritas',
+      report: 'Denunciar esta página',
+      explore: 'Explorar ciudades',
+      privacy: 'Privacidad',
     },
     missing: {
       title: 'Aquí no hay ninguna página',
@@ -439,6 +456,10 @@ export const STRINGS: Record<Locale, Strings> = {
         'From GitHub we only keep your username and its number. Not your email, not your code.',
       closed: 'You cannot sign in to this instance.',
       notInvited: 'Sign in is by invitation for now, and this GitHub account does not have one.',
+      full: 'There is no room for more accounts on this instance right now.',
+      blocked:
+        'Whoever runs this site has removed your city and nobody can see it. You can edit it, take a copy or delete your account.',
+      moderate: 'Moderate',
       failed: 'We could not sign you in with GitHub. Please try again.',
       hello: (login) => `Hello, ${login}`,
       ready: 'Your city is published.',
@@ -448,6 +469,14 @@ export const STRINGS: Record<Locale, Strings> = {
       create: 'Create my city',
       signOut: 'Sign out',
       stillIn: 'We could not sign you out. Please try again.',
+    },
+    explore: 'Myzum: explore other cities',
+    footer: {
+      save: 'Add to favourites',
+      saved: 'In your favourites',
+      report: 'Report this page',
+      explore: 'Explore cities',
+      privacy: 'Privacy',
     },
     missing: {
       title: 'There is no page here',

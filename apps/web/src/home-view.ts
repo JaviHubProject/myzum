@@ -19,8 +19,17 @@ export function homeView(o: HomeOptions): HTMLElement {
   const s = STRINGS[o.locale].home;
   const { user, canSignIn } = o.me;
   // Solo textos nuestros: lo que venga en la dirección elige uno, nunca se enseña.
-  const why = o.outcome === 'invitacion' ? s.notInvited : o.outcome === 'error' ? s.failed : null;
-  const status = h('p', { class: 'home-status', role: 'status' }, user ? null : why);
+  const outcomes: Record<string, string> = {
+    invitacion: s.notInvited,
+    completo: s.full,
+    error: s.failed,
+  };
+  const why = Object.hasOwn(outcomes, o.outcome ?? '') ? outcomes[o.outcome ?? ''] : null;
+  const status = h(
+    'p',
+    { class: 'home-status', role: 'status' },
+    (user ? (user.blocked ? s.blocked : null) : why) ?? null,
+  );
 
   const other = o.locale === 'es' ? 'en' : 'es';
   const lang = h(
@@ -33,7 +42,8 @@ export function homeView(o: HomeOptions): HTMLElement {
   const actions: HTMLElement[] = [];
   if (user) {
     actions.push(h('a', { class: 'main', href: '/editar' }, user.slug ? s.edit : s.create));
-    if (user.slug) actions.push(h('a', { href: `/p/${user.slug}` }, s.myCity));
+    if (user.admin) actions.push(h('a', { href: '/moderar' }, s.moderate));
+    if (user.slug && !user.blocked) actions.push(h('a', { href: `/p/${user.slug}` }, s.myCity));
     const out = h('button', { type: 'button' }, s.signOut);
     out.addEventListener('click', () => {
       out.disabled = true;
@@ -52,9 +62,21 @@ export function homeView(o: HomeOptions): HTMLElement {
     { class: 'home' },
     h('div', { class: 'home-top' }, h('span', { class: 'brand' }, BRAND), lang),
     h('h1', { tabindex: '-1' }, user ? s.hello(user.login) : s.title),
-    h('p', { class: 'home-text' }, user ? (user.slug ? s.ready : s.noCity) : s.text),
+    h(
+      'p',
+      { class: 'home-text' },
+      user ? (user.blocked ? '' : user.slug ? s.ready : s.noCity) : s.text,
+    ),
     status,
     h('div', { class: 'home-actions' }, ...actions),
     user ? null : h('p', { class: 'home-note' }, canSignIn ? s.privacy : s.closed),
+    canSignIn
+      ? h(
+          'p',
+          { class: 'home-links' },
+          h('a', { href: '/explorar' }, STRINGS[o.locale].footer.explore),
+          h('a', { href: '/privacidad' }, STRINGS[o.locale].footer.privacy),
+        )
+      : null,
   );
 }

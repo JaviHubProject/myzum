@@ -4,7 +4,8 @@ import type { CookieOptions } from 'hono/utils/cookie';
 import { NO_STORE, notFound } from '../base.ts';
 import type { Env } from '../app.ts';
 import type { ErrorBody } from '../base.ts';
-import { accountForGithub, slugOfAccount } from '../db/index.ts';
+import { accountForGithub, addressOf, mayOpen } from '../db/index.ts';
+import { isAdmin } from '../neighbours/routes.ts';
 import { authorizeUrl, identify, isCode, isTrip, newTrip } from './github.ts';
 import type { GithubApp } from './github.ts';
 import {
@@ -24,7 +25,7 @@ type App = Hono<{ Bindings: Env; Variables: { host: string } }>;
 type Ctx = Context<{ Bindings: Env; Variables: { host: string } }>;
 
 /** Cómo ha acabado un intento de entrar. Lista cerrada: es lo único que va en la dirección. */
-export type Outcome = 'invitacion' | 'error';
+export type Outcome = 'invitacion' | 'completo' | 'error';
 /** Diez minutos para volver de GitHub. */
 const TRIP_SECONDS = 600;
 export const CSRF_HEADER = 'X-Myzum-CSRF';
@@ -44,10 +45,18 @@ function githubApp(env: Env): GithubApp | null {
   return clientId && clientSecret ? { clientId, clientSecret } : null;
 }
 
-/** Personas invitadas, por id numérico de GitHub: el nombre de usuario puede cambiar de manos. */
+/** Cuentas que admite una instancia abierta si su operador no dice otra cosa: el plan es gratuito. */
+const DEFAULT_MAX_ACCOUNTS = 200;
+
+/**
+ * Quién puede entrar: las personas invitadas, por id numérico de GitHub (el nombre de usuario puede
+ * cambiar de manos), o cualquiera si quien opera la instancia lo ha abierto a propósito (ADR 0037).
+ */
 export function isInvited(env: Env, githubUserId: number): boolean {
-  return (env.INVITED_GITHUB_IDS ?? '').split(',').some((id) => id.trim() === String(githubUserId));
+  return env.OPEN_SIGNUP === 'si' || isNamed(env, githubUserId);
 }
+const isNamed = (env: Env, githubUserId: number): boolean =>
+  (env.INVITED_GITHUB_IDS ?? '').split(',').some((id) => id.trim() === String(githubUserId));
 
 /** El host ya pasó la lista blanca (ADR 0014): nadie puede meter aquí otro sitio. */
 export const originOf = (c: Ctx) => `${new URL(c.req.url).protocol}//${c.get('host')}`;
@@ -115,7 +124,14 @@ export function addAuthRoutes(app: App, send: typeof fetch): void {
     // Quien no está invitado no deja rastro: ni cuenta ni sesión.
     if (!isInvited(c.env, found.user.id)) return back('invitacion');
 
+    // El tope es para quien llega sin invitación: no puede dejar fuera a quien sí la tiene.
+    const most = isNamed(c.env, found.user.id)
+      ? Infinity
+      : Number(c.env.MAX_ACCOUNTS ?? DEFAULT_MAX_ACCOUNTS);
     const now = Date.now();
+    const may = await mayOpen(c.env.DB, found.user.id, most, now);
+    if (may !== 'yes') return back(may === 'full' ? 'completo' : 'invitacion');
+
     const account = await accountForGithub(c.env.DB, found.user, now);
     const token = await openSession(c.env.DB, account, before, now);
     setCookie(c, SESSION_COOKIE, token, SESSION_OPTIONS);
@@ -133,10 +149,13 @@ export function addAuthRoutes(app: App, send: typeof fetch): void {
   // 200 también sin sesión: no estar dentro es lo normal, no un error.
   app.get('/api/me', async (c) => {
     const session = await sessionOf(c);
+    const page = session && (await addressOf(c.env.DB, session.accountId));
     const user = session && {
       login: session.login,
       csrf: session.csrf,
-      slug: await slugOfAccount(c.env.DB, session.accountId),
+      slug: page?.slug ?? null,
+      ...(page?.blocked && { blocked: true }),
+      ...(isAdmin(c.env, session.githubUserId) && { admin: true }),
     };
     return c.json({ canSignIn: githubApp(c.env) !== null, user }, 200, NO_STORE);
   });
