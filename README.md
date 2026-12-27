@@ -41,7 +41,7 @@ Se puede usar de dos formas, las dos gratis en tu propia cuenta de Cloudflare:
 | M8     | Presupuesto de rendimiento y releases firmadas (SBOM y SLSA)                           | Pendiente            |
 
 "Hecho" quiere decir probado: más de 700 tests, unos 40 de ellos en un Chrome de verdad con un GitHub
-simulado. La plataforma todavía no se ha estrenado con una cuenta de GitHub real. Lo que falta y lo que se ha aceptado como riesgo está en [docs/DEUDA.md](docs/DEUDA.md) y en el
+simulado. Lo que falta y lo que se ha aceptado como riesgo está en [docs/DEUDA.md](docs/DEUDA.md) y en el
 [modelo de amenazas](THREAT_MODEL.md).
 
 ## Modos de visitante

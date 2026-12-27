@@ -109,3 +109,7 @@
   border: 1px solid #6b5f7a;
   border-radius: 0.75rem;
 }
+
+.paper p a {
+  color: inherit;
+}

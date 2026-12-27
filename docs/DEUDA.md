@@ -34,9 +34,6 @@
 - **Quien pierde la invitación no puede entrar a borrar su cuenta** (ADR 0037): tiene que pedírselo a quien
   lleva la instancia. Una sesión que solo deje copiar y borrar lo cierra; hace falta antes de abrir una
   instancia a mucha gente.
-- **El límite de frecuencia de Cloudflare no se ha probado en una cuenta gratuita real**: la documentación
-  no dice en qué planes está. Si al poner en marcha la plataforma Wrangler lo rechaza, el asistente lo
-  enseña; sin él, quedan los topes diarios por página.
 - **Una cuenta que abuse a propósito puede gastar la cuota de escritura de todas** (auditoría de M6b):
   borrarse y volver estrena los topes diarios, y poner y quitar cientos de repos en la App no tiene tope.
   Falta uno por persona, en D1, antes de abrir una instancia a mucha gente. Al borrar la cuenta tampoco se
