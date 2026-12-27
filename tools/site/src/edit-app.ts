@@ -21,11 +21,14 @@ import { parseConfigInput } from '../../../apps/worker/src/page/config-input.ts'
 import { loadConfig, toYaml } from '../../dev-seed/src/seed.ts';
 import { documentOf, drawPages, MAX_PDF_BYTES, readDocument } from './document.ts';
 import type { Document } from './document.ts';
+import { HOST } from './edit-server.ts';
 import { buildPage, printable, publicText } from './pages.ts';
+import { loginsIn, PLATFORM_HEADERS, platformPage } from './platform-page.ts';
+import { PLATFORM } from './platform.ts';
+import type { Platform } from './platform.ts';
 import { readPage } from './release.ts';
 import type { Page } from './release.ts';
 
-export const HOST = 'localhost:8788';
 const ORIGIN = `http://${HOST}`;
 
 const TYPES: Record<string, string> = {
@@ -124,7 +127,12 @@ function outgoing({
 }
 
 /** `file` es el `.myzum.yaml` que se edita; `dist`, la web compilada. */
-export function createEditor(file: string, dist: string, publisher?: Publisher) {
+export function createEditor(
+  file: string,
+  dist: string,
+  publisher?: Publisher,
+  platform?: Platform,
+) {
   const env = { ASSETS: assetsOf(dist), ALLOWED_HOSTS: HOST };
   const csrf = randomBytes(32).toString('hex');
   const pdf = documentOf(file);
@@ -171,7 +179,11 @@ export function createEditor(file: string, dist: string, publisher?: Publisher) 
     const { loaded } = read();
     const user = loaded.ok ? { login: loaded.ownerLogin, csrf, slug: loaded.slug } : null;
     const publish = publisher !== undefined;
-    return c.json({ canSignIn: false, user, local: true, publish }, 200, NO_STORE);
+    return c.json(
+      { canSignIn: false, user, local: true, publish, platform: platform !== undefined },
+      200,
+      NO_STORE,
+    );
   });
   app.get('/api/my/page', (c) => {
     const { revision, loaded } = read();
@@ -247,6 +259,36 @@ export function createEditor(file: string, dist: string, publisher?: Publisher) 
     return c.json({ cvFile: null }, 200, NO_STORE);
   });
 
+  if (platform) {
+    app.get(PLATFORM, (c) => {
+      const { loaded } = read();
+      const html = platformPage(platform, { csrf, slug: loaded.ok ? loaded.slug : '' });
+      return c.html(html, 200, NO_STORE);
+    });
+    // La vuelta de GitHub. Lo que la autoriza es el `state`, que solo se ha dado a esta página.
+    app.get(`${PLATFORM}/github`, (c) => {
+      if (!platform.finish(c.req.query('code'), c.req.query('state'))) {
+        platform.refuse('GitHub ha vuelto tarde, o no era la vuelta que se esperaba.');
+      }
+      return c.redirect(PLATFORM, 303);
+    });
+    app.post(`${PLATFORM}/:what`, async (c) => {
+      const form = new URLSearchParams(await c.req.text());
+      if (!ours(c.req.header('Origin'), form.get('csrf') ?? '')) {
+        return c.json({ error: 'forbidden' }, 403, NO_STORE);
+      }
+      const what = c.req.param('what');
+      if (what === 'preparar') platform.prepare();
+      else if (what === 'reintentar') platform.retry();
+      else if (what === 'personas') {
+        const names = loginsIn(form.get('people') ?? '');
+        if ('why' in names) platform.refuse(names.why);
+        else platform.letIn(names, form.get('open') === 'si');
+      } else return c.notFound();
+      return c.redirect(PLATFORM, 303);
+    });
+  }
+
   // Ver el resultado como lo vería quien visita, con la misma proyección (ADR 0002).
   app.get('/api/p/:slug', (c) => {
     const built = buildPage(readFileSync(file, 'utf8'));
@@ -272,7 +314,14 @@ export function createEditor(file: string, dist: string, publisher?: Publisher) 
   });
 
   return {
-    fetch: (request: Request) => app.fetch(request, env),
+    fetch: async (request: Request): Promise<Response> => {
+      const res = await app.fetch(request, env);
+      const { pathname } = new URL(request.url);
+      if (platform && pathname === PLATFORM && res.ok) {
+        for (const [k, v] of Object.entries(PLATFORM_HEADERS)) res.headers.set(k, v);
+      }
+      return res;
+    },
     /** Por qué no se puede usar el PDF que hay, si no se puede. */
     cvProblem: cv && 'why' in cv ? cv.why : null,
   };

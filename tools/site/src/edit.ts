@@ -5,8 +5,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { loadConfig } from '../../dev-seed/src/seed.ts';
-import { createEditor, HOST } from './edit-app.ts';
-import { serverOf } from './edit-server.ts';
+import { createEditor } from './edit-app.ts';
+import { HOST, serverOf } from './edit-server.ts';
 import { printable } from './pages.ts';
 import { ROOT } from './release.ts';
 

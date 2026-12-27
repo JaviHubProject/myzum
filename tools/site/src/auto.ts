@@ -9,11 +9,12 @@ import { cpSync, existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync
 import { constants, homedir, setPriority, userInfo } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { createEditor, HOST } from './edit-app.ts';
+import { createEditor } from './edit-app.ts';
 import type { Publisher } from './edit-app.ts';
-import { serverOf } from './edit-server.ts';
+import { HOST, serverOf } from './edit-server.ts';
 import { printable } from './pages.ts';
-import { Note, OWN_CODE, release, ROOT, runIn, samePage, Shelf } from './release.ts';
+import { Platform } from './platform.ts';
+import { Note, OWN_CODE, release, ROOT, runIn, samePage, settled, Shelf } from './release.ts';
 import { unitOf } from './unit.ts';
 import { repoOf, update } from './updates.ts';
 
@@ -113,16 +114,25 @@ async function serve(file: string): Promise<void> {
     },
   };
 
+  const platform = new Platform({ root: ROOT, exec, line });
   let said = '';
+  let leaving = false;
   const check = async () => {
+    // Va antes, y con el código que ya está en marcha: es el que se compiló en la última vuelta.
+    const kept = await platform.keepUp();
+    if (kept === 'updated') say('✔ La plataforma, al día.');
+    if (kept === 'failed') say(`✖ Plataforma sin actualizar: ${platform.status().why}`);
+    if (leaving || platform.busy()) return;
     const result = await update({ repo, exec }).catch((error: unknown) => ({
       did: 'failed' as const,
       why: reason(error),
     }));
     if (result.did === 'updated') {
       say(`✔ Myzum ${result.commit.slice(0, 7)}${result.published ? ', ya en tu web' : ''}.`);
-      // systemd vuelve a arrancarlo, ya con el código nuevo.
-      process.exit(0);
+      // systemd vuelve a arrancarlo, ya con el código nuevo. Antes, lo que se haya pedido entretanto.
+      leaving = true;
+      void settled(line, () => platform.busy()).then(() => process.exit(0));
+      return;
     }
     // El mismo aviso cada cinco minutos solo ensucia el registro.
     const why = result.did === 'nothing' ? '' : result.why;
@@ -135,7 +145,7 @@ async function serve(file: string): Promise<void> {
 
   // Si el editor no puede abrirse, las actualizaciones siguen: quizá traigan el arreglo.
   try {
-    const editor = createEditor(file, join(ROOT, 'apps/web/dist'), publisher);
+    const editor = createEditor(file, join(ROOT, 'apps/web/dist'), publisher, platform);
     const server = serverOf(editor.fetch);
     server.on('error', (error) => say(`✖ Editor cerrado: ${error.message}`));
     server.listen(Number(HOST.split(':')[1]), '127.0.0.1', () =>

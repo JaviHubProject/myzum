@@ -38,3 +38,4 @@ sustituidas por la nueva.
 | [0035](0035-codigos-de-invitado-y-directo.md)                    | Los eventos reales, solo con un código que da el dueño                                  |
 | [0036](0036-cv-en-pdf-en-la-plataforma.md)                       | El CV en PDF, convertido en el navegador de su dueño                                    |
 | [0037](0037-vecinos-y-moderacion.md)                             | Vecinos: salir en Explorar es una decisión, y quien opera puede moderar                 |
+| [0038](0038-puesta-en-marcha.md)                                 | Poner en marcha la plataforma con dos botones                                           |

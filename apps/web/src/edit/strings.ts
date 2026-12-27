@@ -207,6 +207,9 @@ export interface EditStrings {
     download: string;
     upload: string;
     badFile: string;
+    platform: string;
+    platformHint: string;
+    platformGo: string;
     account: string;
     accountHint: (login: string) => string;
     accountDrop: string;
@@ -476,6 +479,10 @@ const es: EditStrings = {
     download: 'Descargar copia',
     upload: 'Cargar copia',
     badFile: 'Ese archivo no es una copia de Myzum que se pueda abrir.',
+    platform: 'Myzum para más gente',
+    platformHint:
+      'Tu propia plataforma: eventos reales de GitHub, códigos de invitado y ciudades para otras personas.',
+    platformGo: 'Ponerla en marcha o cambiar quién entra',
     account: 'Borrar tu cuenta',
     accountHint: (login) =>
       `Se borran tu ciudad y tu cuenta, y no se puede deshacer. Escribe ${login} para confirmarlo.`,
@@ -749,6 +756,9 @@ const en: EditStrings = {
     download: 'Download backup',
     upload: 'Load backup',
     badFile: 'That file is not a Myzum backup that can be opened.',
+    platform: 'Myzum for more people',
+    platformHint: 'Your own platform: real GitHub events, guest codes and cities for other people.',
+    platformGo: 'Set it up or change who can join',
     account: 'Delete your account',
     accountHint: (login) =>
       `This deletes your city and your account, and cannot be undone. Type ${login} to confirm.`,

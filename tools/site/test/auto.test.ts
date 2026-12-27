@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { release, runIn, samePage, Shelf } from '../src/release.ts';
+import { release, runIn, samePage, settled, Shelf } from '../src/release.ts';
 import type { Page, Run } from '../src/release.ts';
 import { unitOf } from '../src/unit.ts';
 import { askGitHub, NEEDED, repoOf, update, verdict } from '../src/updates.ts';
@@ -391,5 +391,33 @@ describe('servicio', () => {
       expect(unitOf({ ...good, file: bad }), bad).toBeNull();
       expect(unitOf({ ...good, node: bad }), bad).toBeNull();
     }
+  });
+});
+
+describe('antes de reiniciarse', () => {
+  it('termina lo que ya estaba en la cola y lo que se pide mientras tanto', async () => {
+    let queue = Promise.resolve();
+    const line = (job: () => Promise<void>) => (queue = queue.then(job));
+    const done: string[] = [];
+    let busy = true;
+    const slow = (name: string) => async () => {
+      await new Promise((next) => setTimeout(next, 10));
+      done.push(name);
+    };
+    void line(slow('una'));
+    const left = settled(line, () => busy, 1).then(() => done.push('fuera'));
+    void line(slow('otra')).then(() => (busy = false));
+    await left;
+    expect(done).toEqual(['una', 'otra', 'fuera']);
+  });
+});
+
+describe('ejecutar algo', () => {
+  it('le da lo que necesita por su entrada, y solo devuelve lo que imprime', async () => {
+    const run = runIn(base);
+    expect(await run('sh', ['-c', 'cat; echo aviso >&2'], 1, 'CANARY')).toBe('CANARY');
+    // Sin nada que darle, la entrada está cerrada: no se queda esperando.
+    expect(await run('cat', [], 0.1)).toBe('');
+    await expect(run('sh', ['-c', 'echo por qué >&2; exit 1'])).rejects.toThrow('por qué');
   });
 });

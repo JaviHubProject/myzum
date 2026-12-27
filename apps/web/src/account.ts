@@ -17,6 +17,8 @@ export interface Me {
   local?: boolean;
   /** Ese editor también puede publicar (ADR 0033). */
   publish?: boolean;
+  /** Y poner en marcha la plataforma (ADR 0038). */
+  platform?: boolean;
 }
 
 /** Null si no se ha podido saber. */

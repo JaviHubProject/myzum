@@ -36,6 +36,7 @@ export interface EditorOptions {
   local: boolean;
   /** Desde aquí también se publica: solo en el editor de tu equipo. */
   publish: boolean;
+  platform: boolean;
   calm: boolean;
   loaded: Loaded;
   onLocale: () => Locale;
@@ -174,6 +175,7 @@ export function editorView(o: EditorOptions): LiveView {
     login: o.user.login,
     cvFile,
     local: o.local,
+    platform: o.platform,
     slug,
     repos,
     guests: o.local ? null : guests(),
