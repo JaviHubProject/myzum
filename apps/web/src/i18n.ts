@@ -75,6 +75,7 @@ interface Strings {
     close: string;
     download: string;
     of: (name: string) => string;
+    zoom: string;
     sheet: (page: number, name: string) => string;
     now: string;
     experience: string;
@@ -220,6 +221,7 @@ export const STRINGS: Record<Locale, Strings> = {
       close: 'Cerrar',
       download: 'Descargar PDF',
       of: (name) => `CV de ${name}`,
+      zoom: 'Pulsa la hoja para ampliarla.',
       sheet: (page, name) =>
         `Página ${page} del CV de ${name}. El texto está en el PDF descargable.`,
       now: 'hoy',
@@ -370,6 +372,7 @@ export const STRINGS: Record<Locale, Strings> = {
       close: 'Close',
       download: 'Download PDF',
       of: (name) => `${name}’s CV`,
+      zoom: 'Tap the page to zoom in.',
       sheet: (page, name) =>
         `Page ${page} of ${name}’s CV. Its text is in the PDF you can download.`,
       now: 'today',

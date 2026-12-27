@@ -47,7 +47,7 @@ describe('site:build', () => {
     expect(html.toLowerCase()).not.toContain('<script');
     expect(html).not.toContain('content="">');
     expect(html).toContain(
-      'content="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt; $&amp; &#39;x"',
+      'content="Ada Demo: &quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt; $&amp; &#39;x"',
     );
     expect(html).toContain('content="Software pequeño y bien cuidado"');
     expect(() => withPreview('<head></head>', built.page)).toThrow('título');

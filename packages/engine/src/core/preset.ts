@@ -28,6 +28,11 @@ export interface FurnitureDef {
   blocks: boolean;
   /** Va encima de otro mueble (monitor sobre escritorio): solo decoración. */
   onTop?: boolean;
+  /**
+   * Colgado de la pared exterior más cercana a su celda. Se oculta con ella: si no, al girar la
+   * vista quedaría flotando.
+   */
+  onWall?: boolean;
   /** Ajuste visual en celdas. No cambia la huella ni el pathfinding. */
   offset?: { x: number; z: number };
 }

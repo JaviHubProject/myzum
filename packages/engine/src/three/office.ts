@@ -34,6 +34,8 @@ export const NEUTRAL = '#d8cff0';
 const AMBER = '#ffc53d';
 const RED = '#ff3650';
 /** Modelos que Kenney hizo para una mesa y aquí van en el suelo. */
+/** Altura a la que cuelga lo que va en la pared. */
+const HUNG = 0.62;
 const BIGGER: Record<string, number> = { bear: 1.4, plantSmall1: 3.2, plantSmall2: 3.2 };
 
 export interface OfficeModel {
@@ -173,6 +175,7 @@ export function buildOffice(
   for (const f of preset.furniture) {
     const model = modelOf(f);
     if (!model) throw new Error(`falta el modelo ${f.model}`);
+    if (f.onWall) continue;
     const { x, z } = centerOf(f);
     const y = f.onTop ? topAt(f) : f.blocks ? 0 : 0.008;
     // Las alfombras se estiran a su huella; el resto conserva el tamaño de Kenney.
@@ -285,6 +288,20 @@ export function buildOffice(
       const model = kit.furniture.get(i % 4 === 1 || i % 4 === 2 ? 'wallWindow' : 'wall');
       const [x, z, rot] = at(i + 0.5);
       if (model) side.put(model, { x, z, rot, tint });
+    }
+    for (const f of preset.furniture) {
+      const model = modelOf(f);
+      const { i, j } = f.at;
+      const here =
+        (nx === 1 && i === preset.size.w - 1) ||
+        (nx === -1 && i === 0) ||
+        (nz === 1 && j === preset.size.h - 1) ||
+        (nz === -1 && j === 0);
+      if (!f.onWall || !model || !here) continue;
+      const scale = BIGGER[f.model] ?? 1;
+      const [x, z, rot] = at(((nx ? j : i) + 0.5) * CELL);
+      const out = (model.size.z * scale) / 2 + 0.03;
+      side.put(model, { x: x - nx * out, z: z - nz * out, y: HUNG, rot, scale });
     }
     const mesh = side.mesh(solid);
     inner.add(mesh);

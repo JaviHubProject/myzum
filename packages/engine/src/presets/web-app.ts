@@ -221,7 +221,15 @@ furniture.push(
     size: { w: 1, d: 1 },
     blocks: true,
   },
-  { model: 'bear', room: 'sec', at: { i: 14, j: 12 }, rot: 0, size: { w: 1, d: 1 }, blocks: true },
+  {
+    model: 'bear',
+    room: 'sec',
+    at: { i: 19, j: 11 },
+    rot: 3,
+    size: { w: 1, d: 1 },
+    blocks: false,
+    onWall: true,
+  },
 );
 procedural.push(
   { kind: 'rack', room: 'db', at: { i: 14, j: 4 }, size: { w: 1, d: 1 }, rot: 1 },
