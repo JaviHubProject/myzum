@@ -22,7 +22,7 @@ import type { Look } from './modes.ts';
 import { planOf } from './office.ts';
 import { officeView } from './office-view.ts';
 import { savedView, saveView } from './prefs.ts';
-import { anchorOf, noticeView, textView } from './text-view.ts';
+import { anchorOf, connectedView, noticeView, textView } from './text-view.ts';
 import { applyTheme, palette } from './theme.ts';
 
 const root = document.documentElement;
@@ -316,6 +316,17 @@ async function home(): Promise<void> {
 
 /** El editor se descarga aparte: quien solo visita no lo paga. */
 async function edit(): Promise<void> {
+  // GitHub vuelve en su propia pestaña. Abrir aquí otro editor enseñaría la ciudad sin lo que aún no se
+  // ha guardado, y parecería que se ha perdido.
+  if (new URLSearchParams(location.search).has('setup_action')) {
+    history.replaceState(null, '', '/editar');
+    app?.classList.add('night');
+    return mount(
+      STRINGS[locale].connected.title,
+      null,
+      connectedView(locale, () => void edit()),
+    );
+  }
   const [me, { editorView }, { loadDraft }] = await Promise.all([
     loadMe(),
     import('./edit/editor.ts'),

@@ -124,6 +124,8 @@ interface Strings {
   footer: Record<'save' | 'saved' | 'report' | 'explore' | 'privacy', string>;
   missing: { title: string; text: string };
   error: { title: string; text: string; retry: string };
+  /** Al volver de instalar la App: el editor de verdad está en la otra pestaña. */
+  connected: { title: string; text: string; here: string };
 }
 
 export const STRINGS: Record<Locale, Strings> = {
@@ -307,6 +309,11 @@ export const STRINGS: Record<Locale, Strings> = {
       text: 'Puede ser tu conexión o que el servicio esté al límite de hoy.',
       retry: 'Volver a intentarlo',
     },
+    connected: {
+      title: 'GitHub ya está conectado',
+      text: 'Cierra esta pestaña y vuelve a la de tu ciudad: allí sigue todo como lo dejaste. No olvides guardar.',
+      here: 'Ya no la tengo: abrir el editor aquí',
+    },
   },
   en: {
     projects: 'Projects',
@@ -486,6 +493,11 @@ export const STRINGS: Record<Locale, Strings> = {
       title: 'The page could not be loaded',
       text: 'It may be your connection, or the service may have reached today’s limit.',
       retry: 'Try again',
+    },
+    connected: {
+      title: 'GitHub is connected',
+      text: 'Close this tab and go back to the one with your city: everything is as you left it. Remember to save.',
+      here: 'I no longer have it: open the editor here',
     },
   },
 };

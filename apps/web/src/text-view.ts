@@ -111,6 +111,14 @@ export function textView(data: PublicPage, locale: Locale): HTMLElement {
 }
 
 /** Pantalla de "no existe" o "no se ha podido cargar", con reintento solo si sirve de algo. */
+/** Lo que se ve en la pestaña que deja GitHub al dar permiso. */
+export function connectedView(locale: Locale, onHere: () => void): HTMLElement {
+  const s = STRINGS[locale].connected;
+  const here = h('button', { type: 'button' }, s.here);
+  here.addEventListener('click', onHere);
+  return h('main', { class: 'notice' }, h('h1', {}, s.title), h('p', {}, s.text), here);
+}
+
 export function noticeView(locale: Locale, onRetry: (() => void) | null): HTMLElement {
   const s = onRetry ? STRINGS[locale].error : STRINGS[locale].missing;
   const box = h(
