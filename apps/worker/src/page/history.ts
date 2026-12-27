@@ -1,4 +1,4 @@
-import { storedEvent } from '@myzum/shared';
+import { GENERIC_ACTIONS, storedEvent } from '@myzum/shared';
 import type {
   FullVisitorEvent,
   PageConfig,
@@ -23,7 +23,8 @@ export const SAFE_MIN_MS = 60_000;
 export const SAFE_SPREAD = 0x3ffff;
 export const SAFE_MAX_MS = SAFE_MIN_MS + SAFE_SPREAD;
 
-const storedList = storedEvent.array().max(MAX_EVENTS);
+/** Más lo último de cada acción que ya ve el modo seguro, que no se tira por falta de sitio. */
+const storedList = storedEvent.array().max(MAX_EVENTS + GENERIC_ACTIONS.length);
 
 /**
  * El historial de una página, en su propio almacenamiento. Una fila por proyecto: guardar un evento
@@ -59,7 +60,7 @@ export class History {
       if (before.some((s) => s.event.id === event.id)) return [];
       const entry: StoredEvent = { repo: { id: repo.id, private: repo.private }, safeAt, event };
       const next = [entry, ...before].sort((a, b) => b.event.occurredAt - a.event.occurredAt);
-      this.#write(project.id, next.slice(0, MAX_EVENTS));
+      this.#write(project.id, trim(next, now));
       // Uno que llega tarde se guarda, pero no se cuenta como si acabase de pasar.
       const late = before.some(
         (s) => s.event.kind === event.kind && s.event.occurredAt > event.occurredAt,
@@ -83,23 +84,39 @@ export class History {
     this.#rewrite(now, (entry) => (repos.includes(entry.repo.id) ? null : entry));
   }
 
-  /** Cómo está cada proyecto: lo último de cada tipo, del más antiguo al más nuevo. */
-  snapshot<M extends 'full' | 'safe'>(config: PageConfig, mode: M, now: number): Snapshot<M>;
-  snapshot(config: PageConfig, mode: 'full' | 'safe', now: number): Snapshot<'full' | 'safe'> {
+  /**
+   * Cómo está cada proyecto: lo último de cada tipo, del más antiguo al más nuevo. `since`: en modo
+   * seguro, solo lo que ha podido verse después de ese momento.
+   */
+  snapshot<M extends 'full' | 'safe'>(
+    config: PageConfig,
+    mode: M,
+    now: number,
+    since?: number,
+  ): Snapshot<M>;
+  snapshot(
+    config: PageConfig,
+    mode: 'full' | 'safe',
+    now: number,
+    since = 0,
+  ): Snapshot<'full' | 'safe'> {
     const full: FullVisitorEvent[] = [];
-    const safe: SafeVisitorEvent[] = [];
+    const safe: { event: SafeVisitorEvent; safeAt: number }[] = [];
     for (const { entry, source } of this.#visible(config, mode, now)) {
       if (mode === 'full') {
         const e = toFull(entry.event, source);
         if (e && !full.some((x) => x.projectId === e.projectId && x.kind === e.kind)) full.push(e);
       } else if (entry.safeAt <= now) {
-        const e = toSafe(entry.event);
-        if (e && !safe.some((x) => x.projectId === e.projectId && x.action === e.action)) {
-          safe.push(e);
-        }
+        const event = toSafe(entry.event);
+        const known = safe.some(
+          (x) => x.event.projectId === event?.projectId && x.event.action === event.action,
+        );
+        if (event && !known) safe.push({ event, safeAt: entry.safeAt });
       }
     }
-    return mode === 'full' ? { mode, events: full.reverse() } : { mode, events: safe.reverse() };
+    if (mode === 'full') return { mode, events: full.reverse() };
+    const events = safe.filter((s) => s.safeAt > since).map((s) => s.event);
+    return { mode, events: events.reverse() };
   }
 
   /**
@@ -114,6 +131,15 @@ export class History {
       const event = source && scrub(entry.event, source);
       return event ? { ...entry, event } : null;
     });
+  }
+
+  /** Lo próximo que le toca al modo seguro, o `null` si no espera nada. */
+  nextSafe(now: number): number | null {
+    const waiting = this.#rows()
+      .flatMap((row) => parse(row.json))
+      .map((entry) => entry.safeAt)
+      .filter((at) => at > now);
+    return waiting.length ? Math.min(...waiting) : null;
   }
 
   /** Tira lo de hace más de un mes. Devuelve si queda algo. */
@@ -203,3 +229,17 @@ function parse(json: string): StoredEvent[] {
 }
 const recent = (list: readonly StoredEvent[], now: number) =>
   list.filter((s) => s.event.occurredAt >= now - KEEP_MS);
+
+/**
+ * Los últimos, y lo que el modo seguro está enseñando de cada acción: si desapareciera al llegar
+ * otro, su hueco diría que acaba de pasar algo (T10).
+ */
+function trim(list: readonly StoredEvent[], now: number): StoredEvent[] {
+  const shown = new Set<string>();
+  return list.filter(({ event, safeAt }, i) => {
+    const action = toSafe(event)?.action;
+    const onShow = action !== undefined && safeAt <= now && !shown.has(action);
+    if (onShow) shown.add(action);
+    return i < MAX_EVENTS || onShow;
+  });
+}

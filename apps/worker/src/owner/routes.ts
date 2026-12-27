@@ -1,11 +1,13 @@
 import type { Context, Hono } from 'hono';
 import { deleteCookie } from 'hono/cookie';
-import { NO_STORE } from '../base.ts';
+import { newInvite, randomId } from '@myzum/shared';
+import { NO_STORE, notFound } from '../base.ts';
 import type { Env } from '../app.ts';
 import type { ErrorBody } from '../base.ts';
 import { ownerOf, SESSION_CLEAR, sessionOf } from '../auth/routes.ts';
 import { SESSION_COOKIE } from '../auth/session.ts';
 import type { Session } from '../auth/session.ts';
+import { randomToken, sha256Hex } from '../auth/tokens.ts';
 import { reposOf } from '../db/repos.ts';
 import {
   createPage,
@@ -24,7 +26,7 @@ type Ctx = Context<{ Bindings: Env; Variables: { host: string } }>;
 
 /** Por qué no se ha guardado. Nunca lleva valores: solo dónde está el fallo (ADR 0030). */
 export interface SaveError {
-  error: 'invalid' | 'slug_unavailable' | 'stale';
+  error: 'invalid' | 'slug_unavailable' | 'stale' | 'too_many';
   issues?: ConfigIssue[];
 }
 
@@ -66,6 +68,39 @@ export function addOwnerRoutes(app: App): void {
       return refuse(c, { error: 'invalid', ...(issues && { issues }) }, 400);
     }
     return save(c, owner, revision, input.config);
+  });
+
+  /** Los códigos de invitado de su página (ADR 0035). El código solo sale una vez, al crearlo. */
+  app.get('/api/my/invites', async (c) => {
+    const session = await sessionOf(c);
+    if (!session) return c.json<ErrorBody>({ error: 'signed_out' }, 401, NO_STORE);
+    const page = await pageOfAccount(c.env.DB, session.accountId);
+    const invites = page ? await pageStub(c.env, page.id).listInvites() : [];
+    return c.json({ invites }, 200, NO_STORE);
+  });
+
+  app.post('/api/my/invites', async (c) => {
+    const owner = await ownerOf(c);
+    if (owner instanceof Response) return owner;
+    const input = newInvite.safeParse(await c.req.json().catch(() => null));
+    const page = await pageOfAccount(c.env.DB, owner.accountId);
+    if (!input.success || !page) return refuse(c, { error: 'invalid' }, 400);
+    const code = randomToken();
+    const stub = pageStub(c.env, page.id);
+    const invite = await stub.createInvite(input.data, await sha256Hex(code));
+    if (!invite) return refuse(c, { error: 'too_many' }, 409);
+    return c.json({ invite, code }, 201, NO_STORE);
+  });
+
+  // El id solo vale dentro de la página de la sesión: el de otra persona no existe aquí (T2).
+  app.delete('/api/my/invites/:id', async (c) => {
+    const owner = await ownerOf(c);
+    if (owner instanceof Response) return owner;
+    const id = randomId.safeParse(c.req.param('id'));
+    const page = await pageOfAccount(c.env.DB, owner.accountId);
+    if (!id.success || !page) return notFound(c);
+    if (!(await pageStub(c.env, page.id).removeInvite(id.data))) return notFound(c);
+    return c.body(null, 204, NO_STORE);
   });
 
   /** Los repos que puede conectar. Llegan cuando instala la GitHub App (ADR 0034). */

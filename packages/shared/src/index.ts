@@ -3,6 +3,7 @@ export * from './config/v1.ts';
 export * from './cv.ts';
 export * from './events.ts';
 export * from './ids.ts';
+export * from './invite.ts';
 export * from './links.ts';
 export * from './looks.ts';
 export * from './modes.ts';

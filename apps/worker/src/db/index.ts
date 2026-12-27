@@ -162,3 +162,21 @@ export async function pageIdBySlug(db: D1Database, rawSlug: string): Promise<Pag
   const id = pageIdSchema.safeParse(row.id);
   return id.success ? id.data : null;
 }
+
+/** Como `pageIdBySlug`, y además de quién es, por su id de GitHub. */
+export async function ownedPageBySlug(
+  db: D1Database,
+  rawSlug: string,
+): Promise<{ id: PageId; ownerId: number } | null> {
+  const slug = pageSlug.safeParse(rawSlug);
+  if (!slug.success) return null;
+  const row = await db
+    .prepare(
+      `SELECT p.id, a.github_user_id FROM pages p JOIN accounts a ON a.id = p.account_id
+       WHERE p.slug = ?`,
+    )
+    .bind(slug.data)
+    .first<{ id: string; github_user_id: number }>();
+  const id = pageIdSchema.safeParse(row?.id);
+  return row && id.success ? { id: id.data, ownerId: row.github_user_id } : null;
+}

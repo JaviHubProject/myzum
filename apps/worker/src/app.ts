@@ -1,8 +1,10 @@
+import type { PublicPage } from '@myzum/shared';
 import { addAuthRoutes } from './auth/routes.ts';
 import { createBase, notFound, PUBLIC_PAGE_CACHE, shell } from './base.ts';
 import type { BaseEnv } from './base.ts';
 import { pageIdBySlug } from './db/index.ts';
 import { addGithubRoutes, MAX_WEBHOOK_BYTES, WEBHOOK_PATH } from './github/routes.ts';
+import { addLiveRoutes } from './live/routes.ts';
 import { addOwnerRoutes } from './owner/routes.ts';
 import { pageStub } from './page/page-stub.ts';
 import type { PageDO } from './page/page-do.ts';
@@ -37,6 +39,7 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
   addAuthRoutes(app, send);
   addOwnerRoutes(app);
   addGithubRoutes(app);
+  addLiveRoutes(app);
 
   // Página pública. Slug inexistente, reservado o inválido, página sin config o con una
   // config que ya no vale: la MISMA respuesta que cualquier ruta desconocida. Solo lee.
@@ -47,7 +50,9 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
     if (!page) return notFound(c);
     // La dirección, la del índice: es por la que se ha entrado.
     const { slug } = c.req.param();
-    return c.json({ ...page, page: { ...page.page, slug } }, 200, PUBLIC_PAGE_CACHE);
+    // Sin un código no sale ni un dato real (ADR 0035): la web lo ofrece, siempre igual.
+    const body: PublicPage = { ...page, page: { ...page.page, slug }, live: true };
+    return c.json(body, 200, PUBLIC_PAGE_CACHE);
   });
 
   return app;

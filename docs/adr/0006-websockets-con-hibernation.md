@@ -2,6 +2,7 @@
 
 - **Estado:** Aceptada
 - **Fecha:** 2026-12-16
+- **Ajustada por:** ADR 0035 (el código abre la conexión, sin ticket HMAC)
 
 ## Contexto
 

@@ -188,7 +188,8 @@ describe('GET /api/p/:slug', () => {
     const body: unknown = await res.json();
     expect(publicPage.strict().safeParse(body).success).toBe(true);
     expect(body).toEqual({
-      mode: 'full',
+      mode: 'safe',
+      live: true,
       page: {
         slug,
         displayName: 'Ada Demo',
@@ -203,7 +204,7 @@ describe('GET /api/p/:slug', () => {
           font: 'outfit',
           time: 'dusk',
         },
-        defaultMode: 'full',
+        defaultMode: 'safe',
       },
       projects: [
         {

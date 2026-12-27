@@ -35,3 +35,4 @@ sustituidas por la nueva.
 | [0032](0032-editor-en-tu-equipo.md)                              | Editor en tu equipo, solo en `localhost`                                                |
 | [0033](0033-actualizacion-automatica.md)                         | La web se actualiza sola desde `main`, con la CI en verde                               |
 | [0034](0034-eventos-reales-por-webhook.md)                       | Eventos reales de GitHub solo por webhook, sin clave privada                            |
+| [0035](0035-codigos-de-invitado-y-directo.md)                    | Los eventos reales, solo con un código que da el dueño                                  |

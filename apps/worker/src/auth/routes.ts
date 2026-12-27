@@ -50,7 +50,7 @@ export function isInvited(env: Env, githubUserId: number): boolean {
 }
 
 /** El host ya pasó la lista blanca (ADR 0014): nadie puede meter aquí otro sitio. */
-const originOf = (c: Ctx) => `${new URL(c.req.url).protocol}//${c.get('host')}`;
+export const originOf = (c: Ctx) => `${new URL(c.req.url).protocol}//${c.get('host')}`;
 
 /**
  * Sesión de quien hace la petición, o null. Retirar la invitación cierra la puerta en la

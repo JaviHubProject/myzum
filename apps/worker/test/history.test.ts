@@ -69,6 +69,17 @@ describe('el historial', () => {
       expect([count(rounded + STUCK_MS), count(rounded + STUCK_MS + 1)]).toEqual([1, 0]);
     }));
 
+  it('lo que ve el modo seguro no desaparece porque lleguen otros (T10)', () =>
+    within((h) => {
+      const old = signal({ kind: 'ci.check', occurredAt: NOW - HOUR_MS });
+      h.add(config(), repo, old, NOW, NOW);
+      const seen = () => h.snapshot(config(), 'safe', NOW).events.map((e) => e.action);
+      for (let i = 0; i < MAX_EVENTS + 5; i++) {
+        h.add(config(), repo, signal({ occurredAt: NOW - 1000 + i }), NOW, NOW + 90_000);
+        expect(seen()).toEqual(['testing']);
+      }
+    }));
+
   it('una fecha del futuro se trata como de ahora', () =>
     within((h) => {
       h.add(config(), repo, signal({ occurredAt: NOW + 1e10 }), NOW, NOW);
