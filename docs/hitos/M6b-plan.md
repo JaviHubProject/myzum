@@ -52,7 +52,8 @@ el build de verdad en cuanto GitHub lo cuenta. Si el dueño anula el código, se
 Los construye el Jefe. En los sensibles, `revisor-seguridad` con contexto limpio, dos rondas como
 máximo.
 
-**Zonas de control autorizadas:** `package.json` y los `package.json` de cada paquete (PR 5: la
+**Zonas de control autorizadas:** `package.json` y los `package.json` de cada paquete (PR 2: `fast-check`, que ya
+usan otros paquetes, en los tests de `apps/worker`; PR 5: la
 dependencia `pdfjs-dist`, el lector de PDF de Firefox, solo en el editor; PR 7:
 scripts), `pnpm-lock.yaml` (lo que se derive), `eslint.config.js` (ignorar `**/.wrangler/**` y ver
 `import()` en la regla del simulador, ya apuntado en la deuda) y, en el cierre, `THREAT_MODEL.md` y
