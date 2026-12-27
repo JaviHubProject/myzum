@@ -6,7 +6,7 @@
  *   node tools/site/src/auto.ts <archivo>                               lo que arranca systemd
  */
 import { cpSync, existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { homedir, userInfo } from 'node:os';
+import { constants, homedir, setPriority, userInfo } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createEditor, HOST } from './edit-app.ts';
@@ -145,6 +145,9 @@ async function serve(file: string): Promise<void> {
     say(`✖ Editor cerrado: ${reason(error)}`);
   }
 }
+
+// Cede el paso a todo lo demás del equipo. Lo heredan los procesos que abre, que son los que pesan.
+setPriority(constants.priority.PRIORITY_LOW);
 
 const [asked] = positionals;
 if (values.install) {

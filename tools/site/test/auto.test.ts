@@ -236,13 +236,47 @@ describe('actualización, con repositorios de git de verdad', () => {
     expect(s.ran).toEqual(['install', 'assets:build', ...STEPS.slice(1)]);
     expect(await s.go()).toEqual({ did: 'nothing' });
     s.ran.length = 0;
+    s.later(61);
     const next = s.commit('dos');
     expect(await s.go()).toEqual({ did: 'updated', commit: next, published: true });
     expect(s.head()).toBe(next);
     expect(s.ran).toEqual(STEPS);
+    s.later(61);
     s.commit('packages/engine/presets/x.json');
     await s.go();
     expect(s.ran).toContain('assets:build');
+  });
+
+  it('varias mejoras seguidas se ponen de una vez, no una compilación por cada una', async () => {
+    const s = stage();
+    await s.go();
+    s.ran.length = 0;
+    s.commit('dos');
+    s.later(59);
+    expect(await s.go()).toMatchObject({ did: 'waiting' });
+    const next = s.commit('tres');
+    expect(s.ran).toEqual([]);
+    s.later(1);
+    expect(await s.go()).toMatchObject({ did: 'updated', commit: next });
+    expect(s.ran).toEqual(STEPS);
+  });
+
+  it('lo que no cambia la web no compila nada, pero sigue pasando por la CI', async () => {
+    const s = stage();
+    await s.go();
+    s.ran.length = 0;
+    s.commit('docs/hitos/x.md');
+    const next = s.commit('apps/web/test/x.test.ts');
+    s.ci('red');
+    expect(await s.go()).toMatchObject({ did: 'stopped' });
+    s.ci('green');
+    expect(await s.go()).toEqual({ did: 'nothing' });
+    expect([s.head(), s.ran]).toEqual([next, []]);
+    // Mezclado con algo que sí la cambia, se compila.
+    s.later(61);
+    s.commit('README.md');
+    s.commit('apps/web/src/README.md');
+    expect(await s.go()).toMatchObject({ did: 'updated' });
   });
 
   it('una etiqueta llamada "main" no cuela código sin fusionar', async () => {
@@ -262,6 +296,7 @@ describe('actualización, con repositorios de git de verdad', () => {
     await s.go();
     const before = s.head();
     s.ran.length = 0;
+    s.later(61);
     s.commit('dos');
     for (const [answer, did] of [
       ['pending', 'waiting'],
@@ -287,6 +322,7 @@ describe('actualización, con repositorios de git de verdad', () => {
     const s = stage();
     await s.go();
     writeFileSync(join(s.copy, 'uno'), 'roto');
+    s.later(61);
     const next = s.commit('uno');
     expect(await s.go()).toMatchObject({ did: 'updated', commit: next });
     expect(git(s.copy, 'status', '--porcelain')).toBe('');
@@ -308,6 +344,7 @@ describe('actualización, con repositorios de git de verdad', () => {
     const s = stage((what) => broken && what === 'deploy.ts');
     await s.go();
     broken = true;
+    s.later(61);
     s.commit('dos');
     await expect(s.go()).rejects.toThrow('deploy.ts');
     expect(await s.go()).toMatchObject({ did: 'waiting' });
@@ -322,9 +359,11 @@ describe('actualización, con repositorios de git de verdad', () => {
     expect(await s.go()).toMatchObject({ did: 'updated' });
     // Una versión nueva no espera por los fallos de la anterior.
     broken = true;
+    s.later(61);
     s.commit('tres');
     await expect(s.go()).rejects.toThrow();
     broken = false;
+    s.later(61);
     const next = s.commit('cuatro');
     expect(await s.go()).toMatchObject({ did: 'updated', commit: next });
   });
