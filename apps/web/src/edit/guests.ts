@@ -1,0 +1,192 @@
+import type { Invite, InviteMode, NewInvite, Project } from '@myzum/shared';
+import { h, outside } from '../dom.ts';
+import type { Made } from './api.ts';
+import { put } from './draft.ts';
+import { button, checkField, choices, selectField, textField, twice } from './fields.ts';
+import type { Desk } from './panels.ts';
+
+/** Lo que hace falta para invitar. Falta entero en el editor de tu equipo: allí no hay directo. */
+export interface Guests {
+  /** `null` mientras se cargan o si no se han podido leer. */
+  readonly invites: readonly Invite[] | null;
+  /** La última creada, con su código. Se pierde al salir de aquí. */
+  readonly made: Made | null;
+  /** Lo que se está rellenando. */
+  readonly asking: NewInvite;
+  create: () => void;
+  remove: (id: string) => void;
+  /** Se copia lo que se ve, y se dice. */
+  copy: (text: string) => void;
+  /** Entra en la ciudad como la ve un invitado. */
+  watch: () => void;
+}
+
+/** Copia de `INVITE_DAYS` (`@myzum/shared`), que no se importa por su peso. La compara un test. */
+export const DAYS = [1, 7, 30, 90] as const;
+
+const linkOf = (slug: string, code: string) => `${location.origin}/p/${slug}#k=${code}`;
+
+/** Códigos de invitado: crear, copiar y anular. */
+export function guestsPanel(d: Desk): HTMLElement[] {
+  const { guests, slug, locale } = d;
+  const g = d.s.guests;
+  if (!guests) return [];
+  if (slug === null) return [h('p', {}, g.hint), h('p', {}, g.saveFirst)];
+  const { asking, made, invites } = guests;
+  const day = (at: number) =>
+    new Date(at).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
+  const link = made && linkOf(slug, made.code);
+  return [
+    h('p', { class: 'hint' }, g.hint),
+    button(g.watch, guests.watch),
+    made && link
+      ? h(
+          'section',
+          { class: 'made', 'aria-label': g.ready },
+          h('h3', {}, g.ready),
+          h('p', {}, g.once(made.invite.label)),
+          h('code', {}, link),
+          h(
+            'div',
+            { class: 'row' },
+            button(g.copyLink, () => guests.copy(link), 'save'),
+            button(g.copyCode, () => guests.copy(made.code)),
+          ),
+        )
+      : null,
+    h('h3', {}, g.create),
+    textField(d.form, {
+      label: g.who,
+      hint: g.whoHint,
+      max: 40,
+      value: asking.label,
+      onInput: (v) => (asking.label = v),
+    }),
+    choices<InviteMode>(
+      g.sees,
+      (['full', 'safe'] as const).map((value) => {
+        const [text, note] = g.modes[value];
+        return { value, text, note };
+      }),
+      asking.mode,
+      (mode) => mode && (asking.mode = mode),
+      'tall',
+    ),
+    choices<`${(typeof DAYS)[number]}`>(
+      g.lasts,
+      DAYS.map((n) => ({ value: `${n}` as const, text: g.days(n) })),
+      `${asking.days}`,
+      (picked) => {
+        const days = DAYS.find((n) => `${n}` === picked);
+        if (days) asking.days = days;
+      },
+    ),
+    button(g.go, guests.create, 'save'),
+    h('h3', {}, g.active),
+    invites === null
+      ? h('p', {}, g.loadFailed)
+      : invites.length
+        ? h(
+            'ul',
+            { class: 'guests', role: 'list' },
+            ...invites.map((i) =>
+              h(
+                'li',
+                {},
+                h('span', {}, i.label),
+                h('small', {}, `${g.modes[i.mode][0]} · ${g.until(day(i.expiresAt))}`),
+                twice(g.drop, g.sure, () => guests.remove(i.id)),
+              ),
+            ),
+          )
+        : h('p', {}, g.none),
+  ].filter((x) => x !== null);
+}
+
+const DISPLAY = ['branches', 'commitMessages', 'authors', 'securityDetails'] as const;
+
+/** De qué repo cuenta las cosas un edificio y qué se deja ver de él. */
+export function githubPanel(d: Desk, p: Project, path: string): HTMLElement[] {
+  const { form, repos } = d;
+  const g = d.s.github;
+  if (!repos) return [h('p', {}, g.loadFailed)];
+  const more = repos.install ? outside(repos.install, g.more) : null;
+  const source = p.sources.find((s) => s.connector === 'github');
+  if (!repos.repos.length && !source) {
+    return [h('p', {}, g.none), more ?? h('p', {}, g.noApp), h('p', { class: 'hint' }, g.privacy)];
+  }
+  // Un repo que ya no se ve en GitHub sigue en la lista, para poder quitarlo.
+  const lost = source && !repos.repos.some((r) => r.id === source.repoId);
+  const options = [
+    { value: '', text: g.nothing },
+    ...(lost ? [{ value: String(source.repoId), text: g.lost }] : []),
+    ...repos.repos.map((r) => ({
+      value: String(r.id),
+      text: r.private ? `${r.name} · ${g.isPrivate}` : r.name,
+    })),
+  ];
+  const pick = (value: string) => {
+    const repo = repos.repos.find((r) => String(r.id) === value);
+    if (value && !repo) return;
+    d.rebuild(() => {
+      const others = p.sources.filter((s) => s.connector !== 'github');
+      // Empieza sin enseñar ningún detalle: cada uno se activa a propósito.
+      const next = repo && {
+        connector: 'github' as const,
+        repoId: repo.id,
+        repoVisibility: repo.private ? ('private' as const) : ('public' as const),
+        privateOptIn: false,
+        display: {
+          commitMessages: false,
+          branches: false,
+          authors: false,
+          securityDetails: false,
+        },
+      };
+      p.sources = next ? [next, ...others] : others;
+    });
+  };
+  return [
+    h('p', { class: 'hint' }, g.hint),
+    selectField(form, {
+      label: g.repo,
+      path: `${path}.sources`,
+      value: source ? String(source.repoId) : '',
+      options,
+      onPick: pick,
+    }),
+    more,
+    ...(source
+      ? [
+          source.repoVisibility === 'private'
+            ? checkField(form, {
+                label: g.optIn,
+                hint: g.optInHint,
+                value: source.privateOptIn,
+                onPick: (v) => d.change(`${p.id}.optIn`, () => (source.privateOptIn = v)),
+              })
+            : null,
+          h('h3', {}, g.shows),
+          h('p', { class: 'hint' }, g.showsHint),
+          ...DISPLAY.map((key) =>
+            checkField(form, {
+              label: g.display[key][0],
+              hint: g.display[key][1],
+              value: source.display[key],
+              onPick: (v) => d.change(`${p.id}.${key}`, () => (source.display[key] = v)),
+            }),
+          ),
+          textField(form, {
+            label: g.release,
+            hint: g.releaseHint,
+            max: 100,
+            value: source.releaseWorkflow ?? '',
+            onInput: (v) =>
+              d.change(`${p.id}.release`, () =>
+                put(source, 'releaseWorkflow', v.trim() || undefined),
+              ),
+          }),
+        ]
+      : []),
+  ].filter((x) => x !== null);
+}

@@ -1,4 +1,5 @@
 import { loadMe } from '../account.ts';
+import type { Invite, NewInvite, RepoFacts } from '@myzum/shared';
 import type { User } from '../account.ts';
 import type { Draft } from './draft.ts';
 
@@ -151,6 +152,68 @@ export async function publish(
   try {
     const init = { method: 'POST', headers: { 'If-Match': `"${offer.id}"` } };
     return (await send(user, '/api/my/publish', init, get)).status === 202;
+  } catch {
+    return false;
+  }
+}
+
+/** Los repos que se pueden conectar y dónde se añaden más. */
+export interface Repos {
+  repos: RepoFacts[];
+  /** `null` si esta instancia no tiene GitHub App. */
+  install: string | null;
+}
+
+/** Null si no se ha podido saber. */
+export async function loadRepos(get: typeof fetch = fetch): Promise<Repos | null> {
+  try {
+    const res = await get('/api/my/repos', { headers: { Accept: 'application/json' } });
+    return res.ok ? ((await res.json()) as Repos) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadInvites(get: typeof fetch = fetch): Promise<Invite[] | null> {
+  try {
+    const res = await get('/api/my/invites', { headers: { Accept: 'application/json' } });
+    return res.ok ? ((await res.json()) as { invites: Invite[] }).invites : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Una invitación recién hecha: es la única vez que se ve su código. */
+export interface Made {
+  invite: Invite;
+  code: string;
+}
+
+export async function createInvite(
+  user: User,
+  what: NewInvite,
+  get: typeof fetch = fetch,
+): Promise<Made | 'too_many' | null> {
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    const init = { method: 'POST', headers, body: JSON.stringify(what) };
+    const res = await send(user, '/api/my/invites', init, get);
+    if (res.status === 409) return 'too_many';
+    return res.ok ? ((await res.json()) as Made) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** También vale si ya no existía. */
+export async function removeInvite(
+  user: User,
+  id: string,
+  get: typeof fetch = fetch,
+): Promise<boolean> {
+  try {
+    const { status } = await send(user, `/api/my/invites/${id}`, { method: 'DELETE' }, get);
+    return status === 204 || status === 404;
   } catch {
     return false;
   }

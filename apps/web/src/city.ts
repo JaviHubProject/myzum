@@ -38,7 +38,7 @@ export class CityHost {
   readonly paint = (): void => {
     const { projects, activity } = this.#options;
     projects.forEach(({ id }, i) =>
-      this.#city?.light(i, activity.on ? activity.health(id) : 'idle'),
+      this.#city?.light(i, activity.on ? (activity.health(id) ?? 'idle') : 'idle'),
     );
   };
 

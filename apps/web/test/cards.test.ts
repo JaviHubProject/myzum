@@ -1,10 +1,11 @@
-import type { PublicPage, VisitorMode } from '@myzum/shared';
+import type { PublicPage } from '@myzum/shared';
 import { VISITOR_MODES } from '@myzum/shared';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Activity } from '../src/activity.ts';
 import { cardsView } from '../src/cards-view.ts';
 import { headerView } from '../src/header.ts';
-import { allowedModes } from '../src/modes.ts';
+import type { Header, HeaderOptions } from '../src/header.ts';
+import { looksFor } from '../src/modes.ts';
 import { Ring } from '../src/ring.ts';
 import { asFake, fakeDocument } from './fake-dom.ts';
 import type { FakeElement } from './fake-dom.ts';
@@ -41,47 +42,54 @@ const cards = (n: number, calm = false, onEnter = vi.fn()) =>
 const byClass = (el: FakeElement, name: string) =>
   el.all((e) => (e.attrs['class'] ?? '').split(' ').includes(name));
 
-const header = (assigned: VisitorMode, onMode = vi.fn()) =>
-  asFake(
-    headerView({
-      locale: 'es',
-      view: 'cards',
-      assigned,
-      mode: assigned,
-      onMode,
-      onView: () => undefined,
-      onLocale: () => undefined,
-    }),
-  );
+const header = (over: Partial<HeaderOptions> = {}) => {
+  const looks = over.looks ?? looksFor('safe', false);
+  return headerView({
+    locale: 'es',
+    view: 'cards',
+    looks,
+    look: looks[0]!,
+    live: null,
+    codes: false,
+    onLook: () => undefined,
+    onView: () => undefined,
+    onLocale: () => undefined,
+    onCode: () => undefined,
+    ...over,
+  });
+};
 const group = (el: FakeElement, label: string) => el.all((e) => e.attrs['aria-label'] === label)[0];
-const MODES = 'Cuánto detalle quieres ver';
+const LOOKS = 'Qué actividad quieres ver';
+const note = (h: Header) => byClass(asFake(h.el), 'note')[0]!;
 
-describe('modos de visita', () => {
-  it('nunca se ofrece uno más abierto que el que asignó el servidor (ADR 0015)', () => {
-    const detail = (m: VisitorMode) => VISITOR_MODES.indexOf(m); // full, safe, sim
-    for (const assigned of VISITOR_MODES) {
-      const modes = allowedModes(assigned);
-      expect(modes[0]).toBe(assigned);
-      for (const m of modes) expect(detail(m)).toBeGreaterThanOrEqual(detail(assigned));
+describe('formas de mirar', () => {
+  it('lo real solo se ofrece con un código, y lo inventado siempre (ADR 0035)', () => {
+    for (const mode of VISITOR_MODES) {
+      expect(looksFor(mode, false)).not.toContain('live');
+      expect(looksFor(mode, true)).toEqual(['live', 'sim']);
+      expect(looksFor(mode, false).at(-1)).toBe('sim');
     }
-    expect(allowedModes('full')).toEqual(['full', 'safe', 'sim']);
-    expect(allowedModes('otro' as VisitorMode)).toEqual([]);
   });
 
-  it('la cabecera solo pinta esos, y cambiar actualiza la explicación', () => {
-    expect(group(header('safe'), MODES)!.text).toBe('Seguro Simulación');
-    expect(group(header('sim'), MODES)).toBeUndefined();
-    const onMode = vi.fn();
-    const el = header('full', onMode);
-    expect(byClass(el, 'note')[0]!.text).toContain('Modo completo');
-    group(el, MODES)!
-      .all((e) => e.tag === 'button')[2]!
-      .fire('click');
-    expect(onMode).toHaveBeenCalledWith('sim');
-    expect(byClass(el, 'note')[0]!.text).toContain('Modo simulación');
-    // Elegida por quien mira, no puede prometer que el servidor no envió nada.
-    expect(byClass(el, 'note')[0]!.text).not.toContain('ningún dato real');
-    expect(byClass(header('sim'), 'note')[0]!.text).toContain('ningún dato real');
+  it('lo inventado se dice, y solo promete que no sale nada real si es verdad', () => {
+    expect(group(asFake(header().el), LOOKS)!.text).toBe('En calma Simulación');
+    const sim = header({ looks: ['sim'] });
+    expect(group(asFake(sim.el), LOOKS)).toBeUndefined();
+    expect(note(sim).text).toContain('ningún dato real');
+    const live = header({ looks: ['live', 'sim'], live: { mode: 'full', state: 'live' } });
+    expect(note(live).text).toContain('En directo');
+    live.refresh('sim', { mode: 'full', state: 'live' });
+    expect(note(live).text).toContain('inventada');
+    expect(note(live).text).not.toContain('ningún dato real');
+    expect(note(live).attrs['class']).toBe('note invented');
+  });
+
+  it('un código que deja de valer se explica, sin callar que lo de ahora es inventado', () => {
+    const h = header({ looks: ['sim'], codes: true, live: { mode: 'safe', state: 'refused' } });
+    expect(note(h).text).toMatch(/ya no vale.*inventada/);
+    // Y se puede poner otro.
+    expect(byClass(asFake(h.el), 'code')).toHaveLength(1);
+    expect(byClass(asFake(header({ looks: ['sim'] }).el), 'code')).toHaveLength(0);
   });
 });
 

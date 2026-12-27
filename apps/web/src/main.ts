@@ -1,18 +1,22 @@
 import type { OfficeLayout } from '@myzum/engine';
-import type { Locale, PublicPage, PublicProject, VisitorMode } from '@myzum/shared';
+import type { Locale, PublicPage, PublicProject } from '@myzum/shared';
 import { loadMe, signOut } from './account.ts';
 import type { Me } from './account.ts';
 import { Activity } from './activity.ts';
 import { loadPage, slugFromPath } from './api.ts';
 import { BRAND } from './brand.ts';
+import { codeDialog } from './code-view.ts';
 import { cardsView } from './cards-view.ts';
 import type { LiveView } from './cards-view.ts';
 import { CityHost, cityView } from './city.ts';
 import { holoPages } from './cv.ts';
 import { headerView } from './header.ts';
 import { homeView } from './home-view.ts';
-import type { View } from './header.ts';
+import type { Header, HeaderOptions, View } from './header.ts';
 import { initialLocale, saveLocale, STRINGS, textIn } from './i18n.ts';
+import { codeIn, LiveLink, saveCode, savedCode } from './live.ts';
+import { looksFor } from './modes.ts';
+import type { Look } from './modes.ts';
 import { planOf } from './office.ts';
 import { officeView } from './office-view.ts';
 import { savedView, saveView } from './prefs.ts';
@@ -25,9 +29,14 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 let locale: Locale = initialLocale();
 let page: PublicPage | null = null;
-let mode: VisitorMode = 'safe';
+let look: Look = 'calm';
+/** Código de invitado de esta visita, si lo hay (ADR 0035). */
+let code: string | null = null;
+let link: LiveLink | null = null;
+let onAir: HeaderOptions['live'] = null;
+let header: Header | null = null;
 let view: View = savedView();
-/** Actividad inventada: solo existe mientras se mira en modo simulación. */
+/** Lo que pasa: inventado o real, según cómo se mire. */
 let activity = new Activity([]);
 let front = 0;
 /** Proyecto que se ha pedido ver en texto desde su oficina, sin cambiar la vista elegida. */
@@ -69,6 +78,61 @@ function mount(title: string, next: LiveView | null, ...content: HTMLElement[]):
 
 const goTo = (hash: string) => history.pushState(null, '', hash || location.pathname);
 
+/** Cambia la forma de mirar sin volver a montar nada. */
+function watch(next: Look): void {
+  look = next;
+  link?.stop();
+  link = null;
+  if (next === 'live' && page && code !== null) {
+    onAir = { mode: 'safe', state: 'connecting' };
+    activity.startLive();
+    link = new LiveLink({
+      slug: page.page.slug,
+      code,
+      onMode: (mode) => {
+        if (onAir) onAir = { ...onAir, mode };
+      },
+      onEvent: (event) => activity.receive(event),
+      onState: (state) => {
+        if (state === 'refused') return refuse();
+        if (onAir) onAir = { ...onAir, state };
+        header?.refresh(look, onAir);
+      },
+    });
+    void link.start();
+  } else if (next === 'sim') activity.start();
+  else activity.stop();
+  header?.refresh(look, onAir);
+  host?.paint();
+  live?.refresh?.();
+}
+
+/** El código no vale o lo han anulado: se vuelve a lo que ve cualquiera, y se dice. */
+function refuse(): void {
+  if (!page) return;
+  saveCode(page.page.slug, null);
+  code = null;
+  onAir = { mode: 'safe', state: 'refused' };
+  watch(looksFor(page.mode, false)[0] ?? 'calm');
+  render();
+}
+
+function useCode(next: string): void {
+  if (!page?.live) return;
+  code = next;
+  saveCode(page.page.slug, next);
+  watch('live');
+  render();
+}
+
+/** Un código que llega en el enlace. Se quita de la dirección en cuanto se lee (ADR 0004). */
+function takeCode(): string | null {
+  if (!location.hash.startsWith('#k=')) return null;
+  const found = codeIn(location.hash);
+  history.replaceState(null, '', location.pathname);
+  return found;
+}
+
 function render(): void {
   const data = page;
   if (!data) return;
@@ -89,17 +153,18 @@ function render(): void {
       calm: calm.matches,
     });
   }
-  const header = headerView({
+  header = headerView({
     locale,
     view: screen.kind === 'text' ? 'text' : inCity ? 'city' : 'cards',
-    assigned: data.mode,
-    mode,
-    onMode: (next) => {
-      mode = next;
-      if (mode === 'sim') activity.start();
-      else activity.stop();
-      host?.paint();
-      live?.refresh?.();
+    looks: looksFor(data.mode, code !== null),
+    look,
+    live: onAir,
+    codes: data.live === true,
+    onLook: watch,
+    onCode: () => {
+      const box = codeDialog({ locale, slug: data.page.slug, onCode: useCode });
+      app?.append(box);
+      box.showModal();
     },
     onLocale: () => {
       locale = locale === 'es' ? 'en' : 'es';
@@ -123,7 +188,7 @@ function render(): void {
   const title = textIn(data.page.title, locale);
 
   if (screen.kind === 'text') {
-    mount(title, null, header, textView(data, locale));
+    mount(title, null, header.el, textView(data, locale));
     const article = screen.project && document.getElementById(anchorOf(screen.project.id));
     if (article) article.focus();
     else scrollTo(0, 0);
@@ -155,7 +220,7 @@ function render(): void {
         render();
       },
     });
-    mount(`${project.name} · ${title}`, next, header, next.el);
+    mount(`${project.name} · ${title}`, next, header.el, next.el);
     return;
   }
   const onFront = (i: number) => (front = i);
@@ -170,11 +235,11 @@ function render(): void {
       render();
     };
     const next = cityView(data, host, { locale, front, activity, onFront, onEnter, onFail });
-    mount(title, next, header, next.el);
+    mount(title, next, header.el, next.el);
     return;
   }
   const next = cardsView(data, { locale, front, calm: calm.matches, activity, onFront, onEnter });
-  mount(title, next, header, next.el);
+  mount(title, next, header.el, next.el);
 }
 
 /** La portada: entrar o, si ya se está dentro, la cuenta. */
@@ -251,6 +316,7 @@ async function start(): Promise<void> {
   if (location.pathname === '/') return home();
   if (location.pathname === '/editar') return edit();
   const slug = slugFromPath(location.pathname);
+  const arrived = takeCode();
   const result = slug ? await loadPage(slug) : ({ ok: false, reason: 'missing' } as const);
   if (!result.ok) {
     const failed = result.reason === 'error';
@@ -259,9 +325,12 @@ async function start(): Promise<void> {
     return;
   }
   page = result.page;
-  mode = page.mode;
   activity = new Activity(page.projects.map((p) => p.id));
-  if (mode === 'sim') activity.start();
+  if (page.live) {
+    code = arrived ?? savedCode(page.page.slug);
+    if (arrived) saveCode(page.page.slug, arrived);
+  }
+  watch(looksFor(page.mode, code !== null)[0] ?? 'calm');
   applyTheme(root.style, palette(page.page.theme));
   render();
 }
@@ -269,6 +338,8 @@ async function start(): Promise<void> {
 // Atrás y adelante. Los enlaces internos del modo texto también pasan por aquí, pero ahí el
 // navegador ya hace lo correcto: solo se repinta si cambia la pantalla.
 addEventListener('popstate', () => {
+  const arrived = takeCode();
+  if (arrived) return useCode(arrived);
   if (page && keyOf(screenOf(page)) !== current) render();
 });
 calm.addEventListener('change', () => {

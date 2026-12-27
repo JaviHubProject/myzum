@@ -4,8 +4,9 @@ import type {
   LocalizedText,
   PageLinkKind,
   ProjectLinkKind,
-  VisitorMode,
 } from '@myzum/shared';
+import type { LinkState } from './live.ts';
+import type { Look } from './modes.ts';
 import type { AgentState } from '@myzum/engine';
 import type { Scenario } from '@myzum/simulator';
 import type { Health } from './activity.ts';
@@ -22,11 +23,27 @@ interface Strings {
   view: string;
   views: Record<View, string>;
   visitMode: string;
-  modeName: Record<VisitorMode, string>;
-  /** Qué enseña cada modo. */
-  mode: Record<VisitorMode, string>;
-  /** Simulación elegida por quien mira, no asignada: el servidor sí ha enviado su modo. */
+  lookName: Record<Look, string>;
+  /** Qué se ve sin código. */
+  mode: Record<Exclude<Look, 'live'>, string>;
+  /** Simulación elegida por quien mira y que podría ver lo real. */
   simView: string;
+  /** Eventos reales, con un código (ADR 0035). */
+  live: Record<'full' | 'safe' | Exclude<LinkState, 'live'>, string> &
+    Record<
+      | 'badge'
+      | 'quiet'
+      | 'empty'
+      | 'haveCode'
+      | 'title'
+      | 'text'
+      | 'label'
+      | 'wrong'
+      | 'failed'
+      | 'go'
+      | 'cancel',
+      string
+    >;
   size: (rooms: number, agents: number) => string;
   tip: string;
   tipOne: string;
@@ -125,8 +142,8 @@ export const STRINGS: Record<Locale, Strings> = {
     stack: 'Tecnologías',
     view: 'Vista',
     views: { city: 'Ciudad', cards: 'Tarjetas', text: 'Texto' },
-    visitMode: 'Cuánto detalle quieres ver',
-    modeName: { full: 'Completo', safe: 'Seguro', sim: 'Simulación' },
+    visitMode: 'Qué actividad quieres ver',
+    lookName: { live: 'En directo', calm: 'En calma', sim: 'Simulación' },
     size: (rooms, agents) =>
       `${rooms} ${rooms === 1 ? 'sala' : 'salas'}, ${agents} ${agents === 1 ? 'agente' : 'agentes'}`,
     tip: 'Arrastra para girar o inclinar. Pulsa la tarjeta de delante para abrirla.',
@@ -198,11 +215,28 @@ export const STRINGS: Record<Locale, Strings> = {
       asText: 'Verla en texto',
     },
     mode: {
-      full: 'Modo completo: ves lo que su dueño ha decidido enseñar.',
-      safe: 'Modo seguro: no se enseñan autores, ramas ni alertas.',
+      calm: 'Ciudad en calma: aquí no se enseña actividad.',
       sim: 'Modo simulación: la actividad es inventada y no sale ningún dato real.',
     },
     simView: 'Modo simulación: la actividad que ves es inventada.',
+    live: {
+      full: 'En directo: lo que pasa de verdad en sus repositorios.',
+      safe: 'En directo y resumido: cosas reales, sin detalles y con unos minutos de retraso.',
+      connecting: 'Conectando con el directo…',
+      waiting: 'Se ha cortado el directo. Volviendo a conectar…',
+      refused: 'Ese código ya no vale. Pide otro a quien te lo dio.',
+      badge: 'Real',
+      quiet: 'Sin noticias todavía',
+      empty: 'Aún no ha pasado nada. En cuanto pase, saldrá aquí.',
+      haveCode: 'Tengo un código',
+      title: 'Ver lo que pasa de verdad',
+      text: 'Pega el enlace o el código que te han dado. Sin él, la actividad que se ve es inventada.',
+      label: 'Enlace o código',
+      wrong: 'Eso no parece un código de Myzum. Cópialo entero.',
+      failed: 'No se ha podido comprobar. Prueba otra vez.',
+      go: 'Ver en directo',
+      cancel: 'Cancelar',
+    },
     roles: {
       frontend: 'interfaz',
       backend: 'servidor',
@@ -278,7 +312,7 @@ export const STRINGS: Record<Locale, Strings> = {
     view: 'View',
     views: { city: 'City', cards: 'Cards', text: 'Text' },
     visitMode: 'How much detail you want to see',
-    modeName: { full: 'Full', safe: 'Safe', sim: 'Simulation' },
+    lookName: { live: 'Live', calm: 'Quiet', sim: 'Simulation' },
     size: (rooms, agents) =>
       `${rooms} ${rooms === 1 ? 'room' : 'rooms'}, ${agents} ${agents === 1 ? 'agent' : 'agents'}`,
     tip: 'Drag to spin or tilt. Press the front card to open it.',
@@ -349,11 +383,28 @@ export const STRINGS: Record<Locale, Strings> = {
       asText: 'See it as text',
     },
     mode: {
-      full: 'Full mode: you see what the owner chose to show.',
-      safe: 'Safe mode: no authors, branches or alerts are shown.',
+      calm: 'Quiet city: no activity is shown here.',
       sim: 'Simulation mode: the activity is made up and no real data is sent.',
     },
     simView: 'Simulation mode: the activity you see is made up.',
+    live: {
+      full: 'Live: what is really going on in their repositories.',
+      safe: 'Live, in brief: real things, without details and a few minutes late.',
+      connecting: 'Connecting…',
+      waiting: 'The live view was cut off. Connecting again…',
+      refused: 'That code no longer works. Ask for another one.',
+      badge: 'Real',
+      quiet: 'No news yet',
+      empty: 'Nothing has happened yet. It will show up here as soon as it does.',
+      haveCode: 'I have a code',
+      title: 'See what is really going on',
+      text: 'Paste the link or the code you were given. Without it, the activity you see is made up.',
+      label: 'Link or code',
+      wrong: 'That does not look like a Myzum code. Copy all of it.',
+      failed: 'It could not be checked. Try again.',
+      go: 'Watch live',
+      cancel: 'Cancel',
+    },
     roles: {
       frontend: 'frontend',
       backend: 'backend',

@@ -55,7 +55,7 @@ máximo.
 **Zonas de control autorizadas:** `package.json` y los `package.json` de cada paquete (PR 2: `fast-check`, que ya
 usan otros paquetes, en los tests de `apps/worker`; PR 5: la
 dependencia `pdfjs-dist`, el lector de PDF de Firefox, solo en el editor; PR 7:
-scripts), `pnpm-lock.yaml` (lo que se derive), `eslint.config.js` (ignorar `**/.wrangler/**` y ver
+scripts), `pnpm-lock.yaml` (lo que se derive), `pnpm-workspace.yaml` (PR 5: no instalar `@napi-rs/canvas`, el binario opcional que pide `pdfjs-dist` y que aquí no se usa), `eslint.config.js` (ignorar `**/.wrangler/**` y ver
 `import()` en la regla del simulador, ya apuntado en la deuda) y, en el cierre, `THREAT_MODEL.md` y
 `CLAUDE.md` ("Comandos", "Estado actual" y la regla 5, para citar el ADR 0035).
 

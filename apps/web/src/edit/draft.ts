@@ -99,7 +99,7 @@ export function starter(login: string, projectName: string): Draft {
       },
     },
     visitors: {
-      defaultMode: 'safe',
+      defaultMode: 'sim',
       reception: { enabledIn: { full: true, safe: true, sim: false }, showNames: false },
     },
     projects: [],
