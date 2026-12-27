@@ -33,6 +33,7 @@ import type { Rng } from '../core/rng.ts';
 import { Builder } from './builder.ts';
 import { NEUTRAL } from './office.ts';
 import { plinth, Projector } from './projector.ts';
+import { Site } from './site.ts';
 import type { HoloPage } from './projector.ts';
 import { designOf, facadeTextures, flat, shade, shaft, tree } from './towers.ts';
 import type { Facade } from './towers.ts';
@@ -140,6 +141,12 @@ export interface Tower {
   /** Azotea y tapa: viajan hacia abajo cuando la torre se abre. */
   crown: Group;
   lids: { mesh: Mesh; from: number; to: number }[];
+  /** El remate de la azotea: lo último que se pone. */
+  hat: Mesh[];
+  /** Portal y marquesina. */
+  base: Mesh[];
+  /** Mientras está en obras. */
+  site: Site | null;
   deck: Mesh;
   cut: Plane;
   glow: MeshStandardMaterial;
@@ -291,7 +298,10 @@ export class City {
       bands: facadeTextures('bands', rng),
       fins: facadeTextures('fins', rng),
     };
-    this.towers = district.parcels.map((p, i) => this.#tower(p, i, o, rng));
+    // Sin proyectos queda un solar vacío, esperando el primero.
+    this.towers = district.parcels
+      .slice(0, o.looks.length)
+      .map((p, i) => this.#tower(p, i, o, rng));
     this.#ground(district, o, rng);
     this.#projector = new Projector(o.cv, 1 + (district.rings.length - 1) * 0.42, o.onChange);
     this.group.add(this.#projector.group);
@@ -307,15 +317,8 @@ export class City {
       const [a, b] = [before[i], looks[i]];
       const same = was.design === now.design && was.lap === now.lap;
       if (same && a?.color === b?.color && a?.trim === b?.trim) return;
-      this.group.remove(old.group);
       // Sus texturas y el material de los adornos son de toda la ciudad: no se tiran.
-      old.group.traverse((node) => {
-        if (!(node instanceof Mesh)) return;
-        node.geometry.dispose();
-        if (node.material instanceof Material && node.material !== this.#solid) {
-          node.material.dispose();
-        }
-      });
+      this.#clear(old.group);
       this.towers[i] = this.#tower(old.parcel, i, this.#options, createRng(11 + i));
     });
   }
@@ -364,11 +367,11 @@ export class City {
     add(new Mesh(shaft(sections), glow));
     const wider = (k: number) => first.outline.map(([x, z]): [number, number] => [x * k, z * k]);
     const lobby = shaft([{ outline: wider(1.012), from: 0, to: 2.4 }]);
-    add(new Mesh(lobby, new MeshBasicMaterial({ color: '#e8c48f' })), 0, false);
+    const portal = add(new Mesh(lobby, new MeshBasicMaterial({ color: '#e8c48f' })), 0, false);
     const canopy = new Builder('#ffffff');
     canopy.geometry(flat(wider(1.08)), '#f3efff', 0, 2.7, 0);
     canopy.geometry(shaft([{ outline: wider(1.08), from: 0, to: 0.3 }]), trim, 0, 2.4, 0);
-    add(canopy.mesh(this.#solid));
+    const marquee = add(canopy.mesh(this.#solid));
     const stone = new MeshStandardMaterial({ color: '#d9d3e6', roughness: 0.9 });
     const deck = add(new Mesh(flat(first.outline), stone), DECK - 0.36);
     deck.visible = false;
@@ -392,7 +395,8 @@ export class City {
     const rim = last.outline.map(([x, z]): [number, number] => [x * 1.015, z * 1.015]);
     const strip = shaft([{ outline: rim, from: -0.5, to: 0 }]);
     const state = new MeshBasicMaterial({ color: LIGHTS.idle });
-    crown.add(new Mesh(strip, state));
+    const edge = new Mesh(strip, state);
+    crown.add(edge);
     crown.position.y = height;
     group.add(crown);
     this.group.add(group);
@@ -400,7 +404,22 @@ export class City {
     roof.geometry.computeBoundingBox();
     const half = Math.max(...first.outline.flat().map(Math.abs));
     const tip = height + (roof.geometry.boundingBox?.max.y ?? 0);
-    return { parcel, height, tip, half, group, crown, lids, deck, cut, glow, strip: state };
+    return {
+      parcel,
+      height,
+      tip,
+      half,
+      group,
+      crown,
+      lids,
+      hat: [roof, edge],
+      base: [portal, marquee],
+      site: null,
+      deck,
+      cut,
+      glow,
+      strip: state,
+    };
   }
 
   #ground(district: District, o: CityOptions, rng: Rng): void {
@@ -633,6 +652,44 @@ export class City {
       t.crown.scale.setScalar(Math.max(size, 0.001));
       for (const l of t.lids) l.mesh.visible = y > l.from + 0.01 && y <= l.to + 0.01;
       t.deck.visible = mine && opening > 0.75;
+    });
+  }
+
+  /**
+   * Una torre en obras: `k` es cuánto lleva levantado, de 0 a 1, entre andamios y con su grúa. Con
+   * `null` está terminada.
+   */
+  work(index: number, k: number | null, time: number): void {
+    const t = this.towers[index];
+    if (!t || (k === null && !t.site)) return;
+    const y = t.height * (k ?? 1);
+    t.cut.constant = y;
+    t.crown.position.y = y;
+    // Mientras sube, arriba solo está el suelo de la planta en la que van; el remate, al final.
+    const top = smooth(((k ?? 1) - 0.94) / 0.06);
+    for (const l of t.lids) l.mesh.visible = y > l.from + 0.01 && y <= l.to + 0.01;
+    for (const part of t.hat) {
+      part.visible = top > 0.01;
+      part.scale.setScalar(Math.max(top, 0.001));
+    }
+    for (const part of t.base) part.visible = y > 3;
+    if (k === null) {
+      if (t.site) this.#clear(t.site.group);
+      t.site = null;
+      return;
+    }
+    t.site ??= new Site(t, this.#solid, this.#options.accent);
+    t.site.at(y, time, index);
+  }
+
+  #clear(group: Group): void {
+    group.removeFromParent();
+    group.traverse((node) => {
+      if (!(node instanceof Mesh)) return;
+      node.geometry.dispose();
+      if (node.material instanceof Material && node.material !== this.#solid) {
+        node.material.dispose();
+      }
     });
   }
 

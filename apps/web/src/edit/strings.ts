@@ -44,6 +44,30 @@ export interface EditStrings {
     dropped: string;
     me: string;
   };
+  /** Elegir proyectos de GitHub y verlos construir. */
+  pick: {
+    title: string;
+    hint: string;
+    loading: string;
+    failed: string;
+    again: string;
+    none: string;
+    all: string;
+    go: (n: number) => string;
+    tooMany: (room: number) => string;
+    blank: string;
+    blankHint: string;
+    empty: string;
+    reading: string;
+    rising: string;
+    label: (name: string) => string;
+    working: (n: number) => string;
+    done: string;
+    connect: string;
+    connectHint: (n: number) => string;
+    connectGo: string;
+    connected: string;
+  };
   github: {
     hint: string;
     none: string;
@@ -104,6 +128,7 @@ export interface EditStrings {
   back: string;
   buildings: {
     hint: string;
+    empty: string;
     add: string;
     fresh: string;
     hidden: string;
@@ -255,6 +280,32 @@ const es: EditStrings = {
     dropped: 'Anulado. Quien lo estaba usando ya no ve nada.',
     me: 'Yo',
   },
+  pick: {
+    title: '¿Qué quieres construir?',
+    hint: 'Tus repositorios públicos de GitHub. Marca los que quieras en tu ciudad: cada uno será un edificio.',
+    loading: 'Buscando tus proyectos en GitHub…',
+    failed: 'GitHub no contesta ahora mismo.',
+    again: 'Volver a probar',
+    none: 'No hemos encontrado repositorios públicos en tu cuenta de GitHub.',
+    all: 'Todos tus repositorios públicos ya tienen edificio.',
+    go: (n) => (n ? `Construir ${n === 1 ? 'un edificio' : `${n} edificios`}` : 'Marca alguno'),
+    tooMany: (room) => `Solo caben ${room} más`,
+    blank: 'Empezar uno vacío',
+    blankHint: '¿Tu proyecto no está en GitHub?',
+    empty: 'Añade al menos un proyecto antes de guardar.',
+    reading: 'Leyendo el proyecto en GitHub…',
+    rising: 'Levantando el edificio…',
+    label: (name) => `Construyendo ${name}…`,
+    working: (n) => (n === 1 ? 'Un edificio en obras…' : `${n} edificios en obras…`),
+    done: 'Tu ciudad está lista. Pulsa Guardar para publicarla.',
+    connect: 'Conéctalos en directo',
+    connectHint: (n) =>
+      n === 1
+        ? 'Falta tu permiso para saber qué pasa en un proyecto. En GitHub saldrá ya marcado.'
+        : `Falta tu permiso para saber qué pasa en ${n} proyectos. En GitHub saldrán ya marcados.`,
+    connectGo: 'Dar permiso en GitHub',
+    connected: 'Conectado. Guarda, y lo que pase en tus proyectos moverá sus oficinas.',
+  },
   github: {
     hint: 'Los builds y las alertas de ese repositorio moverán la oficina de este edificio, desde que guardes.',
     none: 'Todavía no has conectado ningún repositorio.',
@@ -263,7 +314,7 @@ const es: EditStrings = {
     loadFailed: 'No se han podido cargar tus repositorios. Recarga la página.',
     repo: 'Repositorio',
     nothing: 'Ninguno',
-    lost: 'Uno que ya no está conectado',
+    lost: 'Falta el permiso en GitHub',
     isPrivate: 'privado',
     more: 'Añadir o quitar repositorios en GitHub',
     optIn: 'Enseñar este edificio aunque su repositorio sea privado',
@@ -334,7 +385,8 @@ const es: EditStrings = {
   back: 'Todos los edificios',
   buildings: {
     hint: 'Pulsa un edificio, aquí o en la ciudad, para cambiarlo.',
-    add: 'Añadir edificio',
+    add: 'Añadir proyecto',
+    empty: 'Tu ciudad está esperando su primer edificio.',
     fresh: 'Proyecto nuevo',
     hidden: 'Oculto',
     held: 'No se publica: su repositorio es privado',
@@ -532,6 +584,32 @@ const en: EditStrings = {
     dropped: 'Cancelled. Whoever was using it no longer sees anything.',
     me: 'Me',
   },
+  pick: {
+    title: 'What do you want to build?',
+    hint: 'Your public GitHub repositories. Tick the ones you want in your city: each one becomes a building.',
+    loading: 'Looking for your projects on GitHub…',
+    failed: 'GitHub is not answering right now.',
+    again: 'Try again',
+    none: 'We found no public repositories in your GitHub account.',
+    all: 'All your public repositories already have a building.',
+    go: (n) => (n ? `Build ${n === 1 ? 'one building' : `${n} buildings`}` : 'Tick at least one'),
+    tooMany: (room) => `There is room for ${room} more`,
+    blank: 'Start an empty one',
+    blankHint: 'Is your project not on GitHub?',
+    empty: 'Add at least one project before saving.',
+    reading: 'Reading the project on GitHub…',
+    rising: 'Raising the building…',
+    label: (name) => `Building ${name}…`,
+    working: (n) => (n === 1 ? 'One building under way…' : `${n} buildings under way…`),
+    done: 'Your city is ready. Press Save to publish it.',
+    connect: 'Connect them live',
+    connectHint: (n) =>
+      n === 1
+        ? 'We need your permission to know what happens in one project. It will already be ticked on GitHub.'
+        : `We need your permission to know what happens in ${n} projects. They will already be ticked on GitHub.`,
+    connectGo: 'Give permission on GitHub',
+    connected: 'Connected. Save, and whatever happens in your projects will move their offices.',
+  },
   github: {
     hint: 'Builds and alerts from that repository will move the office in this building, from the moment you save.',
     none: 'You have not connected any repository yet.',
@@ -611,7 +689,8 @@ const en: EditStrings = {
   back: 'All buildings',
   buildings: {
     hint: 'Pick a building, here or in the city, to change it.',
-    add: 'Add building',
+    add: 'Add project',
+    empty: 'Your city is waiting for its first building.',
     fresh: 'New project',
     hidden: 'Hidden',
     held: 'Not published: its repository is private',

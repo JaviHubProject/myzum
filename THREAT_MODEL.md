@@ -202,11 +202,12 @@ clave: todo llega por webhooks firmados. La actividad se obtiene de
 
 ### 5.15 Direcciones y vecinos (ADR 0037)
 
-| ID  | STRIDE | Amenaza                                                           | Mitigación                                                          | Verificación         |
-| --- | ------ | ----------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------- |
-| T54 | S      | Alguien coge la dirección que otro ha dejado y hereda sus enlaces | Se guarda 90 días para quien la dejó                                | `owner.test.ts`      |
-| T55 | I      | Una página sale en Explorar sin que su dueño quiera               | Solo si lo pide; un guardado viejo que llega tarde no lo cambia     | `neighbours.test.ts` |
-| T56 | T      | Se modera una página equivocada                                   | La orden lleva una marca de la que se ha visto; si no coincide, 409 | `neighbours.test.ts` |
+| ID  | STRIDE | Amenaza                                                                                                              | Mitigación                                                                                                                                                                                   | Verificación         |
+| --- | ------ | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| T54 | S      | Alguien coge la dirección que otro ha dejado y hereda sus enlaces                                                    | Se guarda 90 días para quien la dejó                                                                                                                                                         | `owner.test.ts`      |
+| T55 | I      | Una página sale en Explorar sin que su dueño quiera                                                                  | Solo si lo pide; un guardado viejo que llega tarde no lo cambia                                                                                                                              | `neighbours.test.ts` |
+| T56 | T      | Se modera una página equivocada                                                                                      | La orden lleva una marca de la que se ha visto; si no coincide, 409                                                                                                                          | `neighbours.test.ts` |
+| T61 | I, D   | Leer los repos públicos sirve para llegar a datos de otra persona, a otra dirección o para gastar la cuota de GitHub | Solo `api.github.com`, con rutas fijas e ids numéricos; GitHub tiene que decir que el repo es público y de quien pregunta; lista blanca de campos; con sesión y límite por minuto (ADR 0039) | `projects.test.ts`   |
 
 ### 5.16 El equipo de quien publica (frontera 9)
 

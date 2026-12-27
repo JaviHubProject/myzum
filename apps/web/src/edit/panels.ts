@@ -31,13 +31,16 @@ import {
 import type { Form } from './fields.ts';
 import { githubPanel, guestsPanel } from './guests.ts';
 import type { Guests } from './guests.ts';
+import { connectNote, pickPanel } from './pick.ts';
+import type { Picker } from './pick.ts';
 import type { EditStrings } from './strings.ts';
 
 export type HomeTab = keyof EditStrings['tabs'];
 export type ProjectTab = keyof EditStrings['projectTabs'];
 /** Qué se está editando. */
 export type Place =
-  { at: 'home'; tab: HomeTab } | { at: 'project'; id: string; tab: ProjectTab; agent?: string };
+  | { at: 'home'; tab: HomeTab; /** Eligiendo qué proyectos construir. */ pick?: boolean }
+  | { at: 'project'; id: string; tab: ProjectTab; agent?: string };
 
 /** Lo que un panel necesita del editor. */
 export interface Desk {
@@ -56,6 +59,9 @@ export interface Desk {
   readonly slug: string | null;
   readonly repos: Repos | null;
   readonly guests: Guests | null;
+  readonly picker: Picker | null;
+  /** Proyectos en obras, por id, y hasta dónde pueden subir (de 0 a 1). */
+  readonly works: ReadonlyMap<string, number>;
   /** Cambia un campo. `key` lo identifica, para deshacer de una vez lo que se escribe seguido. */
   change: (key: string, how: () => void) => void;
   /** Cambia algo que obliga a rehacer el panel. */
@@ -140,8 +146,18 @@ function buildings(d: Desk): HTMLElement[] {
     };
     const open = button(p.name, () => d.go({ at: 'project', id: p.id, tab: 'look' }), 'open');
     open.setAttribute('aria-label', s.buildings.edit(p.name));
+    const upTo = d.works.get(p.id);
+    open.disabled = upTo !== undefined;
     const note =
-      p.visibility === 'hidden' ? s.buildings.hidden : heldBack(p) ? s.buildings.held : '';
+      upTo !== undefined
+        ? upTo < 1
+          ? s.pick.reading
+          : s.pick.rising
+        : p.visibility === 'hidden'
+          ? s.buildings.hidden
+          : heldBack(p)
+            ? s.buildings.held
+            : '';
     return h(
       'li',
       {},
@@ -152,13 +168,15 @@ function buildings(d: Desk): HTMLElement[] {
     );
   });
   const add = button(s.buildings.add, () => {
+    if (d.picker) return d.go({ at: 'home', tab: 'buildings', pick: true });
     const p = newProject(draft, s.buildings.fresh);
     d.rebuild(() => undefined);
     d.go({ at: 'project', id: p.id, tab: 'facts' });
   });
   const full = draft.projects.length >= MOST.projects;
   return [
-    h('p', { class: 'hint' }, s.buildings.hint),
+    ...connectNote(d),
+    h('p', { class: 'hint' }, rows.length ? s.buildings.hint : s.buildings.empty),
     h('ul', { class: 'buildings', role: 'list' }, ...rows),
     full ? h('p', { class: 'hint' }, s.buildings.full) : add,
   ];
@@ -688,10 +706,12 @@ export function panelOf(d: Desk, place: Place): HTMLElement[] {
   const project = draft.projects[at];
   if (place.at === 'home' || !project) {
     const tab = place.at === 'home' ? place.tab : 'buildings';
+    const picker = place.at === 'home' && place.pick ? d.picker : null;
+    const room = MOST.projects - draft.projects.length;
     return [
-      h('h2', { tabindex: '-1' }, s.tabs[tab]),
+      h('h2', { tabindex: '-1' }, picker ? s.pick.title : s.tabs[tab]),
       tabs(s.tabs, tab, (t) => ({ at: 'home', tab: t })),
-      ...HOME[tab](d),
+      ...(picker ? pickPanel(d, picker, room) : HOME[tab](d)),
     ];
   }
   const path = `projects.${at}`;

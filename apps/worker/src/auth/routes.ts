@@ -40,7 +40,7 @@ const SESSION_OPTIONS = { ...COOKIE, sameSite: 'Strict', maxAge: SESSION_MS / 10
 const TRIP_OPTIONS = { ...COOKIE, sameSite: 'Lax', maxAge: TRIP_SECONDS } as const;
 
 /** Sin los dos datos de la GitHub App, entrar no existe en esta instancia. */
-function githubApp(env: Env): GithubApp | null {
+export function githubApp(env: Env): GithubApp | null {
   const { GITHUB_CLIENT_ID: clientId, GITHUB_CLIENT_SECRET: clientSecret } = env;
   return clientId && clientSecret ? { clientId, clientSecret } : null;
 }

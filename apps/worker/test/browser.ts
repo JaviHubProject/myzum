@@ -18,7 +18,14 @@ const APP = {
 type Call = { url: string; init: RequestInit };
 
 /** Lo que responde GitHub y lo que se le ha pedido. */
-export const gh: { calls: Call[]; profile: unknown; granted: unknown } = {
+export const gh: {
+  calls: Call[];
+  profile: unknown;
+  granted: unknown;
+  /** Lo público, por ruta. */
+  api: Record<string, unknown>;
+} = {
+  api: {},
   calls: [],
   profile: null,
   granted: null,
@@ -31,6 +38,15 @@ const github = ((input: string, init: RequestInit = {}) => {
     return gh.profile instanceof Error
       ? Promise.reject(gh.profile)
       : Promise.resolve(Response.json(gh.profile));
+  }
+  const { pathname } = new URL(input);
+  if (/^\/(?:users|repositories)\//.test(pathname)) {
+    const found = gh.api[pathname];
+    return Promise.resolve(
+      found === undefined || found === 401
+        ? new Response(null, { status: found ?? 500 })
+        : Response.json(found),
+    );
   }
   return Promise.resolve(new Response(null, { status: 204 }));
 }) as typeof fetch;

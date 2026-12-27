@@ -1,5 +1,5 @@
 import { loadMe } from '../account.ts';
-import type { CvSheet, Invite, NewInvite, RepoFacts } from '@myzum/shared';
+import type { CvSheet, Invite, NewInvite, RepoCard, RepoDetails, RepoFacts } from '@myzum/shared';
 import type { User } from '../account.ts';
 import type { Draft } from './draft.ts';
 
@@ -180,6 +180,8 @@ export interface Repos {
   repos: RepoFacts[];
   /** `null` si esta instancia no tiene GitHub App. */
   install: string | null;
+  /** Id de GitHub de quien instala, para abrir directamente su cuenta. */
+  target: number;
 }
 
 /** Null si no se ha podido saber. */
@@ -187,6 +189,29 @@ export async function loadRepos(get: typeof fetch = fetch): Promise<Repos | null
   try {
     const res = await get('/api/my/repos', { headers: { Accept: 'application/json' } });
     return res.ok ? ((await res.json()) as Repos) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Sus repos públicos. Null si GitHub no contesta. */
+export async function loadProjects(get: typeof fetch = fetch): Promise<RepoCard[] | null> {
+  try {
+    const res = await get('/api/my/projects', { headers: { Accept: 'application/json' } });
+    return res.ok ? ((await res.json()) as { projects: RepoCard[] }).projects : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Lo que hace falta para construir uno. */
+export async function loadProject(
+  id: number,
+  get: typeof fetch = fetch,
+): Promise<RepoDetails | null> {
+  try {
+    const res = await get(`/api/my/projects/${id}`, { headers: { Accept: 'application/json' } });
+    return res.ok ? ((await res.json()) as RepoDetails) : null;
   } catch {
     return null;
   }

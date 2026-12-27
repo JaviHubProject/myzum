@@ -248,6 +248,77 @@
   color: var(--panel-mute);
 }
 
+.repos {
+  max-height: 24rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.repos li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.7rem;
+  align-items: start;
+  padding: 0.6rem 0.2rem;
+  border-top: 1px solid #ffffff24;
+}
+
+.repos input {
+  width: 1.3rem;
+  height: 1.3rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--accent);
+}
+
+.repos label {
+  display: grid;
+  gap: 0.1rem;
+  cursor: pointer;
+}
+
+.repos span {
+  font-size: 0.9rem;
+  color: var(--panel-mute);
+}
+
+.edit-panel .build {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+.edit-panel .build:disabled {
+  color: var(--panel-mute);
+  background: none;
+  border-color: #ffffff38;
+}
+
+.connect {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 1rem;
+}
+
+.connect p {
+  margin: 0;
+}
+
+.connect a {
+  justify-self: start;
+  padding: 0.6rem 1.2rem;
+  border-radius: 999px;
+  font-weight: 700;
+  color: var(--on-accent);
+  text-decoration: none;
+  background: var(--accent);
+}
+
 .buildings .small {
   width: 2.75rem;
   padding: 0;

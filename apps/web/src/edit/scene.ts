@@ -16,6 +16,10 @@ export interface Shot {
   project: number;
   inside: boolean;
   agent: string | null;
+  /** Edificios en obras, por id de proyecto, y hasta dónde pueden subir. */
+  works: ReadonlyMap<string, number>;
+  /** Cómo se llama uno en obras. */
+  label: (name: string) => string;
 }
 
 export interface SceneOptions {
@@ -116,6 +120,7 @@ export class EditScene {
       this.#city.update(look);
     }
     const city = this.#city;
+    page.projects.forEach((p, i) => city.construct(i, shot.works.get(p.id) ?? null));
     const project = page.projects[shot.project];
     const plan = shot.inside && project ? planOf(project) : null;
 
@@ -164,7 +169,9 @@ export class EditScene {
           at: () => office.agentPoint(a.id),
         }))
       : shot.page.projects.map((p, i) => ({
-          el: tag(p.name, i === shot.project, () => this.#o.onTower(i)),
+          el: tag(shot.works.has(p.id) ? shot.label(p.name) : p.name, i === shot.project, () =>
+            this.#o.onTower(i),
+          ),
           at: () => this.#city?.towerPoint(i) ?? null,
         }));
     this.#labels.replaceChildren(...this.#tags.map((t) => t.el));

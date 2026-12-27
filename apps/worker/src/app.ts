@@ -56,6 +56,9 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
   );
   app.on('GET', '/auth/*', limited('LIMIT_WRITE'));
   app.post('/api/p/:slug/report', limited('LIMIT_RARE'));
+  // Cada una pregunta a GitHub, que también cuenta.
+  app.get('/api/my/projects', limited('LIMIT_WRITE'));
+  app.get('/api/my/projects/:id', limited('LIMIT_WRITE'));
   for (const path of ['/api/*', '/cv/*']) app.use(path, limited('LIMIT_READ'));
 
   // La portada: entrar y, cuando se está dentro, tu cuenta. El mismo HTML que el resto.
@@ -66,7 +69,7 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
   }
   addCvRoutes(app);
   addAuthRoutes(app, send);
-  addOwnerRoutes(app);
+  addOwnerRoutes(app, send);
   addGithubRoutes(app);
   addLiveRoutes(app);
   addNeighbourRoutes(app);

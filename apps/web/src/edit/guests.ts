@@ -1,7 +1,7 @@
 import type { Invite, InviteMode, NewInvite, Project } from '@myzum/shared';
 import { h, outside } from '../dom.ts';
 import type { Made } from './api.ts';
-import { put } from './draft.ts';
+import { put, sourceFor } from './draft.ts';
 import { button, checkField, choices, selectField, textField, twice } from './fields.ts';
 import type { Desk } from './panels.ts';
 
@@ -130,19 +130,7 @@ export function githubPanel(d: Desk, p: Project, path: string): HTMLElement[] {
     if (value && !repo) return;
     d.rebuild(() => {
       const others = p.sources.filter((s) => s.connector !== 'github');
-      // Empieza sin enseñar ningún detalle: cada uno se activa a propósito.
-      const next = repo && {
-        connector: 'github' as const,
-        repoId: repo.id,
-        repoVisibility: repo.private ? ('private' as const) : ('public' as const),
-        privateOptIn: false,
-        display: {
-          commitMessages: false,
-          branches: false,
-          authors: false,
-          securityDetails: false,
-        },
-      };
+      const next = repo && sourceFor(repo);
       p.sources = next ? [next, ...others] : others;
     });
   };
