@@ -310,6 +310,14 @@ describe('una persona nueva', () => {
         { id: 5401, name: 'faro', private: false },
       ],
     });
+    // GitHub deja su pestaña en Myzum: no enseña una ciudad vacía, manda a la de siempre.
+    const back = await leo.context().newPage();
+    await back.goto(`${ORIGIN}/editar?installation_id=8&setup_action=install`);
+    await back.waitForSelector('text=GitHub ya está conectado');
+    expect(new URL(back.url()).search).toBe('');
+    await back.click('text=abrir el editor aquí');
+    await back.waitForSelector('text=¿Qué quieres construir?');
+    await back.close();
     await leo.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await leo.waitForSelector('.edit-status >> text=Conectado');
     expect(await leo.locator('.connect').count()).toBe(0);
