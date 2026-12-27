@@ -23,6 +23,8 @@ export function pickPanel(d: Desk, picker: Picker, room: number): HTMLElement[] 
   if (cards === 'failed') {
     return [h('p', { role: 'alert' }, s.failed), button(s.again, () => picker.load()), ...blank];
   }
+  // De golpe, los que se pueden leer en un minuto (ADR 0039).
+  const most = Math.min(room, 20);
   const known = housed(d.draft);
   const left = cards.filter((c) => !known.has(c.id));
   if (!left.length) return [h('p', {}, cards.length ? s.all : s.none), ...blank];
@@ -31,8 +33,8 @@ export function pickPanel(d: Desk, picker: Picker, room: number): HTMLElement[] 
   const go = button('', () => picker.build(picked()), 'main build');
   const count = () => {
     const n = picked().length;
-    go.replaceChildren(n > room ? s.tooMany(room) : s.go(n));
-    go.disabled = n === 0 || n > room;
+    go.replaceChildren(n > most ? s.tooMany(most) : s.go(n));
+    go.disabled = n === 0 || n > most;
   };
   count();
   const rows = left.map((c) => {

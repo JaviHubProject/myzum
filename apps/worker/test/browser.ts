@@ -14,6 +14,7 @@ const APP = {
   LIMIT_READ: undefined,
   LIMIT_WRITE: undefined,
   LIMIT_RARE: undefined,
+  LIMIT_GITHUB: undefined,
 };
 type Call = { url: string; init: RequestInit };
 

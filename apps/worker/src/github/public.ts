@@ -1,4 +1,4 @@
-import { firstLine, httpsUrl, repoCard, repoDetails } from '@myzum/shared';
+import { firstLine, githubLogin, httpsUrl, repoCard, repoDetails } from '@myzum/shared';
 import type { RepoCard, RepoDetails } from '@myzum/shared';
 import type { GithubApp } from '../auth/github.ts';
 import { at, isId } from './json.ts';
@@ -64,7 +64,9 @@ export class PublicRepos {
     const raw = await this.#get(`/repositories/${id}`);
     if (!isOwn(raw, githubUserId) || at(raw, 'id') !== id) return null;
     const languages = await this.#get(`/repositories/${id}/languages`);
-    const [name, login] = [at(raw, 'name'), at(raw, 'owner', 'login')];
+    const name = at(raw, 'name');
+    const login = githubLogin.safeParse(at(raw, 'owner', 'login'));
+    if (!login.success) return null;
     const site = httpsUrl.safeParse(at(raw, 'homepage'));
     const stack = mainLanguages(languages);
     const details = repoDetails.safeParse({
@@ -73,7 +75,7 @@ export class PublicRepos {
       ...text('about', at(raw, 'description'), 400),
       ...(stack.length && { stack }),
       links: [
-        { kind: 'code', url: `https://github.com/${String(login)}/${String(name)}` },
+        { kind: 'code', url: `https://github.com/${login.data}/${String(name)}` },
         ...(site.success ? [{ kind: 'site', url: site.data }] : []),
       ],
     });

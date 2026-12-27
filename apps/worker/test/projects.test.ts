@@ -53,6 +53,9 @@ describe('elegir qué construir (ADR 0039)', () => {
     const [call] = gh.calls;
     expect(call!.url).toMatch(/^https:\/\/api\.github\.com\/users\/ada\/repos\?/);
     expect(call!.init.redirect).toBe('manual');
+    // Las claves, solo a GitHub y nunca en la respuesta.
+    const sent = new Headers(call!.init.headers).get('Authorization');
+    expect(sent).toBe(`Basic ${btoa(`Iv1.demo:${SECRET}`)}`);
   });
 
   it('de cada uno, su texto, sus lenguajes principales y sus enlaces', async () => {
@@ -95,13 +98,32 @@ describe('elegir qué construir (ADR 0039)', () => {
     expect(gh.calls).toEqual([]);
   });
 
+  it('cada cuenta tiene su cupo, cambie o no de red: el de GitHub es de todos', async () => {
+    const keys: string[] = [];
+    const limit = ({ key }: { key: string }) => {
+      keys.push(key);
+      return Promise.resolve({ success: false });
+    };
+    const busy = new Browser({ LIMIT_GITHUB: { limit } });
+    for (const [k, v] of ada.jar) busy.jar.set(k, v);
+    for (const [path, ip] of [
+      ['/api/my/projects', '203.0.113.7'],
+      ['/api/my/projects/900', '198.51.100.9'],
+    ] as const) {
+      const res = await busy.go(path, { headers: { 'CF-Connecting-IP': ip } });
+      expect(res.status, path).toBe(429);
+    }
+    expect(gh.calls).toEqual([]);
+    expect(new Set(keys).size).toBe(1);
+    expect(keys[0]).toMatch(/^[0-9a-f]{64}$/);
+  });
+
   it('sin sesión no se pregunta nada; y si GitHub falla, se dice', async () => {
     for (const path of ['/api/my/projects', '/api/my/projects/900']) {
       expect((await get(path, new Browser())).status).toBe(401);
     }
     expect(gh.calls).toEqual([]);
     expect((await get('/api/my/projects')).status).toBe(502);
-    expect(JSON.stringify(gh.calls)).not.toContain(SECRET);
     // Si no reconoce las claves, se pregunta como cualquiera: son datos públicos.
     gh.calls = [];
     gh.api['/users/ada/repos'] = 401;

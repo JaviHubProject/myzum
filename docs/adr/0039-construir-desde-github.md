@@ -34,6 +34,9 @@ solos (2026-12-27, en el chat). Hasta ahora Myzum no preguntaba nada a la API de
 
 ## Consecuencias
 
-- Cada repo elegido cuesta dos consultas a GitHub y ninguna escritura.
+- Cada repo elegido cuesta dos consultas a GitHub y ninguna escritura. Salen del cupo de la App, que es de
+  todos: cada cuenta puede hacer 30 peticiones por minuto. Varias cuentas abusando a la vez podrían
+  agotarlo; entonces la lista no sale durante un rato, y lo demás sigue igual.
+- Guardar es publicar, así que no se puede mientras haya un edificio a medio leer.
 - Si GitHub no reconoce esas claves, se pregunta sin identificarse, con el límite compartido. Si tampoco
   contesta, se ofrece volver a probar o empezar un edificio vacío.

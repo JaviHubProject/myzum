@@ -65,10 +65,10 @@ export function move<T>(list: T[], from: number, to: number): boolean {
   return true;
 }
 
-export function newProject(draft: Draft, name: string): Project {
+export function newProject(draft: Draft, name: string, base = name): Project {
   const project: Project = {
     id: freshId(
-      name,
+      base,
       draft.projects.map((p) => p.id),
       'proyecto',
     ),
@@ -104,16 +104,23 @@ export const housed = (draft: Draft): Set<number> =>
 
 /** Un edificio para un repo público, aún sin amueblar. */
 export function bringRepo(draft: Draft, repo: Pick<RepoFacts, 'id' | 'name'>): Project {
-  const project = newProject(draft, repo.name.slice(0, 60));
+  // El id es público y no cambia: del nombre del repo no se deriva, que puede dejar de enseñarse.
+  const [n = 0] = crypto.getRandomValues(new Uint32Array(1));
+  const project = newProject(draft, repo.name.slice(0, 60), `p-${n.toString(36)}`);
   project.sources = [sourceFor({ ...repo, private: false })];
   return project;
 }
+
+/** Si sigue siendo el edificio de ese repo y nadie le ha puesto nada. */
+export const isBare = (project: Project, repoId: number): boolean =>
+  project.summary.es === project.name &&
+  project.sources.some((s) => s.connector === 'github' && s.repoId === repoId);
 
 /** Lo que cuenta GitHub de él, sin pisar lo que su dueño haya escrito mientras tanto. */
 export function furnish(project: Project, d: RepoDetails): void {
   if (d.about && project.summary.es === project.name) project.summary = { es: d.about };
   if (d.stack) project.stack ??= d.stack;
-  project.links = d.links;
+  project.links ??= d.links;
 }
 
 /** Primera ciudad de quien aún no tiene. Sin nombre de proyecto, un solar vacío. */

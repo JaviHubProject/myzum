@@ -22,6 +22,7 @@ import { PublicRepos } from '../github/public.ts';
 import { byteLength, MAX_CONFIG_BYTES, parseConfigInput } from '../page/config-input.ts';
 import type { ConfigIssue } from '../page/config-input.ts';
 import { pageStub } from '../page/page-stub.ts';
+import { mayAsk, slowDown } from '../security/limits.ts';
 
 type App = Hono<{ Bindings: Env; Variables: { host: string } }>;
 type Ctx = Context<{ Bindings: Env; Variables: { host: string } }>;
@@ -130,6 +131,7 @@ export function addOwnerRoutes(app: App, send: typeof fetch): void {
   app.get('/api/my/projects', async (c) => {
     const session = await sessionOf(c);
     if (!session) return c.json<ErrorBody>({ error: 'signed_out' }, 401, NO_STORE);
+    if (!(await mayAsk(c.env, session.accountId))) return slowDown(c);
     const github = githubApp(c.env);
     const found = github && (await new PublicRepos(github, send).list(session));
     return found
@@ -141,6 +143,7 @@ export function addOwnerRoutes(app: App, send: typeof fetch): void {
     if (!session) return c.json<ErrorBody>({ error: 'signed_out' }, 401, NO_STORE);
     const [github, id] = [githubApp(c.env), Number(c.req.param('id'))];
     if (!github || !Number.isSafeInteger(id) || id < 1) return notFound(c);
+    if (!(await mayAsk(c.env, session.accountId))) return slowDown(c);
     const found = await new PublicRepos(github, send).details(id, session.githubUserId);
     return found ? c.json(found, 200, NO_STORE) : notFound(c);
   });
@@ -218,9 +221,6 @@ async function store(c: Ctx, owner: Session, revision: number, config: Config): 
     throw err;
   }
 }
-
-/** Ha gastado lo que le toca hoy (ADR 0037). */
-const slowDown = (c: Ctx) => c.json<ErrorBody>({ error: 'slow_down' }, 429, NO_STORE);
 
 type Saved = { ok: true; revision: number } | { ok: false; error: string; issues?: ConfigIssue[] };
 function done(c: Ctx, result: Saved): Response {

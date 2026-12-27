@@ -58,6 +58,7 @@ export interface EditStrings {
     blank: string;
     blankHint: string;
     empty: string;
+    wait: string;
     reading: string;
     rising: string;
     label: (name: string) => string;
@@ -289,10 +290,11 @@ const es: EditStrings = {
     none: 'No hemos encontrado repositorios públicos en tu cuenta de GitHub.',
     all: 'Todos tus repositorios públicos ya tienen edificio.',
     go: (n) => (n ? `Construir ${n === 1 ? 'un edificio' : `${n} edificios`}` : 'Marca alguno'),
-    tooMany: (room) => `Solo caben ${room} más`,
+    tooMany: (room) => `Como mucho, ${room} a la vez`,
     blank: 'Empezar uno vacío',
     blankHint: '¿Tu proyecto no está en GitHub?',
     empty: 'Añade al menos un proyecto antes de guardar.',
+    wait: 'Espera un momento: hay edificios a medio leer.',
     reading: 'Leyendo el proyecto en GitHub…',
     rising: 'Levantando el edificio…',
     label: (name) => `Construyendo ${name}…`,
@@ -593,10 +595,11 @@ const en: EditStrings = {
     none: 'We found no public repositories in your GitHub account.',
     all: 'All your public repositories already have a building.',
     go: (n) => (n ? `Build ${n === 1 ? 'one building' : `${n} buildings`}` : 'Tick at least one'),
-    tooMany: (room) => `There is room for ${room} more`,
+    tooMany: (room) => `At most ${room} at a time`,
     blank: 'Start an empty one',
     blankHint: 'Is your project not on GitHub?',
     empty: 'Add at least one project before saving.',
+    wait: 'Hold on: some buildings are still being read.',
     reading: 'Reading the project on GitHub…',
     rising: 'Raising the building…',
     label: (name) => `Building ${name}…`,

@@ -1,5 +1,5 @@
 import './editor.css';
-import type { Invite, Locale, NewInvite, RepoCard } from '@myzum/shared';
+import type { Invite, Locale, NewInvite, RepoCard, RepoDetails } from '@myzum/shared';
 import type { User } from '../account.ts';
 import { BRAND } from '../brand.ts';
 import type { LiveView } from '../cards-view.ts';
@@ -23,7 +23,16 @@ import {
   sendSheets,
 } from './api.ts';
 import type { CvInfo, Issue, Loaded, Made, Offer, Repos } from './api.ts';
-import { arrange, bringRepo, furnish, History, newProject, previewOf, starter } from './draft.ts';
+import {
+  arrange,
+  bringRepo,
+  furnish,
+  History,
+  isBare,
+  newProject,
+  previewOf,
+  starter,
+} from './draft.ts';
 import type { Draft } from './draft.ts';
 import { button, Form } from './fields.ts';
 import type { Guests } from './guests.ts';
@@ -70,6 +79,8 @@ export function editorView(o: EditorOptions): LiveView {
   let asked = false;
   const chosen = new Set<number>();
   const works = new Map<string, number>();
+  /** Lo leído de cada repo: al deshacer, un edificio no se queda sin amueblar. */
+  const read = new Map<number, RepoDetails>();
   let waiting = 0;
   let closed = false;
   let repos: Repos | null = null;
@@ -157,6 +168,8 @@ export function editorView(o: EditorOptions): LiveView {
     const last = history.back();
     if (!last) return;
     draft = last;
+    works.clear();
+    dressBare();
     dirty = JSON.stringify(draft) !== saved;
     say(dirty ? s.unsaved : '');
     dress();
@@ -279,6 +292,15 @@ export function editorView(o: EditorOptions): LiveView {
     if (waiting) render();
   }
 
+  const dressBare = () => {
+    for (const project of draft.projects) {
+      for (const source of project.sources) {
+        const known = source.connector === 'github' && read.get(source.repoId);
+        if (known && isBare(project, known.id)) furnish(project, known);
+      }
+    }
+  };
+
   /** Los repos públicos entre los que elegir. */
   async function look(): Promise<void> {
     asked = true;
@@ -313,8 +335,10 @@ export function editorView(o: EditorOptions): LiveView {
     // La obra no corre más de lo que se puede ver, aunque GitHub conteste al momento.
     const [details] = await Promise.all([loadProject(card.id), pause(READING_MS + after)]);
     if (closed) return;
-    const project = draft.projects.find((p) => p.id === id);
-    if (project && details) furnish(project, details);
+    if (details) read.set(card.id, details);
+    dressBare();
+    // Se ha deshecho o se ha cargado una copia mientras tanto: esa obra ya no existe.
+    if (!works.has(id)) return;
     works.set(id, 1);
     touched();
     say(s.pick.working(works.size));
@@ -342,8 +366,14 @@ export function editorView(o: EditorOptions): LiveView {
   /** Devuelve si ha quedado todo guardado. */
   async function store(): Promise<boolean> {
     if (saving) return false;
-    if (!draft.projects.length && !o.local) {
+    // Vaciar una ciudad que ya existe sí se puede guardar: es la forma de dejar de enseñarla.
+    if (!draft.projects.length && slug === null) {
       say(s.pick.empty);
+      return false;
+    }
+    // Guardar es publicar: un edificio a medio leer saldría sin nada.
+    if ([...works.values()].some((upTo) => upTo < 1)) {
+      say(s.pick.wait);
       return false;
     }
     saving = true;
@@ -519,6 +549,7 @@ export function editorView(o: EditorOptions): LiveView {
       if (!parsed.success) return say(s.more.badFile);
       history.keep(draft, '', 0);
       draft = arrange(parsed.data);
+      works.clear();
       go({ at: 'home', tab: 'buildings' });
       touched();
     } catch {

@@ -9,6 +9,7 @@ import {
   furnish,
   History,
   housed,
+  isBare,
   move,
   newAgent,
   newProject,
@@ -83,8 +84,13 @@ describe('borrador', () => {
     furnish(shop!, details);
     expect(shop).toMatchObject({ summary: { es: 'Vende cosas.' }, stack: ['TypeScript'] });
     shop!.summary = { es: 'Lo mío' };
+    shop!.links = [];
     furnish(shop!, details);
-    expect(shop!.summary).toEqual({ es: 'Lo mío' });
+    expect(shop).toMatchObject({ summary: { es: 'Lo mío' }, links: [] });
+    // Solo se amuebla el de ese repo, y mientras nadie lo haya tocado.
+    expect([isBare(shop!, 1), isBare(long!, 2), isBare(long!, 1)]).toEqual([false, true, false]);
+    // Su id se ve en la página: no dice cómo se llama el repo.
+    expect(shop!.id).toMatch(/^p-[a-z0-9]+$/);
     expect(valid(draft)).toEqual([]);
     expect([...housed(draft)]).toEqual([1, 2]);
   });
