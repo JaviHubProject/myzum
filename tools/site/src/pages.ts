@@ -72,7 +72,10 @@ const TITLE = '<title>Cargando…</title>';
  */
 export function withPreview(html: string, { page }: PublicPage): string {
   if (!html.includes(TITLE)) throw new Error('el HTML compilado no tiene el título esperado');
-  const [title, about] = [page.title.es, page.tagline?.es ?? page.displayName].map(escapeHtml);
+  // Quien recibe el enlace por correo o en una red ve de quién es antes de abrirlo.
+  const name = page.displayName;
+  const heading = page.title.es.includes(name) ? page.title.es : `${name}: ${page.title.es}`;
+  const [title, about] = [heading, page.tagline?.es ?? name].map(escapeHtml);
   const tags = [
     `<title>${title}</title>`,
     `<meta name="description" content="${about}" />`,

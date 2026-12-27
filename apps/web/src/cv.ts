@@ -116,7 +116,16 @@ export function cvDialog(
         'section',
         { class: 'cv-sheets', 'aria-labelledby': 'cv-titulo' },
         h('h2', { id: 'cv-titulo' }, s.of(page.displayName)),
-        ...sheets(page).map((n) => cvImage(page.slug, n, s.sheet(n, page.displayName))),
+        h('p', { class: 'cv-hint' }, s.zoom),
+        ...sheets(page).map((n) => {
+          const img = cvImage(page.slug, n, s.sheet(n, page.displayName));
+          const zoom = h('button', { type: 'button', 'aria-pressed': 'false' }, img);
+          zoom.addEventListener('click', () => {
+            const big = zoom.getAttribute('aria-pressed') !== 'true';
+            zoom.setAttribute('aria-pressed', String(big));
+          });
+          return h('div', { class: 'cv-sheet' }, zoom);
+        }),
       )
     : cvSection(page, locale);
   if (!section) return null;

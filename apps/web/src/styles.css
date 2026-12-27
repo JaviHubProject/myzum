@@ -391,8 +391,45 @@ main#proyectos {
   align-items: center;
 }
 
-.about:empty {
-  display: none;
+.who {
+  display: grid;
+  flex-basis: 100%;
+  min-width: 0;
+  gap: 0.1rem;
+  line-height: 1.3;
+}
+
+.who strong {
+  font-size: 1.1rem;
+}
+
+.lobby .who {
+  text-align: center;
+}
+
+@media (min-width: 60rem) {
+  .lobby .who {
+    text-align: left;
+  }
+}
+
+/* En el móvil el alto es para el dibujo: a qué se dedica, en una línea. El nombre va en el CV. */
+@media (max-width: 48rem) and (orientation: portrait) {
+  .who strong {
+    display: none;
+  }
+
+  .who span {
+    overflow: hidden;
+    font-size: 0.95rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lobby .who {
+    max-width: 88vw;
+    margin: auto;
+  }
 }
 
 .lobby > .about {
@@ -445,7 +482,7 @@ main#proyectos {
 .cv-box {
   width: min(44rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 3rem);
-  padding: 2rem;
+  padding: 0 2rem 2rem;
   overflow: auto;
   border: 2px solid #8ff0ff;
   border-radius: 1.2rem;
@@ -462,6 +499,7 @@ main#proyectos {
   background: #050a18b3;
 }
 
+/* Pegada al borde de arriba y de lado a lado: el texto pasa por debajo sin asomar. */
 .cv-bar {
   position: sticky;
   top: 0;
@@ -470,10 +508,14 @@ main#proyectos {
   gap: 0.8rem;
   align-items: center;
   justify-content: flex-end;
-  margin: -1rem -1rem 1rem;
-  padding: 0.6rem;
-  border-radius: 1rem;
+  margin: 0 -2rem 1rem;
+  padding: 1rem 2rem;
   background: #0b2440;
+}
+
+.cv-box:has(.cv-sheets) .cv-bar {
+  margin-inline: -1.5rem;
+  padding-inline: 1.5rem;
 }
 
 .cv-download {
@@ -490,7 +532,7 @@ main#proyectos {
 
 .cv-box:has(.cv-sheets) {
   width: min(60rem, calc(100vw - 1.5rem));
-  padding: 1.5rem;
+  padding: 0 1.5rem 1.5rem;
 }
 
 .cv-sheets {
@@ -500,6 +542,39 @@ main#proyectos {
 
 .cv-sheets h2 {
   font-size: 1.4rem;
+}
+
+/* En pantallas estrechas la hoja entera no se lee: al pulsarla se amplía y se desplaza sola. */
+.cv-sheet {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.cv-sheet button {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.3rem;
+  background: none;
+  cursor: zoom-in;
+}
+
+.cv-sheet button[aria-pressed='true'] {
+  width: max(150%, 52rem);
+  cursor: zoom-out;
+}
+
+.cv-hint {
+  display: none;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 48rem) {
+  .cv-hint {
+    display: block;
+  }
 }
 
 .cv-sheets img {
@@ -1430,7 +1505,7 @@ main#proyectos {
     max-width: 88vw;
   }
 
-  .chosen p {
+  .chosen p:not(.state) {
     display: -webkit-box;
     margin: 0.5rem 0 0.8rem;
     overflow: hidden;
@@ -1513,7 +1588,8 @@ main#proyectos {
   }
 
   /* Del título solo queda el botón del CV. */
-  .heading :not(:has(.cv-open), .cv-open) {
+  .heading :not(:has(.cv-open), .cv-open),
+  .lobby .who {
     display: none;
   }
 
