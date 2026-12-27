@@ -2,6 +2,7 @@ import { addAuthRoutes } from './auth/routes.ts';
 import { createBase, notFound, PUBLIC_PAGE_CACHE, shell } from './base.ts';
 import type { BaseEnv } from './base.ts';
 import { pageIdBySlug } from './db/index.ts';
+import { addGithubRoutes, MAX_WEBHOOK_BYTES, WEBHOOK_PATH } from './github/routes.ts';
 import { addOwnerRoutes } from './owner/routes.ts';
 import { pageStub } from './page/page-stub.ts';
 import type { PageDO } from './page/page-do.ts';
@@ -16,6 +17,8 @@ export interface Env extends BaseEnv {
   GITHUB_CLIENT_ID?: string;
   /** Secreto: solo con `wrangler secret put` o en `.dev.vars`. */
   GITHUB_CLIENT_SECRET?: string;
+  /** Secreto con el que GitHub firma sus avisos (ADR 0034). Sin él, no se aceptan. */
+  GITHUB_WEBHOOK_SECRET?: string;
   /** Ids numéricos de GitHub de las personas invitadas, separados por comas. */
   INVITED_GITHUB_IDS?: string;
 }
@@ -25,7 +28,7 @@ export interface Env extends BaseEnv {
  * se habla con GitHub.
  */
 export function createApp(send: typeof fetch = (input, init) => fetch(input, init)) {
-  const app = createBase<Env>();
+  const app = createBase<Env>(undefined, undefined, { [WEBHOOK_PATH]: MAX_WEBHOOK_BYTES });
 
   // La portada: entrar y, cuando se está dentro, tu cuenta. El mismo HTML que el resto.
   app.get('/', (c) => shell(c.env, c.req.url, ['/index.html']));
@@ -33,6 +36,7 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
   app.get('/editar', (c) => shell(c.env, c.req.url, ['/index.html']));
   addAuthRoutes(app, send);
   addOwnerRoutes(app);
+  addGithubRoutes(app);
 
   // Página pública. Slug inexistente, reservado o inválido, página sin config o con una
   // config que ya no vale: la MISMA respuesta que cualquier ruta desconocida. Solo lee.

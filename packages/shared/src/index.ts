@@ -8,6 +8,7 @@ export * from './looks.ts';
 export * from './modes.ts';
 export * from './presets.ts';
 export * from './public.ts';
+export * from './repo-event.ts';
 export * from './snapshot.ts';
 export * from './text.ts';
 export * from './visitor.ts';

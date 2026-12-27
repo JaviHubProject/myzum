@@ -29,3 +29,9 @@ sustituidas por la nueva.
 | [0026](0026-enlaces-y-tecnologias.md)                            | Enlaces externos y tecnologías: solo https, tipos cerrados y texto puesto por Myzum     |
 | [0028](0028-entrar-con-github-y-sesiones.md)                     | Entrar con GitHub: PKCE, sesión en cookie y solo con invitación                         |
 | [0027](0027-sitio-personal-sin-base-de-datos.md)                 | Sitio personal: páginas ya proyectadas, sin D1, Durable Objects ni escrituras           |
+| [0029](0029-aspecto-de-lista-cerrada.md)                         | Aspecto de torres y agentes: listas cerradas, sin subir nada                            |
+| [0030](0030-la-pagina-de-quien-esta-dentro.md)                   | La página de quien está dentro: sin ids en la petición y con revisión al guardar        |
+| [0031](0031-ciudad-en-anillos-y-cv.md)                           | Ciudad en anillos y CV en el proyector central                                          |
+| [0032](0032-editor-en-tu-equipo.md)                              | Editor en tu equipo, solo en `localhost`                                                |
+| [0033](0033-actualizacion-automatica.md)                         | La web se actualiza sola desde `main`, con la CI en verde                               |
+| [0034](0034-eventos-reales-por-webhook.md)                       | Eventos reales de GitHub solo por webhook, sin clave privada                            |

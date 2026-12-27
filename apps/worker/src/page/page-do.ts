@@ -1,8 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { PageConfig, PublicPage } from '@myzum/shared';
+import type { PageConfig, PublicPage, RepoFacts, RepoSignal } from '@myzum/shared';
 import type { Env } from '../app.ts';
 import { parseConfigInput, validateConfig } from './config-input.ts';
 import type { ConfigInputError, ConfigIssue } from './config-input.ts';
+import { History, SAFE_MAX_MS, SAFE_MIN_MS } from './history.ts';
 import { projectPublicPage } from './public-page.ts';
 
 export type PutConfigResult =
@@ -14,6 +15,8 @@ export type PutConfigResult =
  * un pageId. Desde fuera solo se llega a ella con `pageStub()` (page-stub.ts).
  */
 export class PageDO extends DurableObject<Env> {
+  readonly #history = new History(this.ctx.storage.sql);
+
   /**
    * El esquema se crea en la primera escritura, no al arrancar: una visita a una página
    * sin config no escribe nada (cero escrituras por visita, ADR 0015). Las migraciones
@@ -59,6 +62,7 @@ export class PageDO extends DurableObject<Env> {
         Date.now(),
       )
       .one();
+    this.#history.tidy(input.config, Date.now());
     return Promise.resolve({
       ok: true,
       schemaVersion: input.config.version,
@@ -92,6 +96,19 @@ export class PageDO extends DurableObject<Env> {
     const page = projectPublicPage(config);
     if (!page) console.error('public_projection_invalid', {});
     return Promise.resolve(page);
+  }
+
+  /**
+   * Algo ha pasado en un repo de la persona dueña de esta página (ADR 0034). Lo guarda en los
+   * proyectos que lo siguen; si no hay ninguno, no queda nada.
+   */
+  ingest(repo: RepoFacts, signal: RepoSignal): Promise<void> {
+    const config = this.readConfig();
+    if (config) {
+      const now = Date.now();
+      this.#history.add(config, repo, signal, now, now + safeDelay());
+    }
+    return Promise.resolve();
   }
 
   /** Solo SELECT: preguntar no crea la tabla. */
@@ -133,4 +150,10 @@ export class PageDO extends DurableObject<Env> {
     }
     return result.config;
   }
+}
+
+/** Al azar, para que la hora a la que se ve algo en modo seguro no diga cuándo pasó (T10). */
+function safeDelay(): number {
+  const [n = 0] = crypto.getRandomValues(new Uint32Array(1));
+  return SAFE_MIN_MS + Math.floor((n / 2 ** 32) * (SAFE_MAX_MS - SAFE_MIN_MS));
 }

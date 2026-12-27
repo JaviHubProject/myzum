@@ -26,6 +26,26 @@ export const safeText = (max: number, min = 1) =>
         }),
     );
 
+const EVERY_FORBIDDEN = new RegExp(FORBIDDEN_CHARS.source, 'gu');
+
+/**
+ * Primera línea de un texto ajeno (un mensaje de commit, una rama), lista para enseñar: normalizada,
+ * sin caracteres prohibidos y recortada sin partir un emoji. Vacío si no queda nada.
+ */
+export const firstLine = (raw: string, max: number): string => {
+  // Se corta antes de normalizar: el mensaje puede ser enorme.
+  const [line = ''] = raw
+    .slice(0, max * 8)
+    .trimStart()
+    .split(/[\r\n\u2028\u2029]/, 1);
+  let out = '';
+  for (const char of line.normalize('NFKC').replace(EVERY_FORBIDDEN, '').trim()) {
+    if (out.length + char.length > max) break;
+    out += char;
+  }
+  return out.trimEnd();
+};
+
 export const LOCALES = ['es', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
 

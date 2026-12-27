@@ -1,0 +1,263 @@
+import { runInDurableObject } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pageIdBySlug } from '../src/db/index.ts';
+import { pageStub } from '../src/page/page-stub.ts';
+import { ours, person } from './browser.ts';
+import type { Browser } from './browser.ts';
+import {
+  ALL,
+  codeAlert,
+  deliver,
+  following,
+  REPO,
+  repository,
+  sign,
+  WEBHOOK_SECRET,
+  workflowRun,
+} from './github.ts';
+
+let ada: Browser;
+let bea: Browser;
+const revisions = new Map<Browser, number>();
+const save = async (b: Browser, config: unknown) => {
+  const res = await b.go('/api/my/page', {
+    method: 'PUT',
+    headers: { ...(await ours(b)), 'If-Match': `"${revisions.get(b) ?? 0}"` },
+    body: JSON.stringify(config),
+  });
+  expect(res.status).toBe(200);
+  revisions.set(b, ((await res.json()) as { revision: number }).revision);
+};
+const stubOf = async (slug: string) => {
+  const id = await pageIdBySlug(env.DB, slug);
+  if (!id) throw new Error(`falta ${slug}`);
+  return pageStub(env, id);
+};
+/** Lo guardado de verdad en el Durable Object, sin pasar por ninguna proyección. */
+const stored = async (slug: string): Promise<string> =>
+  runInDurableObject(await stubOf(slug), (_, state) =>
+    state.storage.sql.exec("SELECT 1 FROM sqlite_master WHERE name = 'history'").toArray().length
+      ? JSON.stringify(state.storage.sql.exec('SELECT * FROM history').toArray())
+      : '',
+  );
+const repos = async (b: Browser) =>
+  ((await (await b.go('/api/my/repos')).json()) as { repos: { name: string }[] }).repos;
+const rows = async () =>
+  (await env.DB.prepare('SELECT count(*) AS n FROM github_repos').first<{ n: number }>())?.n;
+
+beforeAll(async () => {
+  ada = await person(41, 'ada');
+  bea = await person(42, 'bea');
+});
+beforeEach(async () => {
+  await env.DB.prepare('DELETE FROM github_repos').run();
+  await save(ada, following('ciudad-ada', { display: ALL }));
+  await save(bea, following('ciudad-bea', { display: ALL }));
+  for (const slug of ['ciudad-ada', 'ciudad-bea']) {
+    await runInDurableObject(await stubOf(slug), (_, state) => {
+      state.storage.sql.exec('DROP TABLE IF EXISTS history');
+    });
+  }
+});
+
+describe('la firma', () => {
+  it('sin secreto configurado, la ruta no existe', async () => {
+    const res = await deliver('ping', {}, { vars: { GITHUB_WEBHOOK_SECRET: undefined } });
+    expect(res.status).toBe(404);
+  });
+
+  it('sin firma, con la de otro secreto o con el cuerpo cambiado: 401 y no entra nada', async () => {
+    const body = JSON.stringify(workflowRun());
+    const good = await sign(body);
+    for (const bad of [
+      '',
+      'sha256=',
+      `sha256=${'0'.repeat(64)}`,
+      good.toUpperCase(),
+      good.replace('sha256', 'sha1'),
+      await sign(body, `${WEBHOOK_SECRET}x`),
+      await sign(`${body} `),
+    ]) {
+      const res = await deliver('workflow_run', body, { headers: { 'X-Hub-Signature-256': bad } });
+      expect(res.status, bad).toBe(401);
+    }
+    expect(await stored('ciudad-ada')).toBe('');
+  });
+
+  it('un cuerpo enorme se corta antes de comprobar nada', async () => {
+    expect((await deliver('workflow_run', 'x'.repeat(512 * 1024 + 1))).status).toBe(413);
+    // Y el tope de siempre sigue en las demás rutas.
+    const res = await ada.go('/api/my/page', { method: 'PUT', body: 'x'.repeat(300 * 1024) });
+    expect(res.status).toBe(413);
+  });
+});
+
+describe('a qué página va', () => {
+  it('a la de la persona dueña del repo, aunque otra ponga ese repo en su config (T1)', async () => {
+    expect((await deliver('workflow_run', workflowRun())).status).toBe(202);
+    expect(await stored('ciudad-ada')).toContain('rama-secreta');
+    expect(await stored('ciudad-bea')).toBe('');
+  });
+
+  it('de una organización, de alguien sin cuenta o sin invitación no se guarda nada', async () => {
+    const before = await rows();
+    for (const body of [
+      { repository: repository(41, { owner: { id: 41, type: 'Organization' } }) },
+      { repository: repository(43) },
+    ]) {
+      expect((await deliver('workflow_run', workflowRun({}, body))).status).toBe(202);
+    }
+    // Invitada, pero sin cuenta todavía.
+    await deliver('workflow_run', workflowRun({}, { repository: repository(44) }), {
+      vars: { INVITED_GITHUB_IDS: '41,42,44' },
+    });
+    // Y si se retira la invitación, dejan de entrar.
+    await deliver('workflow_run', workflowRun({}, { repository: repository(41, { id: 9 }) }), {
+      vars: { INVITED_GITHUB_IDS: '42' },
+    });
+    expect(await rows()).toBe(before);
+  });
+
+  it('un proyecto oculto o de un repo que nadie sigue no guarda nada', async () => {
+    await save(ada, following('ciudad-ada', { project: { visibility: 'hidden' } }));
+    await deliver('workflow_run', workflowRun());
+    expect(await stored('ciudad-ada')).toBe('');
+    await save(ada, following('ciudad-ada'));
+    await deliver('workflow_run', workflowRun({}, { repository: repository(41, { id: 5 }) }));
+    expect(await stored('ciudad-ada')).toBe('');
+  });
+});
+
+describe('lo que se guarda', () => {
+  it('nunca lleva nada fuera de la lista blanca (canarios, T4)', async () => {
+    await deliver('workflow_run', workflowRun());
+    await deliver('code_scanning_alert', codeAlert());
+    const all = await stored('ciudad-ada');
+    for (const shown of ['rama-secreta', 'autora-real', 'fix: mensaje privado', 'high']) {
+      expect(all, shown).toContain(shown);
+    }
+    expect(all).not.toMatch(/CANARY|@/);
+  });
+
+  it('sin activar nada, ni ramas ni mensajes ni autores ni alertas llegan a escribirse', async () => {
+    await save(ada, following('ciudad-ada'));
+    await deliver('workflow_run', workflowRun());
+    await deliver('code_scanning_alert', codeAlert());
+    const all = await stored('ciudad-ada');
+    expect(all).toContain('ci.run');
+    expect(all).not.toMatch(/rama-secreta|aaaa|mensaje|autora|"CI"|security|high/);
+  });
+
+  it('al dejar de enseñar algo, se borra también de lo guardado', async () => {
+    await deliver('workflow_run', workflowRun());
+    await deliver('code_scanning_alert', codeAlert());
+    await save(ada, following('ciudad-ada', { display: { branches: true } }));
+    const all = await stored('ciudad-ada');
+    expect(all).toContain('rama-secreta');
+    expect(all).not.toMatch(/mensaje|autora|security/);
+    // Y al desconectar el repo, todo.
+    await save(ada, following('ciudad-ada', { project: { sources: [] } }));
+    expect(await stored('ciudad-ada')).toBe('[]');
+  });
+
+  it('un repo que GitHub dice que es privado necesita permiso, diga lo que diga la config (T16)', async () => {
+    const body = { repository: repository(41, { private: true }) };
+    await deliver('workflow_run', workflowRun({}, body));
+    expect(await stored('ciudad-ada')).toBe('');
+    await save(ada, following('ciudad-ada', { source: { privateOptIn: true } }));
+    await deliver('workflow_run', workflowRun({}, body));
+    expect(await stored('ciudad-ada')).toContain('ci.run');
+  });
+
+  it('de un PR desde una copia ajena solo se sabe si ha ido bien o mal', async () => {
+    await deliver('workflow_run', workflowRun({ head_repository: { id: 1 } }));
+    const all = await stored('ciudad-ada');
+    expect(all).toContain('success');
+    expect(all).not.toMatch(/rama|mensaje|autora|aaaa|"CI"/);
+  });
+
+  it('el mismo aviso dos veces cuenta una', async () => {
+    const twice = workflowRun();
+    await deliver('workflow_run', twice);
+    const once = await stored('ciudad-ada');
+    await deliver('workflow_run', twice);
+    expect(await stored('ciudad-ada')).toBe(once);
+  });
+
+  it('lo que no tiene la forma esperada se ignora sin escribirlo en el registro', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const bad of [
+      '{roto',
+      'null',
+      workflowRun({ id: { CANARY: 1 } }),
+      workflowRun({ updated_at: 'CANARY-ayer' }),
+      workflowRun({ head_sha: 'CANARY-sha' }),
+      { ...workflowRun(), installation: null },
+    ]) {
+      expect((await deliver('workflow_run', bad)).status).toBe(202);
+    }
+    expect(await stored('ciudad-ada')).toBe('');
+    expect(log).toHaveBeenCalledTimes(6);
+    expect(JSON.stringify(log.mock.calls)).not.toContain('CANARY');
+    log.mockRestore();
+  });
+
+  it('los avisos que no interesan se reciben y ya está', async () => {
+    for (const event of ['ping', 'push', 'constructor', '']) {
+      expect((await deliver(event, workflowRun())).status, event).toBe(202);
+    }
+    expect(await stored('ciudad-ada')).toBe('');
+  });
+});
+
+describe('los repos que se pueden conectar', () => {
+  const installation = (action: string, extra: object = {}, owner = 41) => ({
+    action,
+    installation: { id: 55, account: { id: owner, type: 'User', login: 'CANARY' } },
+    ...extra,
+  });
+  const list = [
+    { id: 11, name: 'zeta', private: true },
+    { id: 12, name: 'Alfa', private: false },
+  ];
+
+  it('aparecen al instalar la App, solo para su dueña, y se van al quitarla', async () => {
+    await deliver('workflow_run', workflowRun());
+    await deliver('installation', installation('created', { repositories: list }));
+    expect(await repos(ada)).toMatchObject([
+      { name: 'Alfa' },
+      { name: 'tienda' },
+      { name: 'zeta' },
+    ]);
+    expect((await repos(bea)).map((r) => r.name)).not.toContain('zeta');
+    // Otra persona no puede hacer que desaparezcan.
+    const removed = { repositories_removed: list };
+    await deliver('installation_repositories', installation('removed', removed, 42));
+    expect(await repos(ada)).toHaveLength(3);
+    await deliver('installation_repositories', installation('removed', removed));
+    expect(await repos(ada)).toMatchObject([{ name: 'tienda' }]);
+    await deliver('installation', installation('deleted'));
+    expect(await repos(ada)).toEqual([]);
+  });
+
+  it('un cambio de nombre o de visibilidad se nota con el siguiente aviso', async () => {
+    const renamed = repository(41, { name: 'tienda-nueva', private: true });
+    await deliver('repository', { ...workflowRun({}, { repository: renamed }), action: 'renamed' });
+    expect(await repos(ada)).toEqual([{ id: REPO, name: 'tienda-nueva', private: true }]);
+    await deliver('repository', { ...workflowRun(), action: 'deleted' });
+    expect(await repos(ada)).toEqual([]);
+  });
+
+  it('sin sesión no se ven, y al borrar la cuenta se borran', async () => {
+    const { Browser: Other } = await import('./browser.ts');
+    expect((await new Other().go('/api/my/repos')).status).toBe(401);
+    await deliver('installation', installation('created', { repositories: list }, 42));
+    expect(await repos(bea)).toHaveLength(2);
+    await bea.go('/api/my/account', { method: 'DELETE', headers: await ours(bea) });
+    const left = await env.DB.prepare(
+      'SELECT count(*) AS n FROM github_repos WHERE github_user_id = 42',
+    ).first('n');
+    expect(left).toBe(0);
+  });
+});
