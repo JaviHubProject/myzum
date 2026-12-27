@@ -413,10 +413,10 @@ main#proyectos {
   }
 }
 
-/* En el móvil el alto es para el dibujo: a qué se dedica, en una línea. El nombre va en el CV. */
+/* En el móvil el alto es para el dibujo: de quién es y a qué se dedica, en dos líneas justas. */
 @media (max-width: 48rem) and (orientation: portrait) {
   .who strong {
-    display: none;
+    font-size: 1rem;
   }
 
   .who span {
@@ -1135,6 +1135,14 @@ main#proyectos {
   -webkit-line-clamp: 5;
 }
 
+/* Tarjetas pequeñas: menos líneas, pero enteras. */
+@media (max-width: 48rem) {
+  .card-text {
+    flex: none;
+    -webkit-line-clamp: 3;
+  }
+}
+
 .plan {
   display: grid;
   flex: 1;
@@ -1579,12 +1587,21 @@ main#proyectos {
     padding: 0 0.5rem;
   }
 
+  /* Siempre en una línea: lo de debajo cuenta con ese alto. */
   .how {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
     justify-content: stretch;
   }
 
   .how > * {
-    flex: 1;
+    flex: 1 1 auto;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .how > button {
+    padding: 0 0.8rem;
   }
 
   .note {
@@ -1651,6 +1668,14 @@ main#proyectos {
 
   .lobby .tip button {
     font-size: 0.95rem;
+  }
+}
+
+/* Móvil bajo: no cabe todo. El nombre está en el CV, y los enlaces del edificio, dentro. */
+@media (max-width: 48rem) and (max-height: 44rem) and (orientation: portrait) {
+  .who strong,
+  .city .chosen .extras {
+    display: none;
   }
 }
 
