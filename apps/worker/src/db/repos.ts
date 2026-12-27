@@ -56,7 +56,9 @@ export async function saveRepos(
          github_user_id = excluded.github_user_id,
          installation_id = excluded.installation_id,
          name = excluded.name,
-         private = excluded.private`,
+         private = excluded.private
+       WHERE (github_user_id, installation_id, name, private) IS NOT
+         (excluded.github_user_id, excluded.installation_id, excluded.name, excluded.private)`,
     )
     .bind(ownerId, installationId, JSON.stringify(repos))
     .run();
@@ -89,19 +91,27 @@ export async function forgetRepos(
     .run();
 }
 
-/** Devuelve qué repos eran, para olvidarlos también en la página. */
-export async function forgetInstallation(
+export async function reposOfInstallation(
   db: D1Database,
   ownerId: number,
   installationId: number,
 ): Promise<number[]> {
   const { results } = await db
-    .prepare(
-      'DELETE FROM github_repos WHERE github_user_id = ? AND installation_id = ? RETURNING repo_id',
-    )
+    .prepare('SELECT repo_id FROM github_repos WHERE github_user_id = ? AND installation_id = ?')
     .bind(ownerId, installationId)
     .all<{ repo_id: number }>();
   return results.map((r) => r.repo_id);
+}
+
+export async function forgetInstallation(
+  db: D1Database,
+  ownerId: number,
+  installationId: number,
+): Promise<void> {
+  await db
+    .prepare('DELETE FROM github_repos WHERE github_user_id = ? AND installation_id = ?')
+    .bind(ownerId, installationId)
+    .run();
 }
 
 /** Los repos que su dueño puede conectar a un proyecto. */

@@ -1,6 +1,6 @@
 # Modelo de amenazas de Myzum
 
-- **Versión:** 0.2 (cierre de M4a, M4b y M3a, antes del MVP). Se actualiza en cada hito que toque una
+- **Versión:** 0.3 (cierre de M6b). Se actualiza en cada hito que toque una
   frontera de confianza.
 - **Método:** STRIDE por componente. Las mitigaciones enlazan con su ADR y con el test o
   el control de CI que las verifica. "Planificado" indica el hito en que se implementa.
@@ -26,23 +26,23 @@ Supuestos:
 
 ## 2. Activos
 
-| Activo                                               | Por qué importa                               |
-| ---------------------------------------------------- | --------------------------------------------- |
-| Datos de cada página (config, eventos, historial)    | Aislamiento entre usuarios                    |
-| Datos que un modo no permite                         | Promesa central del producto                  |
-| Clave privada de la GitHub App y secreto de webhooks | Permiten suplantar a GitHub o leer los repos  |
-| Secreto de sesión y de tickets (HMAC)                | Permiten suplantar al dueño o escalar de modo |
-| Sesiones del dueño                                   | Control total de su página                    |
-| Tokens de enlaces compartidos                        | Dan acceso a modos más permisivos             |
-| Identidad de los visitantes                          | Privacidad (RGPD); nunca IP, UA ni ubicación  |
-| Datos de terceros en eventos (autores de commits)    | Personas sin relación con Myzum               |
-| Cuota del plan gratuito                              | Disponibilidad de todas las páginas           |
-| Integridad del código y de los releases              | Cadena de suministro                          |
+| Activo                                            | Por qué importa                                                 |
+| ------------------------------------------------- | --------------------------------------------------------------- |
+| Datos de cada página (config, eventos, historial) | Aislamiento entre usuarios                                      |
+| Datos que un modo no permite                      | Promesa central del producto                                    |
+| Secreto de webhooks y de la GitHub App            | Permiten suplantar a GitHub o hacerse pasar por Myzum al entrar |
+| Sesiones del dueño                                | Control total de su página                                      |
+| Códigos de invitado                               | Enseñan eventos reales                                          |
+| Identidad de los visitantes                       | Privacidad (RGPD); nunca IP, UA ni ubicación                    |
+| Datos de terceros en eventos (autores de commits) | Personas sin relación con Myzum                                 |
+| Cuota del plan gratuito                           | Disponibilidad de todas las páginas                             |
+| Sesión de Cloudflare del equipo que despliega     | Permite cambiar la web y la plataforma                          |
+| Integridad del código y de los releases           | Cadena de suministro                                            |
 
 ## 3. Actores
 
 - **Visitante anónimo**: cualquiera con la URL pública.
-- **Visitante con enlace**: tiene un token y por tanto otro modo.
+- **Visitante con código**: ve eventos reales, en el modo que le ha dado su dueño.
 - **Usuario malicioso registrado**: dueño de su propia página que intenta llegar a la de
   otro.
 - **Atacante de red o de terceros**: falsifica webhooks, hace replay, roba tokens de
@@ -58,12 +58,13 @@ Supuestos:
      │
      ├─(2) HTTPS HTML, /api, /auth ─▶ Worker ─(4)─▶ D1 (índice global)
      │                                  │
-     └─(3) WSS /ws?ticket ─────────────┐│(5)
+     └─(3) WSS /api/p/:slug/live ──────┐│(5)
                                        ▼▼
                                      PageDO (uno por página, SQLite propio)
                                        ▲
  GitHub ─(6) POST /webhooks ─▶ Worker (HMAC) ─┘
- Worker ─(7) API GitHub (JWT de app → token de instalación de 1 h)
+ Worker ─(7) GitHub, solo al entrar (OAuth → /user). Sin clave privada ni tokens de instalación
+ Equipo del dueño ─(9) editor en 127.0.0.1, servicio que despliega (ADR 0032, 0033, 0038)
  CI ─(8) GitHub Actions → release firmado (SBOM + procedencia SLSA)
 ```
 
@@ -71,68 +72,69 @@ Supuestos:
 
 ### 5.1 Multi-tenant (fronteras 2, 4, 5)
 
-| ID  | STRIDE | Amenaza                                                             | Mitigación                                                                                                  | Verificación                                  |
-| --- | ------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| T1  | I, T   | Un dueño lee o modifica la página de otro cambiando un id en la URL | El `pageId` sale siempre de la sesión; los DOs son independientes (ADR 0001)                                | Tests de aislamiento A↔B por endpoint (M2/M6) |
-| T2  | E      | IDOR en enlaces compartidos (revocar o listar los de otro)          | Las operaciones con enlaces filtran por el `page_id` de la sesión                                           | Tests de aislamiento (M5)                     |
-| T3  | I      | Adivinar el `pageId` para direccionar un DO                         | 128 bits aleatorios (sin fecha ni orden); los DOs no se exponen directamente: solo el Worker los direcciona | Revisión de rutas (M2)                        |
+| ID  | STRIDE | Amenaza                                                             | Mitigación                                                                                                  | Verificación                    |
+| --- | ------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| T1  | I, T   | Un dueño lee o modifica la página de otro cambiando un id en la URL | El `pageId` sale siempre de la sesión; los DOs son independientes (ADR 0001)                                | `owner.test.ts`, `live.test.ts` |
+| T2  | E      | IDOR en los códigos de invitado (anular o listar los de otro)       | Viven en el `PageDO` de la página de la sesión: el id de un código ajeno no existe ahí (ADR 0035)           | `live.test.ts`                  |
+| T3  | I      | Adivinar el `pageId` para direccionar un DO                         | 128 bits aleatorios (sin fecha ni orden); los DOs no se exponen directamente: solo el Worker los direcciona | Revisión de rutas (M2)          |
 
 ### 5.2 Modos de privacidad y redacción (frontera 3)
 
-| ID  | STRIDE | Amenaza                                                         | Mitigación                                                                                             | Verificación                             |
-| --- | ------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| T4  | I      | Un campo prohibido llega al cliente en modo seguro o simulación | Proyección de lista blanca + esquema `.strict()` por modo, en servidor (ADR 0002)                      | Tests de canarios con fast-check (M3)    |
-| T5  | E      | El visitante se cambia de modo manipulando el cliente           | El modo va en un ticket HMAC y en el attachment del socket; el cliente no lo elige                     | Test: ticket alterado → 401 (M5)         |
-| T6  | I      | Un campo nuevo de GitHub o de un conector se filtra             | La lista blanca está en el extractor y en la proyección; lo no listado se descarta (ADR 0003, 0011)    | Tests con payloads con campos extra (M6) |
-| T7  | I      | La cache pública sirve la respuesta de un modo a otro           | La clave de cache incluye el modo; las respuestas con enlace llevan `Cache-Control: private, no-store` | Test de cabeceras (M5)                   |
+| ID  | STRIDE | Amenaza                                                         | Mitigación                                                                                                                     | Verificación                                                  |
+| --- | ------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| T4  | I      | Un campo prohibido llega al cliente en modo seguro o simulación | Proyección de lista blanca + esquema `.strict()` por modo, en servidor (ADR 0002)                                              | Canarios con fast-check en `history.test.ts` y `live.test.ts` |
+| T5  | E      | El visitante se cambia de modo manipulando el cliente           | El modo lo tiene guardado el código, en el servidor, y el socket lo lleva en su `attachment`; el cliente no lo dice (ADR 0035) | `live.test.ts`                                                |
+| T6  | I      | Un campo nuevo de GitHub o de un conector se filtra             | La lista blanca está en el extractor y en la proyección; lo no listado se descarta (ADR 0003, 0011)                            | `webhook.test.ts`, con campos de más                          |
+| T7  | I      | La cache pública sirve la respuesta de un modo a otro           | La página pública es igual para todos; lo real solo sale por `/api/p/:slug/live`, con `no-store`                               | `live.test.ts`                                                |
 
 ### 5.3 Side channels de la simulación y del modo seguro
 
-| ID  | STRIDE | Amenaza                                                                 | Mitigación                                                                                             | Verificación                                                       |
-| --- | ------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| T8  | I      | El ritmo de los eventos simulados revela actividad real                 | El simulador corre en el cliente, con semilla aleatoria por carga; el servidor no participa (ADR 0005) | Lint: el worker no importa el simulador; 0 frames en `ingest` (M5) |
-| T9  | I      | La respuesta de configuración en simulación varía con la actividad real | Sin `project_state`, recuentos ni marcas de tiempo de actividad; ETag solo depende de la config        | Test: respuesta idéntica con y sin eventos (M3)                    |
-| T10 | I      | En modo seguro, la hora de llegada revela la hora exacta del evento     | Marcas redondeadas a la hora + entrega por lotes con jitter de 30–120 s                                | Test de la ventana de entrega (M3)                                 |
+| ID  | STRIDE | Amenaza                                                                 | Mitigación                                                                                             | Verificación                                                                 |
+| --- | ------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| T8  | I      | El ritmo de los eventos simulados revela actividad real                 | El simulador corre en el cliente, con semilla aleatoria por carga; el servidor no participa (ADR 0005) | Lint: el worker no importa el simulador. Sin código no se abre ningún socket |
+| T9  | I      | La respuesta de configuración en simulación varía con la actividad real | Sin `project_state`, recuentos ni marcas de tiempo de actividad                                        | `webhook.test.ts`: la misma respuesta antes y después de un evento           |
+| T10 | I      | En modo seguro, la hora de llegada revela la hora exacta del evento     | Hora redondeada y entrega de todo junto entre 60 y 322 s después, al azar (ADR 0034)                   | `history.test.ts`, `live.test.ts`                                            |
 
 ### 5.4 Webhooks (frontera 6)
 
-| ID  | STRIDE | Amenaza                                                             | Mitigación                                                                                                   | Verificación                                   |
-| --- | ------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
-| T11 | S      | Webhook falsificado                                                 | HMAC-SHA256 (`X-Hub-Signature-256`) verificado en tiempo constante sobre los bytes crudos                    | Tests de firma válida, inválida y ausente (M6) |
-| T12 | S, T   | Replay de una entrega válida antigua                                | Deduplicación por `X-GitHub-Delivery` en el DO + descarte de eventos de más de 72 h                          | Test de replay (M6)                            |
-| T13 | D      | Payload enorme o costoso que agota los 10 ms de CPU                 | Límite de 512 KB, tipos no suscritos descartados antes de parsear, extracción antes de zod (ADR 0011)        | Test de CPU con los fixtures más grandes (M6)  |
-| T14 | E      | Confusión de instalación: un usuario vincula la instalación de otro | El `installation_id` del callback se comprueba con un JWT de la app: `account.id` = `github_id` de la sesión | Test con id ajeno (M6)                         |
+| ID  | STRIDE | Amenaza                                                      | Mitigación                                                                                                                                            | Verificación                         |
+| --- | ------ | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| T11 | S      | Webhook falsificado                                          | HMAC-SHA256 (`X-Hub-Signature-256`) verificado en tiempo constante sobre los bytes crudos                                                             | `webhook.test.ts`                    |
+| T12 | S, T   | Replay de una entrega válida antigua                         | La entrega repetida escribe lo mismo sobre la misma fila: la clave sale de lo que GitHub ha firmado. Lo de hace más de 30 días se descarta (ADR 0034) | `history.test.ts`, `webhook.test.ts` |
+| T13 | D      | Payload enorme o costoso que agota los 10 ms de CPU          | Límite de 512 KB, tipos no suscritos descartados antes de parsear, extracción antes de zod (ADR 0011)                                                 | `webhook.test.ts`                    |
+| T14 | E      | Confusión de instalación: alguien recibe los eventos de otro | El evento busca a su dueño por el id de GitHub del propietario del repo, que viene firmado. Lo que diga una config no cuenta (ADR 0034)               | `webhook.test.ts`, con ids ajenos    |
 
 ### 5.5 GitHub App: mínimo privilegio (frontera 7)
 
 **Decisión de mínimo privilegio (ADR 0007).** La app **no pide `Contents: read`**, aunque
 sin él GitHub no envía los eventos `push` ni `release`. Ese permiso permitiría descargar
 el código de todos los repos donde está instalada. Una filtración de la clave privada se
-convertiría en una filtración de código de todos los usuarios. La actividad se obtiene de
-`workflow_run` y `check_suite`, y las releases de la API pública.
+convertiría en una filtración de código de todos los usuarios. Desde M6b, además, Myzum no usa esa
+clave: todo llega por webhooks firmados. La actividad se obtiene de
+`workflow_run` y `check_suite`, y las releases, del workflow que diga su dueño.
 
-| ID  | STRIDE | Amenaza                              | Mitigación                                                                                                      | Verificación                                |
-| --- | ------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| T15 | I, E   | Robo de la clave privada de la app   | Permisos de solo lectura sin `Contents`; clave solo como secret de Cloudflare; rotación documentada             | App Manifest versionado y revisado en PR    |
-| T16 | I      | Repos privados expuestos por defecto | Solo repos públicos por defecto; los privados son opt-in, sin nombre real ni archivos                           | Tests de proyección con repos privados (M3) |
-| T17 | I      | Robo de tokens OAuth de usuario      | No se guardan: se usan para leer `/user` y se descartan. Los tokens de instalación duran 1 h y viven en memoria | Revisión de código (M6)                     |
+| ID  | STRIDE | Amenaza                              | Mitigación                                                                                                                   | Verificación                         |
+| --- | ------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| T15 | I, E   | Robo de la clave privada de la app   | Myzum no la usa y no la guarda: el asistente la descarta al crear la App (ADR 0038). Permisos de solo lectura sin `Contents` | `platform.test.ts`                   |
+| T16 | I      | Repos privados expuestos por defecto | Solo repos públicos por defecto; los privados son opt-in, sin nombre real ni archivos                                        | `history.test.ts`, `webhook.test.ts` |
+| T17 | I      | Robo de tokens OAuth de usuario      | No se guardan: se usan para leer `/user` y se revocan. No hay tokens de instalación                                          | `auth.test.ts`                       |
 
 ### 5.6 OAuth y sesiones (frontera 2)
 
 | ID  | STRIDE | Amenaza                             | Mitigación                                                                                 | Verificación                                                      |
 | --- | ------ | ----------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| T18 | S      | CSRF en el login OAuth (login CSRF) | `state` aleatorio ligado a una cookie de corta vida + PKCE                                 | Test de `state` inválido (M6)                                     |
-| T19 | T      | CSRF en acciones del dueño          | Cookie `__Host-` SameSite=Lax + token sincronizador en cabecera + comprobación de `Origin` | Tests sin token o con `Origin` ajeno (M6)                         |
+| T18 | S      | CSRF en el login OAuth (login CSRF) | `state` aleatorio ligado a una cookie de corta vida + PKCE                                 | `auth.test.ts`                                                    |
+| T19 | T      | CSRF en acciones del dueño          | Cookie `__Host-` SameSite=Strict + token en cabecera + comprobación de `Origin` (ADR 0028) | `owner.test.ts`, `neighbours.test.ts`                             |
 | T20 | S      | Robo de sesión por XSS              | Cookie httpOnly y Secure; CSP con Trusted Types; sin sumideros de HTML (ADR 0010)          | ESLint + `test:e2e` en la CI: cualquier violación de la CSP falla |
-| T21 | S      | Fuerza bruta o fijación de sesión   | Tokens de 256 bits guardados como hash; rotación al hacer login; caducidad de 7 días       | Tests (M6)                                                        |
+| T21 | S      | Fuerza bruta o fijación de sesión   | Tokens de 256 bits guardados como hash; rotación al hacer login; caducidad de 7 días       | `auth.test.ts`                                                    |
 
 ### 5.7 Enlaces compartidos
 
-| ID  | STRIDE | Amenaza                                 | Mitigación                                                                                     | Verificación                                       |
-| --- | ------ | --------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| T22 | I      | El token se filtra por logs o `Referer` | Token en el fragmento `#k=`, intercambio por POST, `Referrer-Policy: no-referrer` (ADR 0004)   | Test: ninguna URL del servidor lleva el token (M5) |
-| T23 | E      | Uso tras revocación o caducidad         | Se comprueba en cada intercambio de ticket; al revocar, el DO cierra los sockets de ese enlace | Tests (M5)                                         |
-| T24 | I      | Volcado de D1 con los tokens            | Solo se guarda el SHA-256 de tokens de 256 bits                                                | Revisión del esquema (M5)                          |
+| ID  | STRIDE | Amenaza                                  | Mitigación                                                                                                                                        | Verificación                     |
+| --- | ------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| T22 | I      | El código se filtra por logs o `Referer` | Va en el fragmento `#k=`, y al servidor llega en el cuerpo o en `Sec-WebSocket-Protocol`, nunca en la dirección (ADR 0004, 0035)                  | `live.test.ts`, `journey.e2e.ts` |
+| T23 | E      | Uso tras revocación o caducidad          | Se comprueba en cada petición; al anular, el DO corta sus sockets. Al caducar dejan de recibir en el momento y se cierran con la siguiente alarma | `live.test.ts`, `journey.e2e.ts` |
+| T24 | I      | Volcado de la base con los códigos       | Solo se guarda el SHA-256 de tokens de 256 bits                                                                                                   | `live.test.ts`                   |
 
 ### 5.8 Presencia de visitantes
 
@@ -140,26 +142,26 @@ convertiría en una filtración de código de todos los usuarios. La actividad s
 | --- | ------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | T25 | S      | Un visitante se hace pasar por el dueño o por un verificado | Nombres libres marcados "no verificado"; NFKC + skeleton TR39 contra el dueño y los verificados           | Tests de confusables (Fase 1.5)        |
 | T26 | T      | Inyección o Trojan Source en el nombre                      | Sin caracteres de control ni bidi, longitud máxima, filtro de palabras; se muestra solo con `textContent` | Tests de saneado (Fase 1.5)            |
-| T27 | I      | Rastreo de visitantes (IP, UA, ubicación)                   | Nunca se guardan ni se emiten. El rate limiting usa un hash de la IP en memoria con sal diaria            | Test: frames sin esos campos (M7)      |
-| T28 | D      | Inundación de emotes o de conexiones                        | Token bucket por socket, máximo de sockets por página, 20 personajes visibles + "+N"                      | Tests de rate limiting (M7)            |
+| T27 | I      | Rastreo de visitantes (IP, UA, ubicación)                   | Nunca se guardan ni se emiten. Los límites usan un resumen de la IP con un secreto y el día (ADR 0037)    | `neighbours.test.ts`                   |
+| T28 | D      | Inundación de emotes o de conexiones                        | Límites por red y minuto, y un máximo de sockets por código y por página. Sin emotes hasta M7             | `live.test.ts`, `neighbours.test.ts`   |
 | T29 | I      | Visitantes falsos en simulación que aparenten tráfico real  | El simulador no genera visitantes y todo lo inventado lleva su aviso a la vista                           | `packages/simulator/test` y `test:e2e` |
 | T50 | S      | Alguien toma por real la actividad inventada                | Aviso siempre a la vista, también en pantallas pequeñas, y junto al registro; al salir no queda nada      | `test:e2e`                             |
 
 ### 5.9 Contenido de usuario
 
-| ID  | STRIDE | Amenaza                               | Mitigación                                                                         | Verificación                                  |
-| --- | ------ | ------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------- |
-| T30 | T      | XSS almacenado en textos de la página | Validación zod con longitudes; renderizado con `textContent`; CSP + Trusted Types  | ESLint + tests de `h()` + `test:e2e` en la CI |
-| T31 | T      | XSS mediante un logo SVG              | Solo PNG o WebP de menos de 256 KB, validados por magic bytes; `nosniff`           | Tests de subida (Fase 1.5)                    |
-| T32 | T, D   | YAML malicioso (bomba de alias, tags) | Parser `yaml` sin tags personalizados, límite de alias y de tamaño, validación zod | Tests de import (Fase 1.5)                    |
-| T33 | R      | Página con contenido abusivo          | Reportar página, desactivación por admin y registro de la acción                   | Tests de moderación (Fase 1.5)                |
+| ID  | STRIDE | Amenaza                               | Mitigación                                                                                                                                    | Verificación                                  |
+| --- | ------ | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| T30 | T      | XSS almacenado en textos de la página | Validación zod con longitudes; renderizado con `textContent`; CSP + Trusted Types                                                             | ESLint + tests de `h()` + `test:e2e` en la CI |
+| T31 | T      | XSS mediante un logo SVG              | Solo PNG o WebP de menos de 256 KB, validados por magic bytes; `nosniff`                                                                      | Tests de subida (Fase 1.5)                    |
+| T32 | T, D   | YAML malicioso (bomba de alias, tags) | Parser `yaml` sin tags personalizados, límite de alias y de tamaño, validación zod                                                            | Tests de import (Fase 1.5)                    |
+| T33 | R      | Página con contenido abusivo          | Denuncia por motivos, retirada por quien opera la instancia y registro de quién y cuándo. Borrar la cuenta y volver no la devuelve (ADR 0037) | `neighbours.test.ts`, `journey.e2e.ts`        |
 
 ### 5.10 Disponibilidad y límites del plan gratuito
 
-| ID  | STRIDE | Amenaza                                                 | Mitigación                                                                                                                                                        | Verificación                       |
-| --- | ------ | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| T34 | D      | Una página popular agota las 100.000 peticiones diarias | `/assets/*` sin Worker (el HTML sí pasa por él: dos peticiones por visita, ADR 0025); contadores por DO; degradación a snapshot con caché; recepción desactivable | docs/limites-plan-gratuito.md (M8) |
-| T35 | D      | Agotar las escrituras de D1                             | Las visitas nunca escriben en D1                                                                                                                                  | Revisión (M2)                      |
+| ID  | STRIDE | Amenaza                                                 | Mitigación                                                                                                                                                                        | Verificación                                             |
+| --- | ------ | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| T34 | D      | Una página popular agota las 100.000 peticiones diarias | `/assets/*` sin Worker (el HTML sí pasa por él: dos peticiones por visita, ADR 0025), límites por red y minuto, y consulta espaciada si no hay socket                             | `docs/limites-plan-gratuito.md`                          |
+| T35 | D      | Agotar las escrituras de D1 y de los DO                 | Las visitas no escriben, salvo una denuncia, con tope. Cada página tiene un tope diario de avisos, guardados, CV y códigos, y lo que provoca un desconocido, uno menor (ADR 0037) | `neighbours.test.ts`, `owner.test.ts`, `webhook.test.ts` |
 
 ### 5.11 Cadena de suministro (frontera 8)
 
@@ -190,21 +192,51 @@ convertiría en una filtración de código de todos los usuarios. La actividad s
 | T43 | S      | Un enlace dice "GitHub" y lleva a otro sitio (phishing con el aval de Myzum) | El texto lo pone Myzum; los servicios con nombre exigen su dominio y los demás lo enseñan; acentos en punycode            | `links.test.ts`                |
 | T44 | I      | La web de destino sabe desde qué página se llega                             | `rel="noopener noreferrer"` y `Referrer-Policy: no-referrer`                                                              | `web.test.ts`                  |
 
+### 5.14 Archivos subidos (ADR 0036)
+
+| ID  | STRIDE | Amenaza                                                       | Mitigación                                                                                                                                                          | Verificación                   |
+| --- | ------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| T51 | T, E   | Un PDF malicioso ataca a quien lo descarga o al servidor      | El PDF no se sube: el navegador de su dueño lo pinta, y al servidor llegan imágenes JPEG y palabras, que se validan y se limpian. El que se descarga lo monta Myzum | `cv.test.ts`                   |
+| T52 | T      | Un PDF malicioso ataca el editor de su dueño                  | pdf.js sin `eval` ni fuentes de fuera y con la CSP del ADR 0010. Corre en el hilo de la página: riesgo aceptado en el ADR 0036                                      | `test:e2e`                     |
+| T53 | I      | El CV lleva datos tapados, metadatos o un teléfono sin querer | Antes de subirlo se enseña el texto que se podrá copiar y se avisa de correos y teléfonos; los metadatos de las imágenes se quitan                                  | `cv.test.ts`, `journey.e2e.ts` |
+
+### 5.15 Direcciones y vecinos (ADR 0037)
+
+| ID  | STRIDE | Amenaza                                                           | Mitigación                                                          | Verificación         |
+| --- | ------ | ----------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------- |
+| T54 | S      | Alguien coge la dirección que otro ha dejado y hereda sus enlaces | Se guarda 90 días para quien la dejó                                | `owner.test.ts`      |
+| T55 | I      | Una página sale en Explorar sin que su dueño quiera               | Solo si lo pide; un guardado viejo que llega tarde no lo cambia     | `neighbours.test.ts` |
+| T56 | T      | Se modera una página equivocada                                   | La orden lleva una marca de la que se ha visto; si no coincide, 409 | `neighbours.test.ts` |
+
+### 5.16 El equipo de quien publica (frontera 9)
+
+| ID  | STRIDE | Amenaza                                                                          | Mitigación                                                                                                              | Verificación                       |
+| --- | ------ | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| T57 | T, I   | Una web ajena usa el editor local a través del navegador (CSRF, _DNS rebinding_) | Solo escucha en `127.0.0.1`; `Host` exacto, `Origin` y token por arranque (ADR 0032)                                    | `edit.test.ts`, `platform.test.ts` |
+| T58 | T, E   | Código malicioso en `main` se instala solo en ese equipo                         | Solo commits fusionados en GitHub, firmados, con la CI en verde para ese commit y sin reescribir la historia (ADR 0033) | `auto.test.ts`                     |
+| T59 | I      | Las claves de la GitHub App se filtran al ponerla en marcha                      | Van de GitHub a Cloudflare sin pasar por disco, argumentos ni errores; la clave privada se descarta (ADR 0038)          | `platform.test.ts`                 |
+| T60 | S      | Una web ajena cuela su propia App en la plataforma                               | `state` aleatorio, de un solo uso y de una hora                                                                         | `platform.test.ts`                 |
+
 ## 6. Riesgos residuales aceptados
 
 1. **Modo seguro, ritmo agregado.** Las ventanas con jitter ocultan la hora exacta, pero no
    el hecho de que "hubo actividad hoy". Quien necesite ocultarlo debe usar la simulación.
-2. **Simulación con recepción activa.** Los frames de presencia comparten DO con `ingest()`
-   y su latencia podría variar en milisegundos mientras se procesa un webhook. Se considera
-   inexplotable en la práctica; el dueño puede desactivar la recepción en simulación.
-3. **Enlace reenviado.** Un enlace compartido sigue funcionando para quien lo reciba hasta
+2. **La cuota gratuita es de la cuenta de Cloudflare entera.** El sitio personal y la plataforma comparten las
+   100.000 peticiones diarias: quien inunde una tumba las dos hasta las 00:00 UTC. Separarlas pide otra
+   cuenta.
+3. **Código reenviado.** Un código sigue funcionando para quien lo reciba hasta
    que caduca o se revoca. Es inherente a los enlaces sin cuenta.
 4. **Sin `Contents`.** Los repos sin GitHub Actions no muestran actividad de commits.
 5. **Rate limiting aproximado.** Los límites por IP son por ubicación de Cloudflare, no
    globales. Los límites estrictos se aplican por DO.
 6. **`/assets/*` responde en cualquier host** que apunte al Worker. Son los mismos archivos
    públicos del repositorio (ADR 0025).
-7. **En el sitio personal, el HTML dice qué páginas existen.** Son todas del mismo dueño y todas
+7. **Una cuenta que abuse a propósito** (borrarse y volver, o poner y quitar repos sin parar) puede agotar las
+   escrituras gratuitas del día. Lo publicado se sigue
+   viendo. Por eso el registro no viene abierto (ADR 0037).
+8. **Quien consiga fusionar en `main` ejecuta código en el equipo que publica**, con su sesión de
+   Cloudflare (ADR 0033, 0038).
+9. **En el sitio personal, el HTML dice qué páginas existen.** Son todas del mismo dueño y todas
    públicas (ADR 0027).
 
 ## 7. Cuándo revisar este documento

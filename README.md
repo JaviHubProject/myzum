@@ -23,31 +23,34 @@ _Datos de ejemplo. Los muebles y los personajes son de [Kenney](https://kenney.n
 
 ## Estado
 
-**Ya se puede usar para publicar tu portfolio:** la ciudad, las oficinas en 3D, las tarjetas, el
-modo texto y la simulación funcionan, y se despliega gratis con un comando. Los eventos reales de
-GitHub, el login y las visitas en directo todavía no están: llegan con M5, M6 y M7.
+Se puede usar de dos formas, las dos gratis en tu propia cuenta de Cloudflare:
 
-| Hito | Contenido                                                                       | Estado                                    |
-| ---- | ------------------------------------------------------------------------------- | ----------------------------------------- |
-| M1   | `shared` (esquemas) y `engine/core` (rejilla, A\*, máquina de estados, presets) | Hecho                                     |
-| M2   | Worker, D1 y `PageDO`, con cabeceras de seguridad y CSP                         | Hecho                                     |
-| M3   | Proyecciones por modo, simulador y tests de canarios                            | A medias: simulación hecha                |
-| M4   | Hub, oficina web-app, panel Lens, modo texto, i18n, filtro pixel                | A medias: falta el panel Lens y el filtro |
-| M5   | WebSockets, tickets, enlaces compartidos y "ver como visitante"                 | Pendiente                                 |
-| M6   | Login con GitHub, GitHub App, webhooks y sincronización inicial                 | Pendiente                                 |
-| M7   | Recepción básica (visitantes anónimos y emotes)                                 | Pendiente                                 |
-| M8   | Presupuesto de rendimiento, releases (SBOM y SLSA) y docs                       | Pendiente                                 |
+- **Tu portfolio**, sin base de datos: la ciudad, las oficinas en 3D, tu CV y una actividad simulada que
+  se presenta como tal.
+- **La plataforma**, para ti y para quien invites: cada persona entra con GitHub, monta su ciudad con un
+  editor visual, conecta sus repositorios y reparte **códigos de invitado** para que se vean sus eventos
+  reales en directo.
 
-Después: Fase 1.5 (editor visual, YAML, export y borrado de cuenta, nombres de
-visitante) y la hoja de ruta de las Fases 2 a 4.
+| Hito   | Contenido                                                                              | Estado               |
+| ------ | -------------------------------------------------------------------------------------- | -------------------- |
+| M1, M2 | Esquemas, motor, Worker, D1 y `PageDO`, con CSP y cabeceras de seguridad               | Hecho                |
+| M3, M4 | Proyecciones por modo, canarios, simulador, ciudad, oficinas, modo texto y dos idiomas | Hecho, sin el filtro |
+| M5, M6 | Login, editor, GitHub App, webhooks firmados, códigos de invitado y WebSockets         | Hecho                |
+| M7a    | Explorar otras ciudades, denuncias, moderación, privacidad y límites                   | Hecho                |
+| M7     | Ver a otros visitantes y emotes                                                        | Pendiente            |
+| M8     | Presupuesto de rendimiento y releases firmadas (SBOM y SLSA)                           | Pendiente            |
+
+"Hecho" quiere decir probado: más de 700 tests, unos 40 de ellos en un Chrome de verdad con un GitHub
+simulado. La plataforma todavía no se ha estrenado con una cuenta de GitHub real. Lo que falta y lo que se ha aceptado como riesgo está en [docs/DEUDA.md](docs/DEUDA.md) y en el
+[modelo de amenazas](THREAT_MODEL.md).
 
 ## Modos de visitante
 
-| Modo           | Qué ve quien visita                                                                                                                    |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| **Completo**   | Eventos reales en directo, con lo que el dueño decida mostrar.                                                                         |
-| **Seguro**     | Eventos reales, pero el **servidor** elimina lo relacionado con seguridad y los datos sensibles; los agentes hacen acciones genéricas. |
-| **Simulación** | El entorno completo con eventos **sintéticos generados en tu navegador**. Ningún dato real sale del servidor.                          |
+| Modo           | Qué ve quien visita                                                                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Completo**   | Con un código: eventos reales en directo, con lo que el dueño decida mostrar.                                                                         |
+| **Seguro**     | Con un código: eventos reales, pero el **servidor** elimina lo relacionado con seguridad y los datos sensibles; los agentes hacen acciones genéricas. |
+| **Simulación** | Sin código: el entorno completo con eventos **sintéticos generados en tu navegador**. Ningún dato real sale del servidor.                             |
 
 Un distintivo siempre visible indica el modo. La actividad simulada nunca se presenta como
 real.
@@ -61,7 +64,7 @@ real.
 Navegador ──┤ Static assets (hub, oficinas, modelos)    │
    │        │                                           │
    ├─HTTPS──┤ Worker (Hono) ── D1: índice global        │
-   │        │      │           (cuentas, slugs, enlaces)│
+   │        │      │           (cuentas, slugs, repos) │
    └─WSS────┤      ▼                                    │
             │  PageDO × página (SQLite propio):         │
             │  config · eventos · redacción por modo ·  │
@@ -149,6 +152,15 @@ Si la cuenta es nueva, entra antes una vez en Cloudflare → Workers & Pages par
 subdominio. Queda en `https://myzum-portfolio.<tu-subdominio>.workers.dev`. Para cambiar algo, edita el archivo y
 repite `pnpm site:deploy`. Con `pnpm site:deploy --dry-run` se comprueba todo sin subir nada.
 
+## Poner en marcha la plataforma
+
+Con el servicio de arriba, abre <http://localhost:8788/plataforma>. Son dos botones: uno crea la base de
+datos y el Worker en tu cuenta de Cloudflare, y el otro te lleva a GitHub con la App ya rellena. Las claves
+pasan de GitHub a Cloudflare sin tocar el disco ([ADR 0038](docs/adr/0038-puesta-en-marcha.md)). Ahí mismo
+eliges quién puede crear su ciudad.
+
+Queda en `https://myzum.<tu-subdominio>.workers.dev`. Tu portfolio sigue donde estaba.
+
 ## Seguridad y privacidad
 
 Son parte del producto, no un añadido:
@@ -165,8 +177,7 @@ Son parte del producto, no un añadido:
 - **Web endurecida**: CSP estricta con Trusted Types, sin `innerHTML`; cookies
   `__Host-` httpOnly, Secure y SameSite; protección CSRF.
 - **Cadena de suministro**: pnpm con espera mínima de 7 días y builds en lista blanca,
-  Actions fijadas por SHA, gitleaks, CodeQL, zizmor, Dependabot, Scorecard, y releases con
-  SBOM y procedencia SLSA.
+  Actions fijadas por SHA, gitleaks, CodeQL, zizmor, Dependabot y Scorecard.
 
 Más detalle en [SECURITY.md](SECURITY.md) y [THREAT_MODEL.md](THREAT_MODEL.md).
 
@@ -174,8 +185,7 @@ Este proyecto se desarrolla en un contenedor aislado.
 
 ## Documentación
 
-- [docs/](docs/): configuración, presets, modos, recepción, conectores, assets, límites
-  del plan gratuito y despliegue.
+- [docs/](docs/): decisiones, hoja de ruta, deuda técnica, assets y límites del plan gratuito.
 - [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - [CREDITS.md](CREDITS.md) · [ASSETS_LICENSES.md](ASSETS_LICENSES.md)
 

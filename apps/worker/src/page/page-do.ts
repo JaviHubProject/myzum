@@ -23,7 +23,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * Lo que puede escribir una página al día (ADR 0037). La cuota gratuita de escritura es de todas.
  */
-export const DAILY = { events: 200, saves: 200, cv: 20, invites: 100 } as const;
+export const DAILY = { events: 200, strangers: 40, saves: 200, cv: 20, invites: 100 } as const;
 type Metered = keyof typeof DAILY;
 /** Marca de que quien opera la instancia ha retirado la página. */
 const RETIRED = 'retired';
@@ -124,15 +124,18 @@ export class PageDO extends DurableObject<Env> {
     });
   }
 
-  /** Cambia el CV, o lo quita con `null` (ADR 0036). Falso si aún no hay página. */
-  setCv(sheets: readonly { sheet: CvSheet; jpeg: ArrayBuffer }[] | null): Promise<boolean> {
+  /** Cambia el CV (ADR 0036). Falso si aún no hay página o si hoy ya se ha cambiado demasiado. */
+  setCv(sheets: readonly { sheet: CvSheet; jpeg: ArrayBuffer }[]): Promise<boolean> {
     if (!this.readConfig() || !this.withinDay('cv')) return Promise.resolve(false);
     // Todo o nada: si una hoja no entra, se queda el CV que había.
-    this.ctx.storage.transactionSync(() => {
-      if (sheets) this.#cv.set(sheets);
-      else this.#cv.clear();
-    });
+    this.ctx.storage.transactionSync(() => this.#cv.set(sheets));
     return Promise.resolve(true);
+  }
+
+  /** Quitarlo no tiene tope: dejar de enseñar algo tiene que poder hacerse siempre. */
+  clearCv(): Promise<void> {
+    this.ctx.storage.transactionSync(() => this.#cv.clear());
+    return Promise.resolve();
   }
 
   /** Una hoja del CV, o el PDF entero. Sin página publicada no hay CV. */
@@ -168,16 +171,17 @@ export class PageDO extends DurableObject<Env> {
   /**
    * Algo ha pasado en un repo de la persona dueña de esta página (ADR 0034). Lo guarda en los
    * proyectos que lo siguen; si no hay ninguno, no queda nada. Sin `signal`, solo cuenta si el repo
-   * es privado.
+   * es privado. `own`: lo ha provocado alguien con permiso en el repo; lo de los demás tiene un tope
+   * aparte, para que un desconocido no pueda dejar mudo el directo.
    */
-  async ingest(repo: RepoFacts, signal: RepoSignal | null): Promise<void> {
+  async ingest(repo: RepoFacts, signal: RepoSignal | null, own = true): Promise<void> {
     const alarm = await this.ctx.storage.getAlarm();
     const now = Date.now();
     const config = this.readConfig();
     if (config && this.#history.relabel(repo, now)) this.#history.tidy(config, now);
     if (this.retired()) return;
     if (!config || !signal || !config.projects.some((p) => sourceOf(p, repo))) return;
-    if (!this.withinDay('events')) return;
+    if (!this.withinDay(own ? 'events' : 'strangers')) return;
     // El modo seguro se entera a la vez de todo lo que haya pasado mientras tanto (T10).
     const together = alarm !== null && alarm >= now + SAFE_MIN_MS && alarm <= now + SAFE_MAX_MS;
     const safeAt = together ? alarm : now + safeDelay();
@@ -197,6 +201,7 @@ export class PageDO extends DurableObject<Env> {
   override async alarm(): Promise<void> {
     const now = Date.now();
     this.#live.expire(now);
+    this.#invites.purge(now);
     const config = this.readConfig();
     if (config) {
       const since = this.ctx.storage.kv.get<number>(SAFE_SENT) ?? 0;

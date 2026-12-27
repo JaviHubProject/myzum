@@ -8,6 +8,7 @@ import {
   forgetRepos,
   pageOfGithub,
   pageOfOwner,
+  reposOfInstallation,
   saveRepos,
 } from '../db/repos.ts';
 import { pageStub } from '../page/page-stub.ts';
@@ -75,20 +76,21 @@ function parse(raw: ArrayBuffer): unknown {
 
 async function onRepo(c: Ctx, found: ReturnType<typeof fromRepo>): Promise<boolean> {
   if (!found) return false;
-  const { ownerId, installationId, repo, signal } = found;
+  const { ownerId, installationId, repo, signal, own } = found;
   // Olvidar va antes que nada: también para quien ya no está invitado.
   if (found.gone) {
-    await forgetRepos(c.env.DB, ownerId, [repo.id]);
+    // Primero lo que se enseña: si luego falla la lista del editor, no se ve nada de más.
     await forgetInPage(c, ownerId, [repo.id]);
+    await forgetRepos(c.env.DB, ownerId, [repo.id]);
     return true;
   }
-  if (!isInvited(c.env, ownerId)) return true;
   const owner = await pageOfOwner(c.env.DB, ownerId, installationId, repo);
   if (!owner) return true;
-  if (!owner.known) await saveRepos(c.env.DB, ownerId, installationId, [repo]);
-  if (!owner.page) return true;
-  // Sin nada que contar, la página solo se entera de si el repo ha pasado a ser privado.
-  await pageStub(c.env, owner.page).ingest(repo, signal);
+  // Sin nada que contar, la página solo se entera de si el repo ha pasado a ser privado. Eso, también
+  // si ya no está invitada: puede volver a estarlo, con lo que tenía guardado.
+  const invited = isInvited(c.env, ownerId);
+  if (owner.page) await pageStub(c.env, owner.page).ingest(repo, invited ? signal : null, own);
+  if (invited && !owner.known) await saveRepos(c.env.DB, ownerId, installationId, [repo]);
   return true;
 }
 
@@ -99,13 +101,13 @@ async function onInstallation(
   if (!found) return false;
   const { ownerId, installationId, added, removed } = found;
   if (found.gone) {
-    const ids = await forgetInstallation(c.env.DB, ownerId, installationId);
-    await forgetInPage(c, ownerId, ids);
+    await forgetInPage(c, ownerId, await reposOfInstallation(c.env.DB, ownerId, installationId));
+    await forgetInstallation(c.env.DB, ownerId, installationId);
     return true;
   }
   if (removed.length) {
-    await forgetRepos(c.env.DB, ownerId, removed);
     await forgetInPage(c, ownerId, removed);
+    await forgetRepos(c.env.DB, ownerId, removed);
   }
   if (isInvited(c.env, ownerId)) await saveRepos(c.env.DB, ownerId, installationId, added);
   return true;

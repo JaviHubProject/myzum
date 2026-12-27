@@ -113,7 +113,8 @@ export async function update(o: UpdateOptions): Promise<Outcome> {
   const { exec, ask = askGitHub, state = STATE, now = Date.now } = o;
   const published = o.published ?? new Shelf('publicado', state);
   const [live, trouble] = [new Note('version', state), new Note('fallos', state)];
-  const built = new Note('compilado', state);
+  // Cuándo se compiló por última vez, y de qué versión es la web que hay compilada.
+  const [built, ready] = [new Note('compilado', state), new Note('compilada', state)];
   const git = async (...args: string[]) => (await exec('git', args, 3)).trim();
 
   // La rama, por su nombre completo: una etiqueta llamada "main" no puede ponerse en su lugar.
@@ -148,13 +149,15 @@ export async function update(o: UpdateOptions): Promise<Outcome> {
   if (last && changed.split('\n').every((path) => QUIET.test(path))) {
     await git('checkout', '--quiet', '--force', '--detach', next);
     live.write(next);
+    if (ready.read()) ready.write(next);
     return { did: 'nothing' };
   }
   // Varias mejoras seguidas se ponen de una vez.
-  if (last && built.read() && now() < Number(built.read()) + REST_MS) {
+  if (last && !tries && built.read() && now() < Number(built.read()) + REST_MS) {
     return { did: 'waiting', why: 'acaba de actualizarse; la siguiente, dentro de un rato' };
   }
 
+  ready.write('a medias');
   trouble.write(`${next} ${tries + 1} ${now() + patience(tries + 1)}`);
   await git('checkout', '--quiet', '--force', '--detach', next);
   await exec('pnpm', ['install', '--frozen-lockfile']);
@@ -162,9 +165,11 @@ export async function update(o: UpdateOptions): Promise<Outcome> {
     await exec('pnpm', ['assets:build']);
   }
   await exec('pnpm', ['build:web']);
+  // La plataforma ya puede salir, aunque falle lo que sigue: son dos despliegues distintos.
+  ready.write(next);
+  built.write(String(now()));
   const out = await release(published.files(), exec);
   live.write(next);
-  built.write(String(now()));
   trouble.write('');
   return { did: 'updated', commit: next, published: out };
 }

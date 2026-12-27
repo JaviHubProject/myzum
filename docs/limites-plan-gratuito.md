@@ -31,25 +31,22 @@ diarios se reinician a las 00:00 UTC.
   hibernan sin gastar duración (ADR 0006).
 - **Las visitas no escriben en D1** y no hay contadores de visitas por petición.
 - **CPU acotada.** Firma HMAC nativa, parseo único y zod solo sobre objetos pequeños.
-- **Retención.** El historial de eventos se limita por página (180 días o N filas) y se
-  compacta a agregados diarios.
+- **Retención.** 30 avisos por proyecto y 30 días como mucho (ADR 0034).
+- **Topes por página y día** (ADR 0037): 200 avisos, 200 guardados, 20 CV y 100 códigos. Y por red y
+  minuto: 300 lecturas, 60 cambios y 5 denuncias.
 
-## Degradación al acercarse a los límites
+## Qué pasa al acercarse a los límites
 
-Cada `PageDO` lleva sus propios contadores diarios (peticiones, mensajes entrantes y
-sockets).
+| Situación                                                  | Comportamiento                                                                   |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Uso normal                                                 | WebSocket en directo                                                             |
+| No se puede abrir el socket, o hay demasiados en la página | Se pregunta de vez en cuando por `POST /api/p/:slug/live`                        |
+| Una página gasta su tope diario                            | Deja de guardar hasta el día siguiente; lo publicado se sigue viendo             |
+| Cuota de escritura de la cuenta agotada                    | No se guarda nada nuevo en ninguna página hasta las 00:00 UTC. Verlas no escribe |
+| Cuota de peticiones agotada                                | El Worker responde 429. Quien ya tenía la página abierta la conserva (ADR 0025)  |
+| Simulación                                                 | No depende del servidor                                                          |
 
-| Situación                             | Comportamiento                                                                                                                                                                            |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Uso normal                            | WebSocket en directo                                                                                                                                                                      |
-| Página cerca de su presupuesto diario | Los visitantes nuevos reciben **snapshot por polling** (`/api/p/:slug/snapshot`, caché de 60 s) y la recepción se desactiva                                                               |
-| Demasiados sockets en una página      | Los nuevos pasan a polling; los existentes siguen                                                                                                                                         |
-| Cuota diaria de la cuenta agotada     | Las rutas del Worker responden 429. Quien ya tenía la página abierta la conserva y ve "no se ha podido cargar" al reintentar; las visitas nuevas no entran hasta las 00:00 UTC (ADR 0025) |
-| Simulación                            | No depende del servidor: funciona aunque la API no responda, si la config está en caché                                                                                                   |
-
-La implementación y los umbrales concretos llegan en los hitos M5 y M8. Este documento se
-ampliará entonces con los valores y cómo vigilarlos (`wrangler tail` y las analíticas del
-dashboard).
+Se vigila en el panel de Cloudflare, en las métricas del Worker, del Durable Object y de D1.
 
 ## Si necesitas más
 

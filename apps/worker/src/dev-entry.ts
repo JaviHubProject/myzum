@@ -1,5 +1,5 @@
 /**
- * Punto de entrada SOLO de desarrollo (ADR 0016). Lo usa `wrangler.dev.jsonc`; el de
+ * Punto de entrada SOLO de desarrollo (ADR 0016). Lo usa `pnpm dev:worker`; el de
  * producción (`index.ts`, `wrangler.jsonc`) nunca lo importa, y un test comprueba que
  * nada de este archivo acaba en el bundle de producción.
  *

@@ -29,10 +29,13 @@ todos.
    invitado por su nombre.
 6. **Una dirección que se deja se guarda 90 días** (lo que pedía el ADR 0030): los enlaces ya
    repartidos no acaban en la ciudad de otra persona. Quien la dejó puede volver a ella, también si
-   borró la cuenta: se compara un resumen de la dirección con su número de GitHub. Tres por cuenta.
+   borró la cuenta: se compara un resumen de la dirección con su número de GitHub. Tres por cuenta. Al
+   borrar una página de menos de siete días no se guarda: aún no tiene enlaces repartidos, y así crear y
+   borrar sin parar no sirve para acaparar direcciones.
 7. **Límites de frecuencia** con el contador de Cloudflare: 300 lecturas, 60 cambios y 5 denuncias por
    minuto. En IPv6 se cuenta por red (/64). Además, cada página tiene un tope diario de lo que escribe:
-   200 avisos, 200 guardados, 20 CV y 100 códigos. La IP solo se usa ahí: el contador recibe su resumen, mezclado con un secreto y con el día.
+   200 avisos (40 si los provoca un desconocido, como un PR desde una copia), 200 guardados, 20 CV y 100
+   códigos. Quitar algo nunca tiene tope. La IP solo se usa ahí: el contador recibe su resumen, mezclado con un secreto y con el día.
    No se guarda ni se escribe en ningún registro (T27).
 8. **Aviso de privacidad** en `/privacidad`, en los dos idiomas y con quién responde (`OPERATOR_LOGIN`). Describe lo que hace el código: si
    cambia lo que se guarda, cambia también el aviso.
