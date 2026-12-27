@@ -92,6 +92,15 @@ export interface UpdateOptions {
   now?: () => number;
 }
 
+/**
+ * Cambios que no tocan la web que se publica: con solo estos no se instala ni se compila nada. Lista
+ * cerrada: ante la duda, se compila.
+ */
+const QUIET =
+  /^(?:docs\/|prototipos\/|\.claude\/|\.github\/|[^/]+\.md$|apps\/worker\/migrations\/|(?:apps|packages|tools)\/[^/]+\/(?:test|e2e)\/)/;
+/** Entre una compilación y la siguiente. Compilar ocupa el equipo entero unos minutos. */
+export const REST_MS = 60 * 60_000;
+
 const REF = 'refs/remotes/origin/main';
 /** Tras cada fallo se espera el doble: 5 minutos, 10, 20… hasta 6 horas. */
 const patience = (tries: number): number => Math.min(5 * 2 ** (tries - 1), 360) * 60_000;
@@ -104,6 +113,7 @@ export async function update(o: UpdateOptions): Promise<Outcome> {
   const { exec, ask = askGitHub, state = STATE, now = Date.now } = o;
   const published = o.published ?? new Shelf('publicado', state);
   const [live, trouble] = [new Note('version', state), new Note('fallos', state)];
+  const built = new Note('compilado', state);
   const git = async (...args: string[]) => (await exec('git', args, 3)).trim();
 
   // La rama, por su nombre completo: una etiqueta llamada "main" no puede ponerse en su lugar.
@@ -131,9 +141,21 @@ export async function update(o: UpdateOptions): Promise<Outcome> {
   if (ci === 'pending') return { did: 'waiting', why: 'la CI aún no ha terminado' };
   if (ci === 'red') return { did: 'stopped', why: 'la última versión no ha pasado la CI' };
 
-  trouble.write(`${next} ${tries + 1} ${now() + patience(tries + 1)}`);
   // Se compara con la última que salió bien, no con lo que quedó de un intento a medias.
-  const changed = last ? await git('diff', '--name-only', last, next) : 'tools/assets/';
+  const changed = last
+    ? await git('diff', '--name-only', '--no-renames', last, next)
+    : 'tools/assets/';
+  if (last && changed.split('\n').every((path) => QUIET.test(path))) {
+    await git('checkout', '--quiet', '--force', '--detach', next);
+    live.write(next);
+    return { did: 'nothing' };
+  }
+  // Varias mejoras seguidas se ponen de una vez.
+  if (last && built.read() && now() < Number(built.read()) + REST_MS) {
+    return { did: 'waiting', why: 'acaba de actualizarse; la siguiente, dentro de un rato' };
+  }
+
+  trouble.write(`${next} ${tries + 1} ${now() + patience(tries + 1)}`);
   await git('checkout', '--quiet', '--force', '--detach', next);
   await exec('pnpm', ['install', '--frozen-lockfile']);
   if (tries > 0 || /^(?:packages\/engine\/presets|tools\/assets)\//m.test(changed)) {
@@ -142,6 +164,7 @@ export async function update(o: UpdateOptions): Promise<Outcome> {
   await exec('pnpm', ['build:web']);
   const out = await release(published.files(), exec);
   live.write(next);
+  built.write(String(now()));
   trouble.write('');
   return { did: 'updated', commit: next, published: out };
 }
