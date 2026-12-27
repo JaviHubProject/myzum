@@ -2,7 +2,7 @@ import type { Locale, PublicPage, PublicProject } from '@myzum/shared';
 import type { Activity } from './activity.ts';
 import { cvDialog, holoPages } from './cv.ts';
 import { cvImage, h } from './dom.ts';
-import { linkList, paintHealth } from './extras.ts';
+import { aboutOwner, paintHealth } from './extras.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 import { officeOf } from './office.ts';
 import { Ring } from './ring.ts';
@@ -114,12 +114,7 @@ export function cardsView(data: PublicPage, o: CardsOptions): LiveView {
     'main',
     { class: 'lobby' },
     h('h1', { class: 'lobby-title' }, textIn(data.page.title, o.locale)),
-    h(
-      'div',
-      { class: 'about' },
-      linkList(data.page.links, data.page.displayName, o.locale),
-      cv?.button ?? null,
-    ),
+    aboutOwner(data.page, o.locale, cv?.button ?? null),
     projects.length ? stage : h('p', { class: 'notice' }, s.noProjects),
     projects.length
       ? h('p', { class: 'tip' }, projects.length > 1 ? s.tip : s.tipOne, moves ? pause : null)

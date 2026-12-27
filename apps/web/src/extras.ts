@@ -1,7 +1,7 @@
 import type { Locale, PublicPage, PublicProject } from '@myzum/shared';
 import type { Activity } from './activity.ts';
 import { h, outside } from './dom.ts';
-import { STRINGS } from './i18n.ts';
+import { STRINGS, textIn } from './i18n.ts';
 
 /** Tipos que ya dicen a dónde van: el servidor exige que la dirección sea de ese servicio. */
 const SERVICES: ReadonlySet<string> = new Set(['github', 'gitlab', 'linkedin']);
@@ -28,6 +28,26 @@ export function linkList(links: Links, name: string, locale: Locale): HTMLElemen
         ),
       ),
     ),
+  );
+}
+
+/** Lo primero que busca quien llega: de quién es la página, a qué se dedica y cómo seguir. */
+export function aboutOwner(
+  page: PublicPage['page'],
+  locale: Locale,
+  cv: HTMLElement | null,
+): HTMLElement {
+  return h(
+    'div',
+    { class: 'about' },
+    h(
+      'p',
+      { class: 'who' },
+      h('strong', {}, page.displayName),
+      page.tagline ? h('span', {}, textIn(page.tagline, locale)) : null,
+    ),
+    linkList(page.links, page.displayName, locale),
+    cv,
   );
 }
 

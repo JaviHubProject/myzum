@@ -4,7 +4,7 @@ import type { Activity } from './activity.ts';
 import type { LiveView } from './cards-view.ts';
 import { cvDialog } from './cv.ts';
 import { h } from './dom.ts';
-import { linkList, paintHealth, stackList } from './extras.ts';
+import { aboutOwner, linkList, paintHealth, stackList } from './extras.ts';
 import { moveScene } from './gestures.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 
@@ -149,12 +149,7 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
     'div',
     { class: 'heading' },
     h('h1', { class: 'lobby-title' }, textIn(data.page.title, o.locale)),
-    h(
-      'div',
-      { class: 'about' },
-      linkList(data.page.links, data.page.displayName, o.locale),
-      cv?.button ?? null,
-    ),
+    aboutOwner(data.page, o.locale, cv?.button ?? null),
   );
   const el = h(
     'main',

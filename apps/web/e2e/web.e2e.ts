@@ -220,6 +220,28 @@ describe('visita', () => {
     expect(await text(page, '.home-status')).toContain('by invitation');
   });
 
+  it('al bajar por el CV nada asoma por encima de su barra, ni en el móvil', async () => {
+    for (const viewport of [
+      { width: 1200, height: 420 },
+      { width: 390, height: 480 },
+    ]) {
+      const page = await visit(DEMO, { viewport });
+      await page.waitForSelector('.cv-open');
+      await page.click('.cv-open');
+      const seen = await page.evaluate(() => {
+        const [box, bar] = ['.cv-box', '.cv-bar'].map((q) => document.querySelector(q));
+        if (!box || !bar) return null;
+        box.scrollTop = 150;
+        const r = box.getBoundingClientRect();
+        const covered = [0.1, 0.3, 0.5, 0.9].every((x) =>
+          bar.contains(document.elementFromPoint(r.left + r.width * x, r.top + 6)),
+        );
+        return { covered, down: box.scrollTop, wide: box.scrollWidth - box.clientWidth };
+      });
+      expect(seen).toEqual({ covered: true, down: 150, wide: 0 });
+    }
+  });
+
   it('el CV se abre desde la ciudad y desde las tarjetas, y se cierra con el teclado', async () => {
     const page = await visit(DEMO);
     await page.waitForSelector('.city.ready');

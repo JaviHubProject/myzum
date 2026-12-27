@@ -43,6 +43,15 @@ describe.each(Object.values(PRESETS).map((p) => [p!.id, p!] as const))(
       }
     });
 
+    it('lo que cuelga de una pared está junto a una exterior y no estorba', () => {
+      for (const f of preset.furniture.filter((x) => x.onWall)) {
+        const { i, j } = f.at;
+        const edges = [i === 0, j === 0, i === preset.size.w - 1, j === preset.size.h - 1];
+        expect(edges.filter(Boolean), f.model).toHaveLength(1);
+        expect(f.blocks).toBe(false);
+      }
+    });
+
     it('las puertas están en tabiques y quedan libres', () => {
       for (const d of preset.doors) {
         expect(roomAt(preset, d), `puerta ${d.i},${d.j} dentro de una sala`).toBeUndefined();
