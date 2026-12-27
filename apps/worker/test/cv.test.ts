@@ -2,6 +2,7 @@ import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { pageIdBySlug } from '../src/db/index.ts';
+import { DAILY } from '../src/page/page-do.ts';
 import { pageStub } from '../src/page/page-stub.ts';
 import { Browser, ours, person } from './browser.ts';
 import { validConfig } from './fixtures.ts';
@@ -180,6 +181,17 @@ describe('el CV en la plataforma (ADR 0036)', () => {
       state.storage.sql.exec('SELECT n FROM cv_sheets').toArray(),
     );
     expect(left).toEqual([]);
+    await upload(ada, [sheet()], [jpeg()]);
+    // Con el tope del día gastado ya no se cambia, pero quitarlo se puede siempre.
+    const day = Math.floor(Date.now() / 86_400_000);
+    await runInDurableObject(stub, (_, state) => {
+      state.storage.kv.put('cv-today', { day, count: DAILY.cv });
+    });
+    expect((await upload(ada, [sheet()], [jpeg()])).status).toBe(400);
+    expect(await cvOf('cv-ada')).toEqual({ pages: 1 });
+    await ada.go('/api/my/cv', { method: 'DELETE', headers: await ours(ada) });
+    expect(await cvOf('cv-ada')).toBeUndefined();
+    await runInDurableObject(stub, (_, state) => void state.storage.kv.delete('cv-today'));
     await upload(ada, [sheet()], [jpeg()]);
     await ada.go('/api/my/account', { method: 'DELETE', headers: await ours(ada) });
     expect((await get('/cv/cv-ada/cv.pdf')).status).toBe(404);

@@ -60,9 +60,16 @@ beforeEach(async () => {
     await runInDurableObject(await stubOf(slug), (_, state) => {
       state.storage.sql.exec('DROP TABLE IF EXISTS history');
       state.storage.kv.delete('events-today');
+      state.storage.kv.delete('strangers-today');
       void state.storage.deleteAlarm();
     });
   }
+});
+
+const installation = (action: string, extra: object = {}, owner = 41) => ({
+  action,
+  installation: { id: 55, account: { id: owner, type: 'User', login: 'CANARY' } },
+  ...extra,
 });
 
 describe('la firma', () => {
@@ -195,6 +202,48 @@ describe('lo que se guarda', () => {
     expect(await stored('ciudad-ada')).toBe('[]');
   });
 
+  it('se entera también si ya no está invitada, por si vuelve; y aunque falle el índice (T16)', async () => {
+    const hidden = { repository: repository(41, { private: true }) };
+    const privatized = { ...workflowRun({}, hidden), action: 'privatized' };
+    await deliver('workflow_run', workflowRun());
+    await deliver('repository', privatized, { vars: { INVITED_GITHUB_IDS: '42' } });
+    expect(await stored('ciudad-ada')).toBe('[]');
+
+    // El índice deja de admitir escrituras: por ejemplo, por la cuota del día.
+    const full = {
+      prepare: (sql: string) => {
+        if (/^\s*(INSERT|DELETE|UPDATE)/.test(sql)) throw new Error('cuota agotada');
+        // eslint-disable-next-line no-restricted-syntax -- pasa la consulta tal cual
+        return env.DB.prepare(sql);
+      },
+    };
+    for (const [event, body] of [
+      ['repository', privatized],
+      ['repository', { ...workflowRun(), action: 'deleted' }],
+      ['installation', installation('deleted')],
+    ] as const) {
+      await deliver('workflow_run', workflowRun());
+      expect(await stored('ciudad-ada'), event).toContain('ci.run');
+      await deliver(event, body, { vars: { DB: full } });
+      expect(await stored('ciudad-ada'), event).toBe('[]');
+    }
+  });
+
+  it('un desconocido que no para no deja mudo el directo de nadie', async () => {
+    const day = Math.floor(Date.now() / 86_400_000);
+    await runInDurableObject(await stubOf('ciudad-ada'), (_, state) => {
+      state.storage.kv.put('strangers-today', { day, count: DAILY.strangers });
+    });
+    await deliver('workflow_run', workflowRun({ event: 'issue_comment' }));
+    await deliver('workflow_run', workflowRun({ head_repository: { id: 1 } }));
+    const suite = { id: 7, app: { slug: 'vercel' }, conclusion: 'failure', head_branch: null };
+    const updated_at = new Date().toISOString();
+    await deliver('check_suite', { ...workflowRun(), check_suite: { ...suite, updated_at } });
+    expect(await stored('ciudad-ada')).toBe('');
+    await deliver('workflow_run', workflowRun());
+    expect(await stored('ciudad-ada')).toContain('ci.run');
+  });
+
   it('de fuera de GitHub solo cuentan los builds conocidos, no un análisis de seguridad', async () => {
     const suite = (slug: string) => ({
       ...workflowRun(),
@@ -280,11 +329,6 @@ describe('lo que se guarda', () => {
 });
 
 describe('los repos que se pueden conectar', () => {
-  const installation = (action: string, extra: object = {}, owner = 41) => ({
-    action,
-    installation: { id: 55, account: { id: owner, type: 'User', login: 'CANARY' } },
-    ...extra,
-  });
   const list = [
     { id: 11, name: 'zeta', private: true },
     { id: 12, name: 'Alfa', private: false },

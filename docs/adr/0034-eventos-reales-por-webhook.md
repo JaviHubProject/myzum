@@ -35,7 +35,7 @@ que haya en ella no prueba nada.
    cabecera sin firmar.
 8. **El historial es una fila por proyecto**, con 30 eventos y 30 días como máximo. Guardar uno
    escribe una fila por proyecto que siga el repo (cinco como mucho) y enseñar la página lee una por
-   proyecto. Cada página guarda 600 avisos al día como máximo, y una vez al día borra lo antiguo.
+   proyecto. Cada página guarda 200 avisos al día como máximo, y una vez al día borra lo antiguo.
 9. En D1 se apuntan los repos (id, nombre y si es privado) para que su dueño elija de una lista. Solo
    se los enseña a él, y se borran con la App o con la cuenta.
 

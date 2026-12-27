@@ -19,6 +19,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Cuánto se guarda una dirección que alguien deja, y cuántas por cuenta. */
 export const HOLD_MS = 90 * DAY_MS;
 const MAX_HELD = 3;
+/** Una página de menos tiempo aún no tiene enlaces repartidos que proteger. */
+const SETTLED_MS = 7 * DAY_MS;
 /** Cuánto dura el veto de quien borra la cuenta con su página retirada, y el de su dirección. */
 export const BAN_MS = 365 * DAY_MS;
 
@@ -94,14 +96,19 @@ export async function mayOpen(
   most: number,
   now: number,
 ): Promise<'yes' | 'full' | 'banned'> {
-  const row = await db
-    .prepare(
-      `SELECT EXISTS (SELECT 1 FROM accounts WHERE github_user_id = ?1) AS known,
+  // De paso, lo que ya ha cumplido su plazo se borra de verdad.
+  const [, , found] = await db.batch<{ known: number; banned: number; total: number }>([
+    db.prepare('DELETE FROM held_slugs WHERE until <= ?').bind(now),
+    db.prepare('DELETE FROM bans WHERE until <= ?').bind(now),
+    db
+      .prepare(
+        `SELECT EXISTS (SELECT 1 FROM accounts WHERE github_user_id = ?1) AS known,
          EXISTS (SELECT 1 FROM bans WHERE github_user_id = ?1 AND until > ?2) AS banned,
          (SELECT count(*) FROM accounts) AS total`,
-    )
-    .bind(githubUserId, now)
-    .first<{ known: number; banned: number; total: number }>();
+      )
+      .bind(githubUserId, now),
+  ]);
+  const row = found?.results[0];
   if (row?.known === 1) return 'yes';
   if (!row || row.banned === 1) return 'banned';
   return row.total < most ? 'yes' : 'full';
@@ -196,9 +203,7 @@ export async function deleteAccount(
 ): Promise<PageId | null> {
   const before = await pageOfAccount(db, account);
   const owner = before && (await heldBy(before.slug, await githubIdOf(db, account)));
-  const [, , , , pages] = await db.batch<{ id: string }>([
-    db.prepare('DELETE FROM held_slugs WHERE until <= ?').bind(now),
-    db.prepare('DELETE FROM bans WHERE until <= ?').bind(now),
+  const [, , pages] = await db.batch<{ id: string }>([
     db
       .prepare(
         `INSERT INTO bans (github_user_id, until)
@@ -211,11 +216,12 @@ export async function deleteAccount(
       .prepare(
         `INSERT INTO held_slugs (slug, account_id, owner, until)
          SELECT slug, NULL, iif(blocked_at IS NULL AND slug = ?4, ?5, NULL),
-           iif(blocked_at IS NULL, ?2, ?3) FROM pages WHERE account_id = ?1
+           iif(blocked_at IS NULL, ?2, ?3) FROM pages
+         WHERE account_id = ?1 AND (blocked_at IS NOT NULL OR created_at <= ?6)
          ON CONFLICT (slug) DO UPDATE SET account_id = NULL, owner = excluded.owner,
            until = excluded.until`,
       )
-      .bind(account, now + HOLD_MS, now + BAN_MS, before?.slug ?? '', owner),
+      .bind(account, now + HOLD_MS, now + BAN_MS, before?.slug ?? '', owner, now - SETTLED_MS),
     db.prepare('DELETE FROM pages WHERE account_id = ? RETURNING id').bind(account),
     db.prepare('DELETE FROM accounts WHERE id = ?').bind(account),
   ]);

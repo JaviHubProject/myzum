@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { release, runIn, samePage, settled, Shelf } from '../src/release.ts';
+import { Note, release, runIn, samePage, settled, Shelf } from '../src/release.ts';
 import type { Page, Run } from '../src/release.ts';
 import { unitOf } from '../src/unit.ts';
 import { askGitHub, NEEDED, repoOf, update, verdict } from '../src/updates.ts';
@@ -216,6 +216,7 @@ describe('actualización, con repositorios de git de verdad', () => {
       });
     const head = () => git(copy, 'rev-parse', 'HEAD');
     return {
+      ready: () => new Note('compilada', state).read(),
       origin,
       copy,
       commit,
@@ -227,6 +228,17 @@ describe('actualización, con repositorios de git de verdad', () => {
       later: (minutes: number) => (clock += minutes * 60_000),
     };
   }
+  it('si falla la compilación, lo que hay no se da por bueno para nadie', async () => {
+    let broken = false;
+    const s = stage((what) => broken && what === 'build:web');
+    await s.go();
+    broken = true;
+    s.later(61);
+    s.commit('dos');
+    await expect(s.go()).rejects.toThrow('build:web');
+    expect(s.ready()).toBe('a medias');
+  });
+
   const STEPS = ['install', 'build:web', 'build.ts', 'deploy.ts'];
 
   it('la primera vez lo prepara todo; después, solo lo nuevo; y si no hay nada, nada', async () => {
@@ -271,7 +283,7 @@ describe('actualización, con repositorios de git de verdad', () => {
     expect(await s.go()).toMatchObject({ did: 'stopped' });
     s.ci('green');
     expect(await s.go()).toEqual({ did: 'nothing' });
-    expect([s.head(), s.ran]).toEqual([next, []]);
+    expect([s.head(), s.ran, s.ready()]).toEqual([next, [], next]);
     // Mezclado con algo que sí la cambia, se compila.
     s.later(61);
     s.commit('README.md');
@@ -345,8 +357,10 @@ describe('actualización, con repositorios de git de verdad', () => {
     await s.go();
     broken = true;
     s.later(61);
-    s.commit('dos');
+    const second = s.commit('dos');
     await expect(s.go()).rejects.toThrow('deploy.ts');
+    // Lo que falla es el sitio personal: la web compilada es la buena, y la plataforma puede salir.
+    expect(s.ready()).toBe(second);
     expect(await s.go()).toMatchObject({ did: 'waiting' });
     s.later(6);
     s.ran.length = 0;
@@ -360,8 +374,9 @@ describe('actualización, con repositorios de git de verdad', () => {
     // Una versión nueva no espera por los fallos de la anterior.
     broken = true;
     s.later(61);
-    s.commit('tres');
+    const third = s.commit('tres');
     await expect(s.go()).rejects.toThrow();
+    expect(s.ready()).toBe(third);
     broken = false;
     s.later(61);
     const next = s.commit('cuatro');

@@ -79,6 +79,11 @@ export class Invites {
     return row ? toInvite(row) : null;
   }
 
+  /** Los caducados llevan el nombre que les puso su dueño: no se guardan más de la cuenta. */
+  purge(now: number): void {
+    if (this.#exists()) this.#sql.exec('DELETE FROM invites WHERE expires_at <= ?', now);
+  }
+
   remove(id: string): boolean {
     return this.#exists() && this.#sql.exec('DELETE FROM invites WHERE id = ?', id).rowsWritten > 0;
   }

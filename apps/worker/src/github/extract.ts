@@ -40,6 +40,8 @@ export interface FromRepo {
   /** El repo ya no existe o es de otro. `ownerId` es entonces quien lo tenía. */
   gone: boolean;
   signal: RepoSignal | null;
+  /** Lo ha provocado alguien con permiso en el repo, no un desconocido desde una copia. */
+  own: boolean;
 }
 
 const CONCLUSIONS: Readonly<Record<string, RepoSignal['status']>> = {
@@ -96,6 +98,19 @@ const ALERT_ACTIONS: Readonly<Record<string, 'opened' | 'resolved'>> = {
   auto_dismissed: 'resolved',
 };
 
+/** Un PR desde una copia ajena, un comentario o una incidencia: los provoca cualquiera. */
+function isOwn(event: RepoEvent, body: unknown): boolean {
+  if (event === 'workflow_run') {
+    const run = at(body, 'workflow_run');
+    return (
+      at(run, 'head_repository', 'id') === at(body, 'repository', 'id') &&
+      TRUSTED_TRIGGERS.has(at(run, 'event'))
+    );
+  }
+  // GitHub deja la rama vacía cuando viene de una copia.
+  return event !== 'check_suite' || typeof at(body, 'check_suite', 'head_branch') === 'string';
+}
+
 /** Lo que cuenta cada aviso, sin validar. `undefined` si no interesa. */
 function read(event: RepoEvent, body: unknown): Record<string, unknown> | undefined {
   const action = at(body, 'action');
@@ -109,9 +124,7 @@ function read(event: RepoEvent, body: unknown): Record<string, unknown> | undefi
     if (!status) return undefined;
     // Un PR desde una copia ajena lo escribe un desconocido, también el nombre del workflow: de él
     // solo se cuenta si ha ido bien o mal.
-    const own =
-      at(run, 'head_repository', 'id') === at(body, 'repository', 'id') &&
-      TRUSTED_TRIGGERS.has(at(run, 'event'));
+    const own = isOwn(event, body);
     return {
       key: `run-${String(at(run, 'id'))}-${String(at(run, 'run_attempt'))}-${status}`,
       kind: 'ci.run',
@@ -190,6 +203,7 @@ export function fromRepo(event: RepoEvent, body: unknown): FromRepo | null {
     repo: repo.data,
     gone: moved || action === 'deleted',
     signal: signal?.data ?? null,
+    own: isOwn(event, body),
   };
 }
 

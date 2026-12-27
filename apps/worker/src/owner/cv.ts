@@ -42,7 +42,7 @@ export function addCvRoutes(app: App): void {
     const owner = await ownerOf(c);
     if (owner instanceof Response) return owner;
     const page = await pageOfAccount(c.env.DB, owner.accountId);
-    if (page) await pageStub(c.env, page.id).setCv(null);
+    if (page) await pageStub(c.env, page.id).clearCv();
     return c.json({ cvFile: null }, 200, NO_STORE);
   });
 

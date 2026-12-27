@@ -240,6 +240,7 @@ describe('peticiones a la vez', () => {
 const slugOf = async (b: Browser) => (await b.me()).user?.slug;
 
 describe('direcciones que se dejan (ADR 0037)', () => {
+  const WEEK = 7 * 24 * 60 * 60 * 1000 + 1;
   const owner = (githubUserId: number) =>
     createAccount(env.DB, { githubUserId, githubLogin: `persona-${githubUserId}` }, 1);
   const free = (account: AccountId, slug: string, now = 2) =>
@@ -283,12 +284,20 @@ describe('direcciones que se dejan (ADR 0037)', () => {
   it('al borrar la cuenta también, y sin que quede su número de GitHub', async () => {
     const juan = await owner(507507);
     await createPage(env.DB, juan, 'juan-uno', 1);
-    await deleteAccount(env.DB, juan, 1);
-    expect(await free(await owner(508), 'juan-uno')).toBe(false);
+    // Con enlaces ya repartidos: la página tiene más de una semana.
+    await deleteAccount(env.DB, juan, WEEK);
+    expect(await free(await owner(508), 'juan-uno', WEEK)).toBe(false);
     const row = await env.DB.prepare("SELECT * FROM held_slugs WHERE slug = 'juan-uno'").first();
     expect(JSON.stringify(row)).not.toContain('507507');
     expect(row).toMatchObject({ account_id: null });
-    expect(await free(await owner(507507), 'juan-uno')).toBe(true);
+    expect(await free(await owner(507507), 'juan-uno', WEEK)).toBe(true);
+  });
+
+  it('crear y borrar sin parar no acapara direcciones', async () => {
+    const kai = await owner(509);
+    await createPage(env.DB, kai, 'kai-uno', 1);
+    await deleteAccount(env.DB, kai, WEEK - 1);
+    expect(await free(await owner(510), 'kai-uno', WEEK)).toBe(true);
   });
 });
 

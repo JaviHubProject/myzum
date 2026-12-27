@@ -255,7 +255,8 @@ export class Platform {
     this.#version.write('');
     // Una actualización que falló a mitad deja código nuevo con la web de antes: eso no se sube.
     const head = (await exec('git', ['rev-parse', 'HEAD'], 1)).trim();
-    if (head !== new Note('version', state).read()) {
+    const ready = new Note('compilada', state).read() || new Note('version', state).read();
+    if (head !== ready) {
       throw new Error('Myzum está a medio actualizar en este equipo. Se reintentará solo');
     }
     await this.#sameAccount();
