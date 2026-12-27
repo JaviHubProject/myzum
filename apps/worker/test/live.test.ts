@@ -66,7 +66,15 @@ class Guest {
   say = (text: string) => this.#ws.send(text);
   events = () => this.got.filter((m) => m['type'] === 'event').map((m) => m['event']);
 }
-const settle = () => new Promise((r) => setTimeout(r, 30));
+const pause = () => new Promise((r) => setTimeout(r, 30));
+/**
+ * Deja llegar lo que esté en camino. Con `done`, espera a eso, tarde lo que tarde un equipo cargado, y
+ * un momento más, por si llega algo que no debería.
+ */
+const settle = async (done: () => boolean = () => true) => {
+  for (let i = 0; i < 100 && !done(); i++) await pause();
+  await pause();
+};
 const knock = (slug: string, code: string, headers: Record<string, string> = {}) =>
   new Browser().go(`/api/p/${slug}/live`, {
     headers: {
@@ -220,7 +228,7 @@ describe('el directo', () => {
     ]);
     await deliver('workflow_run', workflowRun());
     await deliver('code_scanning_alert', codeAlert());
-    await settle();
+    await settle(() => full.events().length === 2);
     expect(full.events()).toMatchObject([
       { kind: 'ci.run', status: 'success', message: 'fix: mensaje privado' },
       { kind: 'security.alert', severity: 'high' },
@@ -234,7 +242,7 @@ describe('el directo', () => {
     vi.useFakeTimers({ now: Date.now() + 330_000, toFake: ['Date'] });
     expect(await runDurableObjectAlarm(await stubOf('ciudad-ada'))).toBe(true);
     vi.useRealTimers();
-    await settle();
+    await settle(() => safe.events().length > 0);
     expect(safe.events()).toEqual([
       {
         mode: 'safe',
@@ -259,7 +267,7 @@ describe('el directo', () => {
     const [out, stays] = [await watch('ciudad-ada', one.code), await watch('ciudad-ada', two.code)];
     await revoke(ada, one.invite.id);
     await deliver('workflow_run', workflowRun());
-    await settle();
+    await settle(() => out.closed !== null && stays.events().length > 0);
     expect([out.closed, out.events()]).toEqual([4401, []]);
     expect([stays.closed, stays.events().length]).toEqual([null, 1]);
     expect((await knock('ciudad-ada', one.code)).status).toBe(403);
@@ -276,7 +284,7 @@ describe('el directo', () => {
       // Se le cierra cuando toca al resto, o cuando alguien necesita el sitio.
       await runDurableObjectAlarm(await stubOf('ciudad-ada'));
       vi.useRealTimers();
-      await settle();
+      await settle(() => guest.closed !== null);
       expect([guest.closed, guest.events()], mode).toEqual([4401, []]);
     }
   });
@@ -324,7 +332,7 @@ describe('el directo', () => {
   it('borrar la cuenta corta a todo el mundo', async () => {
     const guest = await watch('ciudad-bea', (await invite(bea)).code);
     await bea.go('/api/my/account', { method: 'DELETE', headers: await ours(bea) });
-    await settle();
+    await settle(() => guest.closed !== null);
     expect(guest.closed).toBe(4401);
     bea = await person(42, 'bea');
     revisions.delete(bea);
@@ -351,10 +359,10 @@ describe('el directo', () => {
   it('quien mira solo puede latir', async () => {
     const guest = await watch('ciudad-ada', (await invite(ada)).code);
     guest.say('ping');
-    await settle();
+    await settle(() => guest.got.at(-1)?.['type'] === 'pong');
     expect(guest.got.at(-1)).toEqual({ type: 'pong' });
     guest.say('{"type":"emote","emote":"wave"}');
-    await settle();
+    await settle(() => guest.closed !== null);
     expect(guest.closed).toBe(4400);
   });
 
