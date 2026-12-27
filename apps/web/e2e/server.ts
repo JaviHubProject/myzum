@@ -12,6 +12,8 @@ declare module 'vitest' {
   interface ProvidedContext {
     /** Carpeta con los modelos de mentira. */
     models: string;
+    /** Con el que GitHub firmaría sus avisos. */
+    webhookSecret: string;
   }
 }
 
@@ -27,7 +29,10 @@ export default async function setup(project: TestProject): Promise<() => void> {
   const models = join(state, 'models');
   await writeFixtures(models);
   project.provide('models', models);
-  const token = randomBytes(32).toString('hex');
+  const [token, webhookSecret] = [randomBytes(32), randomBytes(32)].map((b) =>
+    b.toString('hex'),
+  ) as [string, string];
+  project.provide('webhookSecret', webhookSecret);
   const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: 'true' };
   const local = ['--persist-to', state];
   execFileSync(
@@ -35,11 +40,15 @@ export default async function setup(project: TestProject): Promise<() => void> {
     [WRANGLER, 'd1', 'migrations', 'apply', 'myzum-index', '--local', ...local],
     { cwd: WORKER, env, stdio: 'pipe' },
   );
-  // Una GitHub App inventada: basta para que la portada ofrezca entrar.
+  // Una GitHub App inventada y un GitHub de mentira (`apps/worker/src/dev/github.ts`).
   const vars = [
     `DEV_SEED_TOKEN:${token}`,
     'GITHUB_CLIENT_ID:Iv1.e2e',
     'GITHUB_CLIENT_SECRET:inventado',
+    'GITHUB_APP_SLUG:myzum-e2e',
+    `GITHUB_WEBHOOK_SECRET:${webhookSecret}`,
+    'INVITED_GITHUB_IDS:51,52',
+    'DEV_FAKE_GITHUB:si',
   ].flatMap((v) => ['--var', v]);
   const args = ['dev', 'src/dev-entry.ts', ...local, ...vars];
   const worker = spawn(process.execPath, [WRANGLER, ...args], { cwd: WORKER, env, stdio: 'pipe' });
@@ -52,7 +61,9 @@ export default async function setup(project: TestProject): Promise<() => void> {
   // El token no debe acabar en el registro de la CI si algo falla.
   const fail = (why: string) => {
     stop();
-    return new Error(`${why}\n${log.replaceAll(token, '***').slice(-2000)}`);
+    return new Error(
+      `${why}\n${log.replaceAll(token, '***').replaceAll(webhookSecret, '***').slice(-2000)}`,
+    );
   };
 
   for (let tries = 0; ; tries++) {

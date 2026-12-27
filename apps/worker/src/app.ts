@@ -19,6 +19,8 @@ export interface Env extends BaseEnv {
   GITHUB_CLIENT_ID?: string;
   /** Secreto: solo con `wrangler secret put` o en `.dev.vars`. */
   GITHUB_CLIENT_SECRET?: string;
+  /** Nombre de la GitHub App en su dirección: para enseñar dónde se conectan los repos. */
+  GITHUB_APP_SLUG?: string;
   /** Secreto con el que GitHub firma sus avisos (ADR 0034). Sin él, no se aceptan. */
   GITHUB_WEBHOOK_SECRET?: string;
   /** Ids numéricos de GitHub de las personas invitadas, separados por comas. */

@@ -12,6 +12,10 @@ import { officeOf } from './office.ts';
 /** Modelos del preset, los que genera `pnpm assets:build`. */
 export const ASSETS = '/assets/kenney/web-app/';
 
+/** Lo real puede ser de hace días; en modo seguro, además, la hora viene redondeada. */
+const REAL = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } as const;
+const MADE_UP = { hour: '2-digit', minute: '2-digit', second: '2-digit' } as const;
+
 /** Si dos salas quedan tan juntas que sus carteles se pisarían: en un móvil, de lejos. */
 export function crowded(points: readonly (ScreenPoint | null)[]): boolean {
   const all = points.filter((p) => p !== null);
@@ -112,7 +116,7 @@ export function officeView(
     );
   });
 
-  // Simulación: provocar cosas y ver qué ha pasado. Siempre con el aviso de que es inventado.
+  // Lo que ha pasado, diciendo siempre si es real. Provocar cosas, solo en la simulación.
   const actions = (['ship', 'broken', 'alert', 'release'] as const).map((scenario) => {
     const b = h('button', { type: 'button' }, s.sim.actions[scenario]);
     b.addEventListener('click', () => o.activity.play(project.id, scenario));
@@ -120,12 +124,17 @@ export function officeView(
   });
   const feed = h('ol', { class: 'feed', role: 'log', 'aria-label': s.sim.title });
   const health = h('p', { class: 'state' });
+  const badge = h('span', { class: 'badge' });
   const sim = h(
     'section',
     { class: 'sim', 'aria-label': s.sim.title },
-    h('h2', {}, s.sim.provoke),
-    h('div', { class: 'actions' }, ...actions),
-    h('h2', {}, s.sim.title, h('span', { class: 'badge' }, s.sim.badge)),
+    h(
+      'div',
+      { class: 'provoke' },
+      h('h2', {}, s.sim.provoke),
+      h('div', { class: 'actions' }, ...actions),
+    ),
+    h('h2', {}, s.sim.title, badge),
     feed,
   );
   const ambient = h('p', { class: 'ambient' }, s.office.ambient);
@@ -172,22 +181,25 @@ export function officeView(
 
   /** Pinta la actividad de este proyecto, o la quita si no hay simulación. */
   function refresh(): void {
-    const { on } = o.activity;
+    const { on, live } = o.activity;
     el.classList.toggle('simulated', on);
+    el.classList.toggle('real', live);
+    badge.replaceChildren(live ? s.live.badge : s.sim.badge);
     paintHealth(health, project.id, o.activity, o.locale);
-    const entries = o.activity.log(project.id).slice(0, 5);
+    const entries = o.activity.log(project.id).slice(0, live ? 8 : 5);
     feed.replaceChildren(
       ...(entries.length
         ? entries.map((e) => {
-            const time = new Date(e.at).toLocaleTimeString(o.locale, {
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit',
-            });
+            const time = new Date(e.at).toLocaleString(o.locale, live ? REAL : MADE_UP);
             const key = `${e.category}.${e.outcome}`;
-            return h('li', { class: `is-${e.outcome}` }, `${time}  ${s.sim.log[key] ?? key}`);
+            return h(
+              'li',
+              { class: `is-${e.outcome}` },
+              `${time}  ${s.sim.log[key] ?? key}`,
+              e.detail ? h('small', {}, e.detail) : null,
+            );
           })
-        : [h('li', {}, s.sim.empty)]),
+        : [h('li', {}, live ? s.live.empty : s.sim.empty)]),
     );
     if (!on) {
       office?.calm(false);

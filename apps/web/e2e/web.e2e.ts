@@ -1,81 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { request } from 'node:http';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parsePageConfig } from '@myzum/shared';
 import type { PageConfig as Draft } from '@myzum/shared';
-import { chromium } from 'playwright-core';
-import type { Browser, BrowserContextOptions, Page } from 'playwright-core';
-import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
+import type { BrowserContextOptions } from 'playwright-core';
+import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../../../tools/dev-seed/src/seed.ts';
+import { open, text, visit } from './browser.ts';
 import { ORIGIN } from './server.ts';
 
 const DEMO = `${ORIGIN}/p/ada-demo`;
 const EXAMPLE = fileURLToPath(new URL('../../../examples/demo.myzum.yaml', import.meta.url));
-
-let browser: Browser;
-const open: { page: Page; problems: string[] }[] = [];
-
-/** Página nueva que apunta todo lo que no debería pasar. */
-async function visit(
-  url: string,
-  options: BrowserContextOptions = {},
-  models = inject('models'),
-): Promise<Page> {
-  const context = await browser.newContext({
-    locale: 'es-ES',
-    viewport: { width: 1100, height: 700 },
-    // Sin animaciones: los tests no dependen del ritmo de la máquina.
-    reducedMotion: 'reduce',
-    ...options,
-  });
-  const page = await context.newPage();
-  const problems: string[] = [];
-  open.push({ page, problems });
-  page.on('pageerror', (e) => problems.push(`error: ${e.message}`));
-  page.on('request', (r) => {
-    if (!/^(?:blob|data):/.test(r.url()) && new URL(r.url()).origin !== ORIGIN) {
-      problems.push(`petición a otro dominio: ${r.url()}`);
-    }
-  });
-  await page.exposeFunction('reportCsp', (what: string) => problems.push(`CSP: ${what}`));
-  await page.addInitScript(() => {
-    addEventListener('securitypolicyviolation', (e) => {
-      const report = Reflect.get(window, 'reportCsp') as (what: string) => void;
-      report(`${e.violatedDirective} ${e.blockedURI}`);
-    });
-  });
-  // Siempre los modelos de prueba, estén o no los de Kenney: la CI y tu equipo prueban lo mismo.
-  await page.route('**/assets/kenney/**', (route) => {
-    const path = new URL(route.request().url()).pathname.replace('/assets/kenney/', '');
-    return models ? route.fulfill({ path: join(models, path) }) : route.abort();
-  });
-  await page.goto(url);
-  return page;
-}
-
-beforeAll(async () => {
-  const path = process.env['CHROME_PATH'];
-  browser = await chromium.launch({
-    ...(path ? { executablePath: path } : { channel: 'chrome' }),
-    args: [
-      // Como root (contenedores) Chrome no arranca con su sandbox; en la CI sí lo usa.
-      ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-      '--ignore-gpu-blocklist',
-    ],
-  });
-});
-afterAll(() => browser?.close());
-afterEach(async () => {
-  const seen = open.splice(0);
-  await Promise.all(seen.map((s) => s.page.context().close()));
-  // En TODOS los tests: ni una violación de la CSP, ni un error, ni una petición fuera.
-  expect(seen.flatMap((s) => s.problems)).toEqual([]);
-});
-
-const text = (page: Page, selector: string) => page.locator(selector).first().innerText();
 
 describe('visita', () => {
   it('empieza en la ciudad, con una torre por proyecto público', async () => {
@@ -163,7 +98,11 @@ describe('visita', () => {
   it('solo ofrece el modo asignado y los más cerrados', async () => {
     const page = await visit(`${DEMO}?mode=full`);
     await page.waitForSelector('.visit button');
-    expect(await page.locator('.visit button').allInnerTexts()).toEqual(['Seguro', 'Simulación']);
+    expect(await page.locator('.visit button').allInnerTexts()).toEqual([
+      'En calma',
+      'Simulación',
+      'Tengo un código',
+    ]);
   });
 
   it('en simulación la oficina reacciona, y siempre avisa de que es inventado', async () => {
@@ -179,7 +118,7 @@ describe('visita', () => {
     expect(await text(page, '.panel .state')).toBe('Con problemas');
     await page.waitForSelector('.bubble >> text=Dependencia vulnerable');
     // Al salir de la simulación no queda nada.
-    await page.click('.visit >> text=Seguro');
+    await page.click('.visit >> text=En calma');
     expect(await page.locator('.sim').isVisible()).toBe(false);
     expect(await page.locator('.panel .state').innerText()).toBe('');
   });
@@ -357,7 +296,7 @@ describe('visita', () => {
     // El siguiente guardado sale sobre la versión nueva.
     await page.click('.back');
     await page.click('.tabs >> text=Ciudad');
-    await page.click('.choices >> text=Simulación');
+    await page.click('.choices >> text=Animada');
     await page.keyboard.press('Control+s');
     await expect.poll(() => saved.length).toBe(2);
     expect(saved[1]?.revision).toBe('"8"');

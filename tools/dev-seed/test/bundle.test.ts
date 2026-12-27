@@ -18,6 +18,7 @@ const DEV_ONLY = [
   'dev-seed:',
   'addDevSeedRoute',
   'tokenMatches',
+  'DEV_FAKE_GITHUB',
 ];
 
 const out = mkdtempSync(join(tmpdir(), 'myzum-bundle-'));

@@ -1,6 +1,6 @@
 import { signalFromVisitorEvent } from '@myzum/engine';
 import type { OfficeSignal, SignalCategory, SignalOutcome } from '@myzum/engine';
-import type { MyzumEvent } from '@myzum/shared';
+import type { MyzumEvent, VisitorEvent } from '@myzum/shared';
 import { Simulator } from '@myzum/simulator';
 import type { Scenario } from '@myzum/simulator';
 
@@ -9,6 +9,8 @@ export interface Entry {
   category: SignalCategory;
   outcome: SignalOutcome;
   at: number;
+  /** Lo que el dueño deja ver de un evento real, ya en una línea. */
+  detail?: string;
 }
 /** `null`: ese proyecto empieza de cero y lo que tuviera a medias ya no cuenta. */
 type Listener = (projectId: string, signal: OfficeSignal | null) => void;
@@ -26,9 +28,16 @@ const toSignal = (e: MyzumEvent): OfficeSignal =>
     at: e.occurredAt,
   });
 
+/** De un evento real, solo lo que ha llegado: el servidor ya ha quitado lo demás (ADR 0002). */
+function detailOf(e: VisitorEvent): string | undefined {
+  if (e.mode === 'safe') return undefined;
+  const parts = [e.workflow, e.ref, e.message && `«${e.message}»`, e.actor && `@${e.actor}`];
+  return parts.filter(Boolean).join(' · ') || undefined;
+}
+
 /**
- * Actividad del modo simulación en esta visita. Todo ocurre en el navegador (ADR 0005): se
- * enciende al elegir "Simulación" y se apaga, sin dejar rastro, al salir.
+ * Lo que pasa en esta visita: actividad inventada, que nace en el navegador (ADR 0005), o la que
+ * llega del directo. Nunca las dos: cambiar de una a otra empieza de cero.
  */
 export class Activity {
   readonly #projects: readonly string[];
@@ -36,6 +45,7 @@ export class Activity {
   readonly #log = new Map<string, Entry[]>();
   readonly #open = new Map<string, Set<SignalCategory>>();
   #simulator: Simulator | null = null;
+  #live = false;
   #timer: ReturnType<typeof setInterval> | undefined;
   /** Segundos vividos: con la pestaña oculta no corren. */
   #clock = 0;
@@ -45,11 +55,38 @@ export class Activity {
   }
 
   get on(): boolean {
-    return this.#simulator !== null;
+    return this.#live || this.#simulator !== null;
+  }
+
+  /** Lo que se ve es real. */
+  get live(): boolean {
+    return this.#live;
+  }
+
+  /** Empieza a contar lo que llegue con `receive`. */
+  startLive(): void {
+    this.stop();
+    this.#live = true;
+    this.#clear();
+  }
+
+  /** Un evento real. Los repetidos y los atrasados, que llegan al reconectar, no cuentan. */
+  receive(event: VisitorEvent): void {
+    if (!this.#live) return;
+    const signal = signalFromVisitorEvent(event);
+    const last = this.log(event.projectId).find((e) => e.category === signal.category);
+    if (last && (event.at < last.at || (event.at === last.at && last.outcome === signal.outcome))) {
+      return;
+    }
+    this.#tell(signal, event.at, detailOf(event));
   }
 
   start(): void {
     if (this.#simulator) return;
+    if (this.#live) {
+      this.stop();
+      this.#clear();
+    }
     const [seed = 1] = crypto.getRandomValues(new Uint32Array(1));
     this.#clock = 0;
     this.#simulator = new Simulator(this.#projects, seed, Date.now());
@@ -63,8 +100,14 @@ export class Activity {
   stop(): void {
     clearInterval(this.#timer);
     this.#simulator = null;
+    this.#live = false;
     this.#log.clear();
     this.#open.clear();
+  }
+
+  /** Lo que quedase a medias en las oficinas ya no cuenta. */
+  #clear(): void {
+    for (const id of this.#projects) for (const listener of this.#listeners) listener(id, null);
   }
 
   /** Provoca una historia en un proyecto. */
@@ -78,30 +121,33 @@ export class Activity {
 
   #pump(): void {
     for (const { event } of this.#simulator?.advance(this.#clock) ?? []) {
-      const signal = toSignal(event);
-      const { projectId, category, outcome } = signal;
-      const log = this.#log.get(projectId) ?? [];
-      this.#log.set(
-        projectId,
-        [{ category, outcome, at: event.occurredAt }, ...log].slice(0, KEEP),
-      );
-      const open = this.#open.get(projectId) ?? new Set();
-      if (outcome === 'fail') open.add(category);
-      // Un build en verde arregla los tests rotos; una alerta solo la cierra su resolución.
-      else if (outcome === 'ok') {
-        for (const c of [...open])
-          if ((c === 'security') === (category === 'security')) open.delete(c);
-      }
-      this.#open.set(projectId, open);
-      for (const listener of this.#listeners) listener(projectId, signal);
+      this.#tell(toSignal(event), event.occurredAt);
     }
+  }
+
+  #tell(signal: OfficeSignal, at: number, detail?: string): void {
+    const { projectId, category, outcome } = signal;
+    const log = this.#log.get(projectId) ?? [];
+    const entry: Entry = { category, outcome, at, ...(detail && { detail }) };
+    this.#log.set(projectId, [entry, ...log].slice(0, KEEP));
+    const open = this.#open.get(projectId) ?? new Set();
+    if (outcome === 'fail') open.add(category);
+    // Un build en verde arregla los tests rotos; una alerta solo la cierra su resolución.
+    else if (outcome === 'ok') {
+      for (const c of [...open])
+        if ((c === 'security') === (category === 'security')) open.delete(c);
+    }
+    this.#open.set(projectId, open);
+    for (const listener of this.#listeners) listener(projectId, signal);
   }
 
   log(projectId: string): readonly Entry[] {
     return this.#log.get(projectId) ?? [];
   }
 
-  health(projectId: string): Health {
+  /** `null`: es el directo y de ese proyecto aún no ha llegado nada. No se inventa un "en verde". */
+  health(projectId: string): Health | null {
+    if (this.#live && !this.log(projectId).length) return null;
     if (this.#open.get(projectId)?.size) return 'fail';
     return this.log(projectId)[0]?.outcome === 'running' ? 'running' : 'ok';
   }

@@ -2,16 +2,68 @@ import type {
   AgentLook,
   AgentRole,
   CityTime,
+  InviteMode,
   Locale,
   RoomKind,
   TowerShape,
-  VisitorMode,
 } from '@myzum/shared';
 
 export interface EditStrings {
   title: string;
-  tabs: { buildings: string; city: string; cv: string; more: string };
-  projectTabs: { look: string; people: string; facts: string };
+  tabs: { buildings: string; city: string; cv: string; guests: string; more: string };
+  projectTabs: { look: string; people: string; facts: string; github: string };
+  guests: {
+    hint: string;
+    saveFirst: string;
+    watch: string;
+    ready: string;
+    once: (name: string) => string;
+    copyLink: string;
+    copyCode: string;
+    copied: string;
+    copyFailed: string;
+    create: string;
+    who: string;
+    whoHint: string;
+    sees: string;
+    modes: Record<InviteMode, [string, string]>;
+    lasts: string;
+    days: (n: number) => string;
+    go: string;
+    needsName: string;
+    failed: string;
+    tooMany: string;
+    active: string;
+    none: string;
+    loadFailed: string;
+    until: (day: string) => string;
+    drop: string;
+    sure: string;
+    dropped: string;
+    me: string;
+  };
+  github: {
+    hint: string;
+    none: string;
+    noApp: string;
+    privacy: string;
+    loadFailed: string;
+    repo: string;
+    nothing: string;
+    lost: string;
+    isPrivate: string;
+    more: string;
+    optIn: string;
+    optInHint: string;
+    shows: string;
+    showsHint: string;
+    display: Record<
+      'branches' | 'commitMessages' | 'authors' | 'securityDetails',
+      [string, string]
+    >;
+    release: string;
+    releaseHint: string;
+  };
   save: string;
   saving: string;
   saved: string;
@@ -96,8 +148,8 @@ export interface EditStrings {
   };
   city: {
     mode: string;
-    modes: Record<VisitorMode, [string, string]>;
-    notYet: string;
+    modes: Record<'sim' | 'safe', [string, string]>;
+    real: string;
     time: string;
     times: Record<CityTime, string>;
     palette: string;
@@ -153,8 +205,71 @@ export interface EditStrings {
 
 const es: EditStrings = {
   title: 'Editar mi ciudad',
-  tabs: { buildings: 'Edificios', city: 'Ciudad', cv: 'CV', more: 'Copia' },
-  projectTabs: { look: 'Edificio', people: 'Personajes', facts: 'Datos' },
+  tabs: { buildings: 'Edificios', city: 'Ciudad', cv: 'CV', guests: 'Invitados', more: 'Copia' },
+  projectTabs: { look: 'Edificio', people: 'Personajes', facts: 'Datos', github: 'GitHub' },
+  guests: {
+    hint: 'Cualquiera puede ver tu ciudad con su dirección. Lo que pasa de verdad en tus repositorios solo lo ve quien tenga un código tuyo.',
+    saveFirst: 'Guarda tu ciudad y podrás invitar.',
+    watch: 'Ver mi ciudad en directo',
+    ready: 'Código creado',
+    once: (name) =>
+      `Pásale este enlace a ${name}. Cópialo ahora: por seguridad no se vuelve a enseñar.`,
+    copyLink: 'Copiar enlace',
+    copyCode: 'Copiar solo el código',
+    copied: 'Copiado.',
+    copyFailed: 'No se ha podido copiar. Selecciónalo y cópialo a mano.',
+    create: 'Invitar a alguien',
+    who: 'Para quién es',
+    whoHint: 'Solo lo ves tú, para saber cuál anular.',
+    sees: 'Qué verá',
+    modes: {
+      full: ['Con detalle', 'Lo que hayas activado en cada edificio, al momento.'],
+      safe: ['Resumido', 'Si algo va bien o mal, sin detalles y con unos minutos de retraso.'],
+    },
+    lasts: 'Cuánto dura',
+    days: (n) => (n === 1 ? '1 día' : `${n} días`),
+    go: 'Crear código',
+    needsName: 'Escribe para quién es.',
+    failed: 'No se ha podido. Prueba otra vez.',
+    tooMany: 'Tienes 20 códigos activos, que es el máximo. Anula alguno.',
+    active: 'Códigos activos',
+    none: 'Ninguno.',
+    loadFailed: 'No se han podido cargar. Recarga la página.',
+    until: (day) => `hasta el ${day}`,
+    drop: 'Anular',
+    sure: 'Pulsa otra vez para anularlo',
+    dropped: 'Anulado. Quien lo estaba usando ya no ve nada.',
+    me: 'Yo',
+  },
+  github: {
+    hint: 'Los builds y las alertas de ese repositorio moverán la oficina de este edificio, desde que guardes.',
+    none: 'Todavía no has conectado ningún repositorio.',
+    noApp: 'En esta instancia no se puede conectar GitHub.',
+    privacy: 'Myzum no puede leer tu código: solo se entera de si algo ha ido bien o mal.',
+    loadFailed: 'No se han podido cargar tus repositorios. Recarga la página.',
+    repo: 'Repositorio',
+    nothing: 'Ninguno',
+    lost: 'Uno que ya no está conectado',
+    isPrivate: 'privado',
+    more: 'Añadir o quitar repositorios en GitHub',
+    optIn: 'Enseñar este edificio aunque su repositorio sea privado',
+    optInHint:
+      'Sin marcarlo, el edificio no sale en tu ciudad. El nombre del repositorio no se enseña nunca.',
+    shows: 'Qué ve quien tiene un código con detalle',
+    showsHint: 'Si no marcas nada, solo verá si algo va bien o mal.',
+    display: {
+      branches: ['Ramas y workflows', 'Por ejemplo, «main» y «CI».'],
+      commitMessages: ['Mensajes de commit', 'Solo la primera línea.'],
+      authors: ['Quién lo ha hecho', 'Su nombre de usuario de GitHub.'],
+      securityDetails: [
+        'Alertas de seguridad',
+        'Que hay una alerta y lo grave que es. Nunca cuál.',
+      ],
+    },
+    release: 'Workflow que publica versiones',
+    releaseHint:
+      'Su nombre tal como sale en GitHub. Cuando acabe bien, la oficina lo celebrará como una versión.',
+  },
   save: 'Guardar',
   saving: 'Guardando…',
   saved: 'Todo guardado',
@@ -282,12 +397,10 @@ const es: EditStrings = {
   city: {
     mode: 'Cómo te ven',
     modes: {
-      full: ['Completo', 'Lo que tú decidas enseñar de GitHub.'],
-      safe: ['Seguro', 'Sin autores, ramas ni alertas.'],
-      sim: ['Simulación', 'Actividad inventada; no sale ningún dato real.'],
+      sim: ['Animada', 'Con actividad inventada, y la web lo dice.'],
+      safe: ['En calma', 'Sin actividad.'],
     },
-    notYet:
-      'GitHub todavía no está conectado: en Completo y en Seguro, de momento, la ciudad está en calma.',
+    real: 'Lo que pasa de verdad solo lo ve quien tenga un código tuyo. Se crean en Invitados.',
     time: 'Hora del día',
     times: { night: 'Noche', dusk: 'Atardecer', day: 'Día' },
     palette: 'Colores',
@@ -346,8 +459,74 @@ const es: EditStrings = {
 
 const en: EditStrings = {
   title: 'Edit my city',
-  tabs: { buildings: 'Buildings', city: 'City', cv: 'CV', more: 'Backup' },
-  projectTabs: { look: 'Building', people: 'Characters', facts: 'Details' },
+  tabs: { buildings: 'Buildings', city: 'City', cv: 'CV', guests: 'Guests', more: 'Backup' },
+  projectTabs: { look: 'Building', people: 'Characters', facts: 'Details', github: 'GitHub' },
+  guests: {
+    hint: 'Anyone can see your city with its address. What is really going on in your repositories is only for people who have a code from you.',
+    saveFirst: 'Save your city and you will be able to invite people.',
+    watch: 'Watch my city live',
+    ready: 'Code created',
+    once: (name) =>
+      `Send this link to ${name}. Copy it now: for security, it will not be shown again.`,
+    copyLink: 'Copy link',
+    copyCode: 'Copy just the code',
+    copied: 'Copied.',
+    copyFailed: 'Could not copy it. Select it and copy it by hand.',
+    create: 'Invite someone',
+    who: 'Who is it for',
+    whoHint: 'Only you see this, to know which one to cancel.',
+    sees: 'What they will see',
+    modes: {
+      full: ['In detail', 'Whatever you turned on in each building, right away.'],
+      safe: [
+        'In brief',
+        'Whether things go well or badly, without details and a few minutes late.',
+      ],
+    },
+    lasts: 'How long it lasts',
+    days: (n) => (n === 1 ? '1 day' : `${n} days`),
+    go: 'Create code',
+    needsName: 'Write who it is for.',
+    failed: 'That did not work. Try again.',
+    tooMany: 'You have 20 active codes, which is the maximum. Cancel one.',
+    active: 'Active codes',
+    none: 'None.',
+    loadFailed: 'They could not be loaded. Reload the page.',
+    until: (day) => `until ${day}`,
+    drop: 'Cancel',
+    sure: 'Press again to cancel it',
+    dropped: 'Cancelled. Whoever was using it no longer sees anything.',
+    me: 'Me',
+  },
+  github: {
+    hint: 'Builds and alerts from that repository will move the office in this building, from the moment you save.',
+    none: 'You have not connected any repository yet.',
+    noApp: 'GitHub cannot be connected on this instance.',
+    privacy: 'Myzum cannot read your code: it only learns whether something went well or badly.',
+    loadFailed: 'Your repositories could not be loaded. Reload the page.',
+    repo: 'Repository',
+    nothing: 'None',
+    lost: 'One that is no longer connected',
+    isPrivate: 'private',
+    more: 'Add or remove repositories on GitHub',
+    optIn: 'Show this building even though its repository is private',
+    optInHint:
+      'Unless you tick this, the building is not shown in your city. The repository name is never shown.',
+    shows: 'What people with a detailed code see',
+    showsHint: 'If you tick nothing, they only see whether things go well or badly.',
+    display: {
+      branches: ['Branches and workflows', 'For example, “main” and “CI”.'],
+      commitMessages: ['Commit messages', 'Only the first line.'],
+      authors: ['Who did it', 'Their GitHub user name.'],
+      securityDetails: [
+        'Security alerts',
+        'That there is an alert and how serious it is. Never which one.',
+      ],
+    },
+    release: 'Workflow that publishes versions',
+    releaseHint:
+      'Its name as shown on GitHub. When it ends well, the office will celebrate it as a release.',
+  },
   save: 'Save',
   saving: 'Saving…',
   saved: 'All saved',
@@ -475,11 +654,10 @@ const en: EditStrings = {
   city: {
     mode: 'How others see you',
     modes: {
-      full: ['Full', 'Whatever you choose to show from GitHub.'],
-      safe: ['Safe', 'No authors, branches or alerts.'],
-      sim: ['Simulation', 'Made-up activity; no real data leaves.'],
+      sim: ['Lively', 'With made-up activity, and the page says so.'],
+      safe: ['Quiet', 'No activity.'],
     },
-    notYet: 'GitHub is not connected yet: for now, the city is quiet in Full and Safe.',
+    real: 'What is really going on is only for people who have a code from you. Create them in Guests.',
     time: 'Time of day',
     times: { night: 'Night', dusk: 'Dusk', day: 'Day' },
     palette: 'Colours',

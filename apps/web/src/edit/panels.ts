@@ -14,7 +14,7 @@ import type {
 import { h } from '../dom.ts';
 import { STRINGS, textIn } from '../i18n.ts';
 import { planOf } from '../office.ts';
-import type { CvInfo } from './api.ts';
+import type { CvInfo, Repos } from './api.ts';
 import { dropRoom, heldBack, move, newAgent, newProject, newRoom, own, put } from './draft.ts';
 import type { Agent, Draft } from './draft.ts';
 import {
@@ -29,6 +29,8 @@ import {
   twice,
 } from './fields.ts';
 import type { Form } from './fields.ts';
+import { githubPanel, guestsPanel } from './guests.ts';
+import type { Guests } from './guests.ts';
 import type { EditStrings } from './strings.ts';
 
 export type HomeTab = keyof EditStrings['tabs'];
@@ -46,8 +48,12 @@ export interface Desk {
   readonly login: string;
   /** Sin la clave: aquí no se puede subir un PDF. */
   readonly cvFile: CvInfo | null | undefined;
-  /** Es el editor de tu equipo, sin cuenta que borrar. */
+  /** Es el editor de tu equipo: ni cuenta que borrar, ni GitHub, ni directo. */
   readonly local: boolean;
+  /** Dirección ya guardada, o `null` si la ciudad aún no existe. */
+  readonly slug: string | null;
+  readonly repos: Repos | null;
+  readonly guests: Guests | null;
   /** Cambia un campo. `key` lo identifica, para deshacer de una vez lo que se escribe seguido. */
   change: (key: string, how: () => void) => void;
   /** Cambia algo que obliga a rehacer el panel. */
@@ -176,11 +182,11 @@ function city(d: Desk): HTMLElement[] {
         const [text, note] = s.city.modes[value];
         return { value, text, note };
       }),
-      visitors.defaultMode,
+      visitors.defaultMode === 'sim' ? 'sim' : 'safe',
       (mode) => d.change('mode', () => void (mode && (visitors.defaultMode = mode))),
       'tall',
     ),
-    h('p', { class: 'hint' }, s.city.notYet),
+    d.local ? null : h('p', { class: 'hint' }, s.city.real),
     choices<CityTime>(
       s.city.time,
       keysOf(s.city.times).map((value) => ({ value, text: s.city.times[value] })),
@@ -224,7 +230,7 @@ function city(d: Desk): HTMLElement[] {
     }),
     h('h3', {}, s.city.links),
     ...linkFields(d, PAGE_KINDS, 'page.links', page.links, (v) => put(page, 'links', v)),
-  ];
+  ].filter((x) => x !== null);
 }
 
 /** Lista de cosas que se pliegan: experiencia, estudios o salas. */
@@ -640,7 +646,7 @@ function facts(d: Desk, p: Project, path: string, title: HTMLElement): HTMLEleme
   ];
 }
 
-const HOME = { buildings, city, cv: curriculum, more } satisfies Record<
+const HOME = { buildings, city, cv: curriculum, guests: guestsPanel, more } satisfies Record<
   HomeTab,
   (d: Desk) => HTMLElement[]
 >;
@@ -653,11 +659,13 @@ export function panelOf(d: Desk, place: Place): HTMLElement[] {
     h(
       'nav',
       { class: 'tabs', 'aria-label': s.title },
-      ...keysOf(names).map((tab) => {
-        const b = button(names[tab], () => d.go(to(tab)));
-        b.setAttribute('aria-current', String(tab === now));
-        return b;
-      }),
+      ...keysOf(names)
+        .filter((tab) => !d.local || (tab !== 'guests' && tab !== 'github'))
+        .map((tab) => {
+          const b = button(names[tab], () => d.go(to(tab)));
+          b.setAttribute('aria-current', String(tab === now));
+          return b;
+        }),
     );
   const at = place.at === 'project' ? draft.projects.findIndex((p) => p.id === place.id) : -1;
   const project = draft.projects[at];
@@ -677,7 +685,9 @@ export function panelOf(d: Desk, place: Place): HTMLElement[] {
       ? look(d, project, path)
       : place.tab === 'people'
         ? people(d, project, path, place.agent)
-        : facts(d, project, path, title);
+        : place.tab === 'github'
+          ? githubPanel(d, project, path)
+          : facts(d, project, path, title);
   return [
     button(s.back, () => d.go({ at: 'home', tab: 'buildings' }), 'back'),
     title,
@@ -692,6 +702,7 @@ export function placeOf(path: string, draft: Draft): Place {
   const project = top === 'projects' ? draft.projects[Number(index)] : undefined;
   if (project) {
     const { id } = project;
+    if (part === 'sources') return { at: 'project', id, tab: 'github' };
     if (part === 'tower') return { at: 'project', id, tab: 'look' };
     if (part === 'rooms') return { at: 'project', id, tab: 'people' };
     if (part === 'agents') {

@@ -59,7 +59,7 @@ describe('actividad de la simulación', () => {
         expect(now, `semilla ${seed}: ${category} ${outcome}`).toBe(
           alert || broken ? 'fail' : rest,
         );
-        seen.add(now);
+        if (now) seen.add(now);
         if (wasAlert && category !== 'security' && outcome === 'ok') seen.add('verde con alerta');
         if (wasAlert && !alert) seen.add('alerta cerrada');
       });

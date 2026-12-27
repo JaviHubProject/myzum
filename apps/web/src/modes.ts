@@ -1,13 +1,11 @@
 import type { VisitorMode } from '@myzum/shared';
 
-/** De más a menos detalle. */
-const ORDER: readonly VisitorMode[] = ['full', 'safe', 'sim'];
-
 /**
- * Modos que puede elegir quien visita: el que asignó el servidor y los que enseñan menos.
- * Nunca uno más abierto (ADR 0015). Es solo una forma de mirar: no se envía a ningún sitio,
- * y lo que el modo asignado no permite ver ni siquiera ha llegado al navegador.
+ * Cómo se puede mirar una ciudad: con eventos reales, que solo da un código (ADR 0035), en calma o
+ * con actividad inventada.
  */
-export const allowedModes = (assigned: VisitorMode): VisitorMode[] =>
-  // Un modo desconocido no ofrece ninguno: con -1, `slice` daría justo el final de la lista.
-  ORDER.includes(assigned) ? ORDER.slice(ORDER.indexOf(assigned)) : [];
+export type Look = 'live' | 'calm' | 'sim';
+
+/** Las formas de mirar que hay en esta visita, primero la de entrada. `sim` está siempre. */
+export const looksFor = (assigned: VisitorMode, hasCode: boolean): Look[] =>
+  hasCode ? ['live', 'sim'] : assigned === 'sim' ? ['sim'] : ['calm', 'sim'];

@@ -8,9 +8,10 @@
  * sin token o con uno incorrecto responde exactamente como cualquier ruta desconocida.
  */
 import { createApp } from './app.ts';
+import { devFetch } from './dev/github.ts';
 import { addDevSeedRoute } from './dev/seed.ts';
 
 // Wrangler exige que el módulo de entrada exporte solo manejadores y clases.
 export { PageDO } from './page/page-do.ts';
 
-export default addDevSeedRoute(createApp());
+export default addDevSeedRoute(createApp(devFetch));

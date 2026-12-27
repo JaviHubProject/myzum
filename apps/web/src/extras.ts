@@ -61,7 +61,7 @@ export function stackList(stack: PublicProject['stack'], locale: Locale): HTMLEl
   );
 }
 
-/** Punto de color y texto con cómo va un proyecto. Fuera de la simulación, vacío. */
+/** Punto de color y texto con cómo va un proyecto. Sin actividad, vacío. */
 export function paintHealth(
   el: HTMLElement | undefined,
   projectId: string,
@@ -70,7 +70,11 @@ export function paintHealth(
 ): void {
   if (!el) return;
   const health = activity.on ? activity.health(projectId) : null;
-  const text = health ? STRINGS[locale].sim.health[health] : '';
+  const text = health
+    ? STRINGS[locale].sim.health[health]
+    : activity.on
+      ? STRINGS[locale].live.quiet
+      : '';
   if (el.textContent === text) return;
   el.className = health ? `state is-${health}` : 'state';
   el.replaceChildren(text);

@@ -1,8 +1,9 @@
-import type { Locale, VisitorMode } from '@myzum/shared';
+import type { Locale } from '@myzum/shared';
 import { BRAND } from './brand.ts';
 import { h } from './dom.ts';
 import { STRINGS } from './i18n.ts';
-import { allowedModes } from './modes.ts';
+import type { LinkState } from './live.ts';
+import type { Look } from './modes.ts';
 
 export const VIEWS = ['city', 'cards', 'text'] as const;
 export type View = (typeof VIEWS)[number];
@@ -28,24 +29,43 @@ function segmented<T extends string>(
 export interface HeaderOptions {
   locale: Locale;
   view: View;
-  /** Modo que asignó el servidor a esta visita. */
-  assigned: VisitorMode;
-  /** Modo con el que se está mirando: el asignado o uno con menos detalle. */
-  mode: VisitorMode;
+  /** Formas de mirar que hay en esta visita. */
+  looks: readonly Look[];
+  look: Look;
+  /** Qué se enseña en directo y cómo va la conexión; `null` si no hay código. */
+  live: { mode: 'full' | 'safe'; state: LinkState } | null;
+  /** Aquí se puede usar un código de invitado. */
+  codes: boolean;
   onView: (view: View) => void;
-  onMode: (mode: VisitorMode) => void;
+  onLook: (look: Look) => void;
   onLocale: () => void;
+  onCode: () => void;
 }
 
-export function headerView(o: HeaderOptions): HTMLElement {
+export interface Header {
+  el: HTMLElement;
+  /** Pone al día el aviso sin volver a montar nada: la conexión cambia mientras se mira. */
+  refresh: (look: Look, live: HeaderOptions['live']) => void;
+}
+
+export function headerView(o: HeaderOptions): Header {
   const s = STRINGS[o.locale];
-  const modes = allowedModes(o.assigned);
-  // "No sale ningún dato real" solo es verdad si la simulación la asignó el servidor.
-  const explain = (mode: VisitorMode) =>
-    mode === 'sim' && o.assigned !== 'sim' ? s.simView : s.mode[mode];
+  const explain = (look: Look, live: HeaderOptions['live']) => {
+    if (look === 'live' && live) return s.live[live.state === 'live' ? live.mode : live.state];
+    if (live?.state === 'refused')
+      return `${s.live.refused} ${s.mode[look === 'sim' ? 'sim' : 'calm']}`;
+    // "No sale ningún dato real" solo es verdad si no hay código.
+    return look === 'sim' && live ? s.simView : s.mode[look === 'sim' ? 'sim' : 'calm'];
+  };
   // En simulación el aviso no se esconde nunca, ni en pantallas pequeñas: `styles.css`.
-  const noteClass = (mode: VisitorMode) => (mode === 'sim' ? 'note invented' : 'note');
-  const note = h('p', { class: noteClass(o.mode), 'aria-live': 'polite' }, explain(o.mode));
+  const noteClass = (look: Look) =>
+    look === 'sim' ? 'note invented' : look === 'live' ? 'note real' : 'note';
+  const note = h('p', { 'aria-live': 'polite' });
+  const refresh: Header['refresh'] = (look, live) => {
+    note.setAttribute('class', noteClass(look));
+    note.replaceChildren(explain(look, live));
+  };
+  refresh(o.look, o.live);
   const other = o.locale === 'es' ? 'en' : 'es';
   const lang = h(
     'button',
@@ -53,8 +73,10 @@ export function headerView(o: HeaderOptions): HTMLElement {
     other.toUpperCase(),
   );
   lang.addEventListener('click', o.onLocale);
+  const code = h('button', { type: 'button', class: 'code' }, s.live.haveCode);
+  code.addEventListener('click', o.onCode);
 
-  return h(
+  const el = h(
     'header',
     { class: 'top' },
     h('span', { class: 'brand' }, BRAND),
@@ -68,19 +90,21 @@ export function headerView(o: HeaderOptions): HTMLElement {
     h(
       'div',
       { class: 'visit' },
-      modes.length > 1
-        ? segmented(
-            s.visitMode,
-            modes.map((value) => ({ value, text: s.modeName[value] })),
-            o.mode,
-            (mode) => {
-              note.className = noteClass(mode);
-              note.replaceChildren(explain(mode));
-              o.onMode(mode);
-            },
-          )
-        : null,
+      h(
+        'div',
+        { class: 'how' },
+        o.looks.length > 1
+          ? segmented(
+              s.visitMode,
+              o.looks.map((value) => ({ value, text: s.lookName[value] })),
+              o.look,
+              o.onLook,
+            )
+          : null,
+        o.codes && (!o.live || o.live.state === 'refused') ? code : null,
+      ),
       note,
     ),
   );
+  return { el, refresh };
 }

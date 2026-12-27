@@ -1,16 +1,28 @@
 import './editor.css';
-import type { Locale } from '@myzum/shared';
+import type { Invite, Locale, NewInvite } from '@myzum/shared';
 import type { User } from '../account.ts';
 import { BRAND } from '../brand.ts';
 import type { LiveView } from '../cards-view.ts';
 import { h, saveFile } from '../dom.ts';
 import { STRINGS } from '../i18n.ts';
 import { applyTheme, palette } from '../theme.ts';
-import { deleteAccount, loadOffer, publish, publishState, saveDraft, sendCv } from './api.ts';
-import type { CvInfo, Issue, Loaded, Offer } from './api.ts';
+import {
+  createInvite,
+  deleteAccount,
+  loadInvites,
+  loadOffer,
+  loadRepos,
+  publish,
+  publishState,
+  removeInvite,
+  saveDraft,
+  sendCv,
+} from './api.ts';
+import type { CvInfo, Issue, Loaded, Made, Offer, Repos } from './api.ts';
 import { arrange, History, previewOf, starter } from './draft.ts';
 import type { Draft } from './draft.ts';
 import { button, Form } from './fields.ts';
+import type { Guests } from './guests.ts';
 import { fieldPath, panelOf, placeOf } from './panels.ts';
 import type { Desk, Place } from './panels.ts';
 import { Album, EditScene } from './scene.ts';
@@ -41,6 +53,11 @@ export function editorView(o: EditorOptions): LiveView {
   let place: Place = { at: 'home', tab: 'buildings' };
   let waiting = 0;
   let closed = false;
+  let repos: Repos | null = null;
+  let invites: Invite[] | null = null;
+  let made: Made | null = null;
+  const blank = (): NewInvite => ({ label: '', mode: 'full', days: 30 });
+  let asking = blank();
   const history = new History();
   const form = new Form();
   const album = new Album(palette(draft.page.theme).accent);
@@ -138,6 +155,8 @@ export function editorView(o: EditorOptions): LiveView {
 
   function go(to: Place): void {
     place = to;
+    // El código se enseña una vez: al salir de Invitados ya no está.
+    if (to.at !== 'home' || to.tab !== 'guests') made = null;
     panel.replaceChildren(...panelOf(desk(), place));
     panel.scrollTop = 0;
     const chosen = to.at === 'project' && to.agent !== undefined ? '.person input' : 'h2';
@@ -153,6 +172,9 @@ export function editorView(o: EditorOptions): LiveView {
     login: o.user.login,
     cvFile,
     local: o.local,
+    slug,
+    repos,
+    guests: o.local ? null : guests(),
     change: (key, how) => {
       history.keep(draft, key, Date.now());
       how();
@@ -173,6 +195,62 @@ export function editorView(o: EditorOptions): LiveView {
     upload: (file) => void restore(file),
     dropAccount: () => void dropAccount(),
   });
+
+  const guests = (): Guests => ({
+    invites,
+    made,
+    asking,
+    create: () => {
+      asking.label = asking.label.trim();
+      if (!asking.label) return say(s.guests.needsName);
+      void invite(asking).then((done) => {
+        if (!done) return;
+        made = done;
+        asking = blank();
+        say('');
+        render();
+        panel.querySelector<HTMLElement>('.made button')?.focus();
+      });
+    },
+    remove: (id) =>
+      void removeInvite(o.user, id).then((done) => {
+        if (!done) return say(s.guests.failed);
+        invites = invites?.filter((i) => i.id !== id) ?? null;
+        if (made?.invite.id === id) made = null;
+        say(s.guests.dropped);
+        render();
+      }),
+    copy: (text) =>
+      void navigator.clipboard.writeText(text).then(
+        () => say(s.guests.copied),
+        () => say(s.guests.copyFailed),
+      ),
+    watch: () =>
+      void invite({ label: s.guests.me, mode: 'full', days: 1 }).then((done) => {
+        if (done && slug !== null) location.assign(`/p/${slug}#k=${done.code}`);
+      }),
+  });
+
+  /** Crea un código. Null si no se ha podido, y ya se ha dicho por qué. */
+  async function invite(what: NewInvite): Promise<Made | null> {
+    const done = await createInvite(o.user, what);
+    if (done === null || done === 'too_many') {
+      say(done === null ? s.guests.failed : s.guests.tooMany);
+      return null;
+    }
+    invites = [done.invite, ...(invites ?? [])];
+    return done;
+  }
+
+  /** Lo que no hace falta para empezar a editar. */
+  async function loadRest(): Promise<void> {
+    [repos, invites] = await Promise.all([loadRepos(), loadInvites()]);
+    if (closed) return;
+    const waiting =
+      (place.at === 'home' && place.tab === 'guests') ||
+      (place.at === 'project' && place.tab === 'github');
+    if (waiting) render();
+  }
 
   /** Devuelve si ha quedado todo guardado. */
   async function store(): Promise<boolean> {
@@ -342,6 +420,7 @@ export function editorView(o: EditorOptions): LiveView {
       addEventListener('beforeunload', guard);
       addEventListener('keydown', onKey);
       preview(0);
+      if (!o.local) void loadRest();
     },
     stop: () => {
       closed = true;

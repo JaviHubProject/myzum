@@ -107,7 +107,10 @@ export function addOwnerRoutes(app: App): void {
   app.get('/api/my/repos', async (c) => {
     const session = await sessionOf(c);
     if (!session) return c.json<ErrorBody>({ error: 'signed_out' }, 401, NO_STORE);
-    return c.json({ repos: await reposOf(c.env.DB, session.accountId) }, 200, NO_STORE);
+    const app = /^[a-z0-9-]{1,60}$/.exec(c.env.GITHUB_APP_SLUG ?? '')?.[0];
+    const install = app ? `https://github.com/apps/${app}/installations/new` : null;
+    const repos = await reposOf(c.env.DB, session.accountId);
+    return c.json({ repos, install }, 200, NO_STORE);
   });
 
   // Se borra todo y de verdad: la página, la cuenta y todas sus sesiones.

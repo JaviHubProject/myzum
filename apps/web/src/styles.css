@@ -786,6 +786,20 @@ main#proyectos {
   display: grid;
 }
 
+.provoke {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.real .provoke {
+  display: none;
+}
+
+.real .badge {
+  color: #06280f;
+  background: #4ade80;
+}
+
 .simulated .ambient:not(.hint) {
   display: none;
 }
@@ -841,6 +855,12 @@ main#proyectos {
   border-left: 4px solid #ffffff3d;
 }
 
+.feed small {
+  display: block;
+  color: var(--panel-mute);
+  overflow-wrap: anywhere;
+}
+
 .feed .is-ok {
   border-color: #4ade80;
 }
@@ -877,6 +897,12 @@ main#proyectos {
 }
 
 .seg button,
+.lang,
+.code {
+  white-space: nowrap;
+}
+
+.seg button,
 .lang {
   min-height: 2.5rem;
   padding: 0 1rem;
@@ -904,6 +930,68 @@ main#proyectos {
   justify-self: end;
   justify-items: end;
   gap: 0.5rem;
+}
+
+.how {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.how:empty {
+  display: none;
+}
+
+.code {
+  min-height: 3rem;
+  border: 0;
+  color: var(--panel-ink);
+  background: var(--panel);
+}
+
+.code-box {
+  width: min(28rem, calc(100vw - 2rem));
+  padding: 1.6rem;
+  border: 0;
+  border-radius: 1.2rem;
+  color: var(--panel-ink);
+  background: var(--panel);
+}
+
+.code-box::backdrop {
+  background: #050a18b3;
+}
+
+.code-box form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.code-box input {
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0 0.9rem;
+  border: 1px solid #ffffff4d;
+  border-radius: 0.7rem;
+  font: inherit;
+  color: inherit;
+  background: #ffffff14;
+}
+
+.code-box .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.code-box .wrong {
+  color: #ff9aa8;
+}
+
+.code-box .wrong:empty {
+  display: none;
 }
 
 .note {
@@ -1491,6 +1579,14 @@ main#proyectos {
     padding: 0 0.5rem;
   }
 
+  .how {
+    justify-content: stretch;
+  }
+
+  .how > * {
+    flex: 1;
+  }
+
   .note {
     max-width: none;
     padding: 0.5rem 0.9rem;
@@ -1533,15 +1629,15 @@ main#proyectos {
 
 /* Sin selector de modo, la cabecera del móvil es más baja: ese sitio es para el dibujo. */
 @media (max-width: 48rem) and (orientation: portrait) {
-  .top:not(:has(.visit .seg)) ~ .lobby {
+  .top:not(:has(.how > *)) ~ .lobby {
     padding-top: 8.2rem;
   }
 
-  .top:not(:has(.visit .seg)) ~ .city .heading {
+  .top:not(:has(.how > *)) ~ .city .heading {
     top: 8.2rem;
   }
 
-  .top:not(:has(.visit .seg)) ~ .office {
+  .top:not(:has(.how > *)) ~ .office {
     padding-top: 7.8rem;
   }
 
@@ -1585,6 +1681,10 @@ main#proyectos {
   .visit {
     grid-column: auto;
     justify-self: end;
+  }
+
+  .city > .heading {
+    top: 4.8rem;
   }
 
   /* Del título solo queda el botón del CV. */
@@ -1632,7 +1732,7 @@ main#proyectos {
     line-height: 1.25;
   }
 
-  .top:has(.visit .seg):has(.invented) ~ .office .panel {
+  .top:has(.how > *):has(.invented) ~ .office .panel {
     margin-top: 7.2rem;
   }
 }
