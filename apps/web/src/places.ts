@@ -3,7 +3,7 @@ import type { Locale, Neighbour, Reported, ReportReason } from '@myzum/shared';
 import { loadMe } from './account.ts';
 import type { User } from './account.ts';
 import { BRAND } from './brand.ts';
-import { h } from './dom.ts';
+import { h, outside } from './dom.ts';
 import type { Child } from './dom.ts';
 import { favourites, toggleFavourite } from './favourites.ts';
 import type { Favourite } from './favourites.ts';
@@ -29,7 +29,7 @@ export async function placeView(
       ? [s.explore.title, await explore(s)]
       : path === '/moderar'
         ? [s.admin.title, await moderate(s)]
-        : [s.privacy.title, privacy(s)];
+        : [s.privacy.title, await privacy(s)];
   const other = o.locale === 'es' ? 'en' : 'es';
   const lang = h('button', { type: 'button', class: 'lang', lang: other }, other.toUpperCase());
   lang.setAttribute('aria-label', s.otherLanguage);
@@ -104,23 +104,62 @@ async function explore(s: PlacesStrings): Promise<Child[]> {
   ];
 }
 
-const privacy = (s: PlacesStrings): Child[] => [
-  h('p', { class: 'home-text' }, s.privacy.text),
-  ...s.privacy.parts.flatMap(([title, ...lines]) => [
-    h('h2', {}, title),
-    h('ul', {}, ...lines.map((l) => h('li', {}, l))),
-  ]),
-];
+async function privacy(s: PlacesStrings): Promise<Child[]> {
+  const about = await load<{ operator: { name: string; url: string } | null }>('/api/about');
+  const who = about?.operator;
+  return [
+    h('p', { class: 'home-text' }, s.privacy.text),
+    who ? h('p', {}, s.privacy.who, outside(who.url, who.name)) : null,
+    ...s.privacy.parts.flatMap(([title, ...lines]) => [
+      h('h2', {}, title),
+      h('ul', {}, ...lines.map((l) => h('li', {}, l))),
+    ]),
+  ];
+}
+
+/** Para retirar una página que nadie ha denunciado, o que no cabe en la lista. */
+function lookUp(user: User, s: PlacesStrings): HTMLElement {
+  const input = h('input', { id: 'buscar' });
+  input.autocomplete = 'off';
+  input.required = true;
+  const found = h('div', { role: 'status' });
+  const form = h(
+    'form',
+    { class: 'look-up' },
+    h('label', { for: 'buscar' }, s.admin.find),
+    input,
+    h('button', { type: 'submit' }, s.admin.look),
+  );
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    // Vale también la dirección entera, copiada del navegador.
+    const slug = input.value.trim().split('/').pop() ?? '';
+    void load<Reported>(`/api/admin/pages/${encodeURIComponent(slug)}`).then((p) =>
+      found.replaceChildren(
+        p
+          ? h('ul', { class: 'cities', role: 'list' }, reportedCity(p, user, s))
+          : h('p', {}, s.admin.notFound),
+      ),
+    );
+  });
+  return h('div', {}, form, found);
+}
 
 async function moderate(s: PlacesStrings): Promise<Child[]> {
   const me = await loadMe();
   const found = me?.user?.admin ? await load<{ pages: Reported[] }>('/api/admin/pages') : null;
   const user = me?.user;
   if (!user || !found) return [h('p', { role: 'alert' }, s.admin.closed)];
-  if (!found.pages.length) return [h('p', {}, s.admin.none)];
   return [
     h('p', { class: 'home-text' }, s.admin.text),
-    h('ul', { class: 'cities', role: 'list' }, ...found.pages.map((p) => reportedCity(p, user, s))),
+    found.pages.length
+      ? h(
+          'ul',
+          { class: 'cities', role: 'list' },
+          ...found.pages.map((p) => reportedCity(p, user, s)),
+        )
+      : h('p', {}, s.admin.none),
+    lookUp(user, s),
   ];
 }
 
@@ -140,7 +179,7 @@ function reportedCity(p: Reported, user: User, s: PlacesStrings): HTMLElement {
     b.disabled = true;
     void fetch(`/api/admin/pages/${p.slug}/blocked`, {
       method: blocked ? 'DELETE' : 'PUT',
-      headers: { 'X-Myzum-CSRF': user.csrf },
+      headers: { 'X-Myzum-CSRF': user.csrf, 'If-Match': `"${p.mark}"` },
     })
       .then((res) => res.ok)
       .catch(() => false)

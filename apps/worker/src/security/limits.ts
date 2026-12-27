@@ -15,6 +15,24 @@ export interface LimitEnv {
 type Kind = keyof LimitEnv;
 
 /**
+ * De quién se cuenta. En IPv6 cada casa recibe una red entera (/64, las cuatro primeras partes):
+ * contar cada dirección por separado sería no contar.
+ */
+export function networkOf(ip: string): string {
+  if (!ip.includes(':')) return ip;
+  const [head = '', tail] = ip.toLowerCase().split('::');
+  const parts = head ? head.split(':') : [];
+  if (tail !== undefined) {
+    const rest = tail ? tail.split(':').length : 0;
+    while (parts.length + rest < 8) parts.push('0');
+  }
+  return parts
+    .slice(0, 4)
+    .map((p) => p.replace(/^0+(?=.)/, ''))
+    .join(':');
+}
+
+/**
  * Frena a quien pide demasiado (T27, T28, T34). La dirección IP solo se usa aquí: ni se guarda
  * ni se escribe en el registro. Al contador le llega su resumen, mezclado con un secreto de esta
  * instancia y con el día: no sirve para seguir a nadie de un día a otro.
@@ -26,7 +44,7 @@ export const limited =
   async (c, next) => {
     const limit = c.env[kind];
     if (limit) {
-      const ip = c.req.header('CF-Connecting-IP') ?? '';
+      const ip = networkOf(c.req.header('CF-Connecting-IP') ?? '');
       const day = Math.floor(Date.now() / 86_400_000);
       const salt = c.env.GITHUB_CLIENT_SECRET ?? '';
       const key = await sha256Hex(`${kind}:${day}:${salt}:${ip}`);

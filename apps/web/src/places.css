@@ -86,3 +86,26 @@
   display: grid;
   gap: 0.7rem;
 }
+
+.look-up {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+.look-up label {
+  width: 100%;
+}
+
+.look-up input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 0.7rem 1rem;
+  font: inherit;
+  color: inherit;
+  background: #17111f;
+  border: 1px solid #6b5f7a;
+  border-radius: 0.75rem;
+}

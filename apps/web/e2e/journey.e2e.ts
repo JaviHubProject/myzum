@@ -265,12 +265,17 @@ describe('una persona nueva', () => {
     await guest.waitForSelector('main.notice');
     await grace.goto(ORIGIN);
     expect(await text(grace, '.home-status')).toContain('ha retirado tu ciudad');
-    await mod.click('.cities >> text=Devolver');
-    await mod.waitForSelector('.cities >> text=Retirar');
+    // También buscándola por su dirección, copiada entera.
+    await mod.reload();
+    await mod.getByLabel('Buscar una página').fill(`${ORIGIN}/p/ciudad-grace`);
+    await mod.click('.look-up button');
+    await mod.click('.look-up + div >> text=Devolver');
+    await mod.waitForSelector('.look-up + div >> text=Retirar');
     await guest.reload();
     await guest.waitForSelector('.page-foot');
     await guest.click('.page-foot >> text=Privacidad');
     await guest.waitForSelector('.paper h1 >> text=Privacidad');
+    expect(await text(guest, '.paper')).toContain('responde de tus datos');
     await guest.click('.lang');
     await guest.waitForSelector('.paper h1 >> text=Privacy');
   });

@@ -15,7 +15,12 @@ export interface PlacesStrings {
     saved: string;
   };
   /** Cada parte: su título y lo que dice. */
-  privacy: { title: string; text: string; parts: readonly (readonly [string, ...string[]])[] };
+  privacy: {
+    title: string;
+    text: string;
+    /** Va seguido de su usuario de GitHub. */ who: string;
+    parts: readonly (readonly [string, ...string[]])[];
+  };
   report: {
     title: string;
     text: string;
@@ -33,6 +38,9 @@ export interface PlacesStrings {
     restore: string;
     blocked: string;
     failed: string;
+    find: string;
+    look: string;
+    notFound: string;
   };
 }
 
@@ -54,6 +62,7 @@ export const PLACES: Record<Locale, PlacesStrings> = {
     privacy: {
       title: 'Privacidad',
       text: 'Qué guarda Myzum, para qué y cómo se borra.',
+      who: 'Esta web la lleva, y responde de tus datos, esta persona en GitHub: ',
       parts: [
         [
           'Si solo visitas',
@@ -68,12 +77,16 @@ export const PLACES: Record<Locale, PlacesStrings> = {
           'Lo que escribes en tu ciudad y tu CV son públicos: los ve cualquiera que abra tu dirección.',
           'Si conectas repositorios guardamos su nombre, para que los elijas, y si algo ha ido bien o mal. Nunca tu código.',
           'De lo que pasa en ellos se guardan los últimos 30 avisos de cada edificio, un mes como mucho, y solo los detalles que actives. Los ve quien tenga un código tuyo.',
-          'Una cookie recuerda que has entrado, una semana. No hay ninguna más.',
+          'De los códigos que creas se guarda el nombre que les pones, no el código: en su lugar, un resumen que no sirve para entrar.',
+          'Una cookie recuerda que has entrado, una semana. Mientras entras hay otra, de diez minutos. No hay ninguna más.',
         ],
         [
           'Dónde está y cómo se borra',
           'En Cloudflare, que es quien aloja esta web.',
-          'En Copia, dentro del editor, puedes llevarte tus datos o borrar la cuenta. Se borra todo en el momento y no se puede deshacer.',
+          'En Copia, dentro del editor, puedes llevarte tus datos o borrar la cuenta. Deja de verse en un minuto como mucho y no se puede deshacer. Las copias de seguridad de Cloudflare pueden tardar 30 días más en caducar.',
+          'Tu dirección se guarda 90 días para que nadie más la coja, sin decir de quién era.',
+          'Si retiramos tu página por una denuncia y borras la cuenta, tu número de GitHub se guarda un año para que no se vuelva a publicar lo mismo.',
+          'Si ya no puedes entrar, escribe a quien lleva esta web.',
           'Al quitar un repositorio, o la App en GitHub, se borra lo que hubiera de él.',
         ],
       ],
@@ -94,13 +107,16 @@ export const PLACES: Record<Locale, PlacesStrings> = {
     },
     admin: {
       title: 'Moderar',
-      text: 'Páginas denunciadas o retiradas. Una retirada deja de verse en el momento; su dueño la conserva y puede borrarla.',
+      text: 'Páginas denunciadas o retiradas. Una retirada deja de verse, en un minuto como mucho; su dueño la conserva y puede borrarla.',
       none: 'No hay nada que revisar.',
       closed: 'Aquí no hay nada para esta cuenta.',
       block: 'Retirar',
       restore: 'Devolver',
       blocked: 'Retirada',
-      failed: 'No se ha podido. Recarga la página.',
+      failed: 'No se ha podido, o la página ha cambiado. Recarga y vuelve a mirarla.',
+      find: 'Buscar una página por su dirección',
+      look: 'Buscar',
+      notFound: 'No hay ninguna página en esa dirección.',
     },
   },
   en: {
@@ -120,6 +136,7 @@ export const PLACES: Record<Locale, PlacesStrings> = {
     privacy: {
       title: 'Privacy',
       text: 'What Myzum keeps, why, and how to delete it.',
+      who: 'This site is run by, and your data is the responsibility of, this person on GitHub: ',
       parts: [
         [
           'If you just visit',
@@ -134,12 +151,16 @@ export const PLACES: Record<Locale, PlacesStrings> = {
           'What you write in your city and your CV are public: anyone who opens your address can see them.',
           'If you connect repositories we keep their name, so you can choose them, and whether something went well or badly. Never your code.',
           'Of what happens in them we keep the last 30 notices for each building, for a month at most, and only the details you turn on. People who have a code from you can see them.',
-          'One cookie remembers that you signed in, for a week. There are no others.',
+          'Of the codes you create we keep the name you give them, not the code: in its place, a digest that is no use for getting in.',
+          'One cookie remembers that you signed in, for a week. While you sign in there is another, for ten minutes. There are no others.',
         ],
         [
           'Where it is and how to delete it',
           'At Cloudflare, which hosts this site.',
-          'Under Backup, in the editor, you can take your data with you or delete your account. Everything is deleted right away and it cannot be undone.',
+          'Under Backup, in the editor, you can take your data with you or delete your account. It stops being visible within a minute and it cannot be undone. Cloudflare’s backups may take 30 more days to expire.',
+          'Your address is held for 90 days so that nobody else takes it, without saying whose it was.',
+          'If we remove your page after a report and you delete your account, your GitHub number is kept for a year so that the same thing is not published again.',
+          'If you can no longer sign in, write to whoever runs this site.',
           'When you remove a repository, or the App on GitHub, whatever we had about it is deleted.',
         ],
       ],
@@ -160,13 +181,16 @@ export const PLACES: Record<Locale, PlacesStrings> = {
     },
     admin: {
       title: 'Moderate',
-      text: 'Reported or removed pages. A removed one stops being visible right away; its owner keeps it and can delete it.',
+      text: 'Reported or removed pages. A removed one stops being visible within a minute; its owner keeps it and can delete it.',
       none: 'There is nothing to review.',
       closed: 'There is nothing here for this account.',
       block: 'Remove',
       restore: 'Restore',
       blocked: 'Removed',
-      failed: 'That did not work. Reload the page.',
+      failed: 'That did not work, or the page has changed. Reload and look at it again.',
+      find: 'Find a page by its address',
+      look: 'Find',
+      notFound: 'There is no page at that address.',
     },
   },
 };

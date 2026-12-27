@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageIdBySlug } from '../src/db/index.ts';
 import { KEEP_MS, MAX_FOLLOWERS } from '../src/page/history.ts';
-import { MAX_EVENTS_PER_DAY } from '../src/page/page-do.ts';
+import { DAILY } from '../src/page/page-do.ts';
 import { pageStub } from '../src/page/page-stub.ts';
 import { ours, person } from './browser.ts';
 import type { Browser } from './browser.ts';
@@ -221,13 +221,13 @@ describe('lo que se guarda', () => {
     expect((await stored('ciudad-ada')).match(/project_id/g)).toHaveLength(MAX_FOLLOWERS);
     await runInDurableObject(await stubOf('ciudad-ada'), (_, state) => {
       const day = Math.floor(Date.now() / 86_400_000);
-      state.storage.kv.put('events-today', { day, count: MAX_EVENTS_PER_DAY });
+      state.storage.kv.put('events-today', { day, count: DAILY.events });
     });
     const full = await stored('ciudad-ada');
     await deliver('workflow_run', workflowRun());
     expect(await stored('ciudad-ada')).toBe(full);
     await runInDurableObject(await stubOf('ciudad-ada'), (_, state) => {
-      state.storage.kv.put('events-today', { day: 1, count: MAX_EVENTS_PER_DAY });
+      state.storage.kv.put('events-today', { day: 1, count: DAILY.events });
     });
     await deliver('workflow_run', workflowRun());
     expect(await stored('ciudad-ada')).not.toBe(full);

@@ -34,6 +34,8 @@ export interface Env extends BaseEnv, LimitEnv {
   MAX_ACCOUNTS?: string;
   /** Quién modera, igual que las personas invitadas. */
   ADMIN_GITHUB_IDS?: string;
+  /** Usuario de GitHub de quien lleva la instancia. Sale en el aviso de privacidad. */
+  OPERATOR_LOGIN?: string;
 }
 
 /**

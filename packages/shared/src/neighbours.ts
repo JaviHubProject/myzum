@@ -25,5 +25,7 @@ export const reportRequest = z.strictObject({ reason: reportReason });
 /** Lo que ve quien modera. */
 export interface Reported extends Neighbour {
   blocked: boolean;
+  /** Para moderar justo esta, aunque la dirección cambie de manos. */
+  mark: string;
   reasons: Partial<Record<ReportReason, number>>;
 }
