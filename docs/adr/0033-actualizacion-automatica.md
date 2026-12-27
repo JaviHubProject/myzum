@@ -54,8 +54,8 @@ Myzum sigue sin ver ninguna credencial.
 - Si el equipo está apagado, la web sigue en pie; solo se retrasan las actualizaciones.
 - **Compilar pesa.** El servicio cede el paso al resto del equipo (`nice`), compila como mucho una vez
   por hora y se salta los cambios que no tocan la web (documentación, tests). Una mejora puede tardar
-  hasta una hora en verse. Añadido el 2026-12-27, tras colgarse el equipo del Director poco después de
-  una actualización, con la causa aún sin confirmar.
+  hasta una hora en verse. Añadido el 2026-12-27 por precaución: el equipo del Director dejó de ser accesible
+  poco después de una actualización, sin pruebas de que fuese por esto.
 - Para pararlo: `systemctl disable --now myzum`. Si su copia se rompe (un corte de luz a mitad de una
   instalación), se repite `--install` y se reinicia; la web no lo nota.
 
