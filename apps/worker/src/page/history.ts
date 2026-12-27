@@ -8,11 +8,13 @@ import type {
   Snapshot,
   StoredEvent,
 } from '@myzum/shared';
-import { eventFor, scrub, sourceOf, toFull, toSafe } from './project-event.ts';
+import { eventFor, roundedHour, scrub, sourceOf, toFull, toSafe } from './project-event.ts';
 
 /** Eventos que se recuerdan por proyecto, y durante cuánto. */
 export const MAX_EVENTS = 30;
 export const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+/** Proyectos que pueden seguir un mismo repo: cada uno cuesta una escritura por evento. */
+export const MAX_FOLLOWERS = 5;
 /** Un build que lleva tanto "en marcha" es que su final se perdió por el camino. */
 export const STUCK_MS = 6 * 60 * 60 * 1000;
 /** Lo que se retrasa el modo seguro, al azar entre estos dos (T10). */
@@ -31,7 +33,10 @@ export class History {
     this.#sql = sql;
   }
 
-  /** Guarda el evento en cada proyecto que siga ese repo y devuelve lo que ve ahora el modo completo. */
+  /**
+   * Guarda el evento en los proyectos que siguen ese repo y devuelve lo que ve ahora el modo
+   * completo.
+   */
   add(
     config: PageConfig,
     repo: RepoFacts,
@@ -40,16 +45,19 @@ export class History {
     safeAt: number,
   ): FullVisitorEvent[] {
     if (signal.occurredAt < now - KEEP_MS) return [];
-    return config.projects.flatMap((project) => {
+    const following = config.projects.flatMap((project) => {
       const source = sourceOf(project, repo);
-      const event = source && eventFor(project, source, signal, now);
+      return source ? [{ project, source }] : [];
+    });
+    return following.slice(0, MAX_FOLLOWERS).flatMap(({ project, source }) => {
+      const event = eventFor(project, source, signal, now);
       if (!event) return [];
       const before = this.#read(project.id, now);
       // GitHub repite avisos: el mismo hecho cuenta una vez.
       if (before.some((s) => s.event.id === event.id)) return [];
       const entry: StoredEvent = { repo: { id: repo.id, private: repo.private }, safeAt, event };
       const next = [entry, ...before].sort((a, b) => b.event.occurredAt - a.event.occurredAt);
-      this.#write(project.id, next.slice(0, MAX_EVENTS), now);
+      this.#write(project.id, next.slice(0, MAX_EVENTS));
       // Uno que llega tarde se guarda, pero no se cuenta como si acabase de pasar.
       const late = before.some(
         (s) => s.event.kind === event.kind && s.event.occurredAt > event.occurredAt,
@@ -59,12 +67,26 @@ export class History {
     });
   }
 
+  /** Lo que se ha guardado de un repo sigue su visibilidad de hoy, no la de aquel día (T16). */
+  relabel(repo: Pick<RepoFacts, 'id' | 'private'>, now: number): boolean {
+    return this.#rewrite(now, (entry) =>
+      entry.repo.id === repo.id && entry.repo.private !== repo.private
+        ? { ...entry, repo: { id: repo.id, private: repo.private } }
+        : entry,
+    );
+  }
+
+  /** Repos que ya no se pueden ver: se borra lo suyo. */
+  forget(repos: readonly number[], now: number): void {
+    this.#rewrite(now, (entry) => (repos.includes(entry.repo.id) ? null : entry));
+  }
+
   /** Cómo está cada proyecto: lo último de cada tipo, del más antiguo al más nuevo. */
   snapshot<M extends 'full' | 'safe'>(config: PageConfig, mode: M, now: number): Snapshot<M>;
   snapshot(config: PageConfig, mode: 'full' | 'safe', now: number): Snapshot<'full' | 'safe'> {
     const full: FullVisitorEvent[] = [];
     const safe: SafeVisitorEvent[] = [];
-    for (const { entry, source } of this.#visible(config, now)) {
+    for (const { entry, source } of this.#visible(config, mode, now)) {
       if (mode === 'full') {
         const e = toFull(entry.event, source);
         if (e && !full.some((x) => x.projectId === e.projectId && x.kind === e.kind)) full.push(e);
@@ -83,30 +105,57 @@ export class History {
    * datos que el dueño ha dejado de enseñar.
    */
   tidy(config: PageConfig, now: number): void {
-    if (!this.#exists()) return;
     const projects = new Map(config.projects.map((p) => [p.id, p]));
-    for (const { project_id: id } of this.#sql
-      .exec<{ project_id: string }>('SELECT project_id FROM history')
-      .toArray()) {
-      const project = projects.get(id);
-      const kept = this.#read(id, now).flatMap((entry) => {
-        const source = project && sourceOf(project, entry.repo);
-        const event = source && scrub(entry.event, source);
-        return event ? [{ ...entry, event }] : [];
-      });
-      this.#write(id, kept, now);
-    }
+    this.#rewrite(now, (entry, projectId) => {
+      const project = projects.get(projectId);
+      const source = project && sourceOf(project, entry.repo);
+      const event = source && scrub(entry.event, source);
+      return event ? { ...entry, event } : null;
+    });
   }
 
-  *#visible(config: PageConfig, now: number) {
+  /** Tira lo de hace más de un mes. Devuelve si queda algo. */
+  purge(now: number): boolean {
+    this.#rewrite(now, (entry) => entry);
+    return this.#rows().length > 0;
+  }
+
+  /** Repasa todo lo guardado y escribe solo las filas que cambian. Devuelve si ha cambiado algo. */
+  #rewrite(
+    now: number,
+    change: (entry: StoredEvent, projectId: string) => StoredEvent | null,
+  ): boolean {
+    let changed = false;
+    for (const { project_id: id, json } of this.#rows()) {
+      const all = parse(json);
+      const kept = recent(all, now).flatMap((entry) => change(entry, id) ?? []);
+      if (JSON.stringify(kept) === JSON.stringify(all)) continue;
+      this.#write(id, kept);
+      changed = true;
+    }
+    return changed;
+  }
+
+  #rows(): { project_id: string; json: string }[] {
+    if (!this.#exists()) return [];
+    return this.#sql
+      .exec<{ project_id: string; json: string }>('SELECT project_id, json FROM history')
+      .toArray();
+  }
+
+  /**
+   * Lo que puede salir, con el origen que lo permite. En modo seguro, cuándo deja de verse también se
+   * calcula con la hora redondeada: si no, el momento en que desaparece diría la hora exacta (T10).
+   */
+  *#visible(config: PageConfig, mode: 'full' | 'safe', now: number) {
     if (!this.#exists()) return;
     for (const project of config.projects) {
       for (const entry of this.#read(project.id, now)) {
+        const { status, occurredAt } = entry.event;
+        const at = mode === 'safe' ? roundedHour(occurredAt) : occurredAt;
+        const running = status === 'queued' || status === 'in_progress';
         const source = sourceOf(project, entry.repo);
-        const stuck =
-          (entry.event.status === 'queued' || entry.event.status === 'in_progress') &&
-          entry.event.occurredAt < now - STUCK_MS;
-        if (source && !stuck) yield { entry, source };
+        if (source && at >= now - (running ? STUCK_MS : KEEP_MS)) yield { entry, source };
       }
     }
   }
@@ -124,31 +173,31 @@ export class History {
     const [row] = this.#sql
       .exec<{ json: string }>('SELECT json FROM history WHERE project_id = ?', projectId)
       .toArray();
-    if (!row) return [];
-    const list = storedList.safeParse(JSON.parse(row.json));
-    // De una versión anterior o estropeado: se empieza de cero, que es solo historial.
-    return list.success ? list.data.filter((s) => s.event.occurredAt >= now - KEEP_MS) : [];
+    return row ? recent(parse(row.json), now) : [];
   }
 
-  #write(projectId: string, list: readonly StoredEvent[], now: number): void {
+  #write(projectId: string, list: readonly StoredEvent[]): void {
     this.#sql.exec(`
       CREATE TABLE IF NOT EXISTS history (
         project_id TEXT PRIMARY KEY,
-        json TEXT NOT NULL,
-        updated_at INTEGER NOT NULL
+        json TEXT NOT NULL
       ) STRICT, WITHOUT ROWID
     `);
     if (list.length) {
       this.#sql.exec(
-        `INSERT INTO history (project_id, json, updated_at) VALUES (?, ?, ?)
-         ON CONFLICT (project_id) DO UPDATE SET
-           json = excluded.json, updated_at = excluded.updated_at`,
+        `INSERT INTO history (project_id, json) VALUES (?, ?)
+         ON CONFLICT (project_id) DO UPDATE SET json = excluded.json`,
         projectId,
         JSON.stringify(list),
-        now,
       );
     } else this.#sql.exec('DELETE FROM history WHERE project_id = ?', projectId);
-    // Un proyecto que lleva un mes callado tampoco conserva lo suyo.
-    this.#sql.exec('DELETE FROM history WHERE updated_at < ?', now - KEEP_MS);
   }
 }
+
+/** De una versión anterior o estropeado: se empieza de cero, que es solo historial. */
+function parse(json: string): StoredEvent[] {
+  const list = storedList.safeParse(JSON.parse(json));
+  return list.success ? list.data : [];
+}
+const recent = (list: readonly StoredEvent[], now: number) =>
+  list.filter((s) => s.event.occurredAt >= now - KEEP_MS);

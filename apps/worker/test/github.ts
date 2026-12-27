@@ -55,7 +55,9 @@ export const workflowRun = (over: object = {}, body: object = {}) => ({
   workflow_run: {
     id: run++,
     run_attempt: 1,
-    name: 'CI',
+    // El título de la ejecución: lo puede escribir cualquiera que la lance.
+    name: 'CANARY-titulo',
+    event: 'push',
     conclusion: 'success',
     head_branch: 'rama-secreta',
     head_sha: 'a'.repeat(40),
@@ -71,6 +73,7 @@ export const workflowRun = (over: object = {}, body: object = {}) => ({
     pull_requests: [{ title: 'CANARY-pr' }],
     ...over,
   },
+  workflow: { id: 3, name: 'CI', path: 'CANARY.yml' },
   repository: repository(),
   ...noise,
   ...body,

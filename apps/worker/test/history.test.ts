@@ -61,6 +61,14 @@ describe('el historial', () => {
       expect(status(NOW + STUCK_MS + 1)).toEqual(['success']);
     }));
 
+  it('en modo seguro, cuándo deja de verse no dice la hora exacta (T10)', () =>
+    within((h) => {
+      h.add(config(), repo, signal({ status: 'in_progress' }), NOW, NOW);
+      const count = (at: number) => h.snapshot(config(), 'safe', at).events.length;
+      const rounded = NOW - (NOW % HOUR_MS);
+      expect([count(rounded + STUCK_MS), count(rounded + STUCK_MS + 1)]).toEqual([1, 0]);
+    }));
+
   it('una fecha del futuro se trata como de ahora', () =>
     within((h) => {
       h.add(config(), repo, signal({ occurredAt: NOW + 1e10 }), NOW, NOW);

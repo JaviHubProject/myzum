@@ -125,6 +125,8 @@ const OUTCOMES: Readonly<Record<EventStatus, SafeVisitorEvent['outcome']>> = {
   opened: 'fail',
 };
 
+export const roundedHour = (at: number): number => at - (at % HOUR_MS);
+
 /** Modo seguro: una acción genérica, cómo ha ido y la hora redondeada. Nada de seguridad. */
 export function toSafe(e: MyzumEvent): SafeVisitorEvent | null {
   const action = ACTIONS[e.kind];
@@ -135,7 +137,7 @@ export function toSafe(e: MyzumEvent): SafeVisitorEvent | null {
       projectId: e.projectId,
       action,
       outcome: OUTCOMES[e.status],
-      at: e.occurredAt - (e.occurredAt % HOUR_MS),
+      at: roundedHour(e.occurredAt),
     }),
   );
 }

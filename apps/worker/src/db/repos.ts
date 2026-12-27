@@ -62,6 +62,17 @@ export async function saveRepos(
     .run();
 }
 
+/** La página de una persona, por su id de GitHub. Como arriba: solo con un id firmado. */
+export async function pageOfGithub(db: D1Database, ownerId: number): Promise<PageId | null> {
+  const id = await db
+    .prepare(
+      `SELECT p.id FROM pages p JOIN accounts a ON a.id = p.account_id WHERE a.github_user_id = ?`,
+    )
+    .bind(ownerId)
+    .first<string>('id');
+  return id === null ? null : pageIdSchema.parse(id);
+}
+
 /** Solo borra los de esa persona, diga lo que diga la lista. */
 export async function forgetRepos(
   db: D1Database,
@@ -78,15 +89,19 @@ export async function forgetRepos(
     .run();
 }
 
+/** Devuelve qué repos eran, para olvidarlos también en la página. */
 export async function forgetInstallation(
   db: D1Database,
   ownerId: number,
   installationId: number,
-): Promise<void> {
-  await db
-    .prepare('DELETE FROM github_repos WHERE github_user_id = ? AND installation_id = ?')
+): Promise<number[]> {
+  const { results } = await db
+    .prepare(
+      'DELETE FROM github_repos WHERE github_user_id = ? AND installation_id = ? RETURNING repo_id',
+    )
     .bind(ownerId, installationId)
-    .run();
+    .all<{ repo_id: number }>();
+  return results.map((r) => r.repo_id);
 }
 
 /** Los repos que su dueño puede conectar a un proyecto. */

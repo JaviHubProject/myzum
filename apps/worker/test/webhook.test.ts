@@ -1,7 +1,9 @@
-import { runInDurableObject } from 'cloudflare:test';
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageIdBySlug } from '../src/db/index.ts';
+import { KEEP_MS, MAX_FOLLOWERS } from '../src/page/history.ts';
+import { MAX_EVENTS_PER_DAY } from '../src/page/page-do.ts';
 import { pageStub } from '../src/page/page-stub.ts';
 import { ours, person } from './browser.ts';
 import type { Browser } from './browser.ts';
@@ -57,6 +59,8 @@ beforeEach(async () => {
   for (const slug of ['ciudad-ada', 'ciudad-bea']) {
     await runInDurableObject(await stubOf(slug), (_, state) => {
       state.storage.sql.exec('DROP TABLE IF EXISTS history');
+      state.storage.kv.delete('events-today');
+      void state.storage.deleteAlarm();
     });
   }
 });
@@ -170,11 +174,75 @@ describe('lo que se guarda', () => {
     expect(await stored('ciudad-ada')).toContain('ci.run');
   });
 
-  it('de un PR desde una copia ajena solo se sabe si ha ido bien o mal', async () => {
-    await deliver('workflow_run', workflowRun({ head_repository: { id: 1 } }));
+  it('de lo que lanza un desconocido solo se sabe si ha ido bien o mal', async () => {
+    for (const run of [
+      { head_repository: { id: 1 } },
+      { event: 'issue_comment' },
+      { event: null },
+    ]) {
+      await deliver('workflow_run', workflowRun(run));
+    }
     const all = await stored('ciudad-ada');
-    expect(all).toContain('success');
-    expect(all).not.toMatch(/rama|mensaje|autora|aaaa|"CI"/);
+    expect(all.match(/success\\"/g)).toHaveLength(6);
+    expect(all).not.toMatch(/rama|mensaje|autora|aaaa|"CI/);
+  });
+
+  it('un repo que pasa a privado deja de enseñar también lo de antes (T16)', async () => {
+    await deliver('workflow_run', workflowRun());
+    expect(await stored('ciudad-ada')).toContain('rama-secreta');
+    const now = { repository: repository(41, { private: true }) };
+    await deliver('repository', { ...workflowRun({}, now), action: 'privatized' });
+    expect(await stored('ciudad-ada')).toBe('[]');
+  });
+
+  it('de fuera de GitHub solo cuentan los builds conocidos, no un análisis de seguridad', async () => {
+    const suite = (slug: string) => ({
+      ...workflowRun(),
+      check_suite: {
+        id: 7,
+        app: { slug },
+        conclusion: 'failure',
+        updated_at: new Date().toISOString(),
+      },
+    });
+    for (const slug of ['github-actions', 'github-advanced-security', 'CANARY']) {
+      await deliver('check_suite', suite(slug));
+    }
+    expect(await stored('ciudad-ada')).toBe('');
+    await deliver('check_suite', suite('vercel'));
+    expect(await stored('ciudad-ada')).toContain('ci.check');
+  });
+
+  it('un repo que siguen muchos proyectos, o que no para, no gasta la cuota de todos', async () => {
+    const one = following('ciudad-ada').projects[0]!;
+    const projects = Array.from({ length: 12 }, (_, i) => ({ ...one, id: `p-${i}` }));
+    await save(ada, { ...following('ciudad-ada'), projects });
+    await deliver('workflow_run', workflowRun());
+    expect((await stored('ciudad-ada')).match(/project_id/g)).toHaveLength(MAX_FOLLOWERS);
+    await runInDurableObject(await stubOf('ciudad-ada'), (_, state) => {
+      const day = Math.floor(Date.now() / 86_400_000);
+      state.storage.kv.put('events-today', { day, count: MAX_EVENTS_PER_DAY });
+    });
+    const full = await stored('ciudad-ada');
+    await deliver('workflow_run', workflowRun());
+    expect(await stored('ciudad-ada')).toBe(full);
+    await runInDurableObject(await stubOf('ciudad-ada'), (_, state) => {
+      state.storage.kv.put('events-today', { day: 1, count: MAX_EVENTS_PER_DAY });
+    });
+    await deliver('workflow_run', workflowRun());
+    expect(await stored('ciudad-ada')).not.toBe(full);
+  });
+
+  it('lo de hace un mes se borra solo, aunque no pase nada más', async () => {
+    await deliver('workflow_run', workflowRun());
+    const stub = await stubOf('ciudad-ada');
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(await stored('ciudad-ada')).toContain('ci.run');
+    vi.useFakeTimers({ now: Date.now() + KEEP_MS + 1, toFake: ['Date'] });
+    await runDurableObjectAlarm(stub);
+    vi.useRealTimers();
+    expect(await stored('ciudad-ada')).toBe('[]');
+    expect(await runDurableObjectAlarm(stub)).toBe(false);
   });
 
   it('el mismo aviso dos veces cuenta una', async () => {
@@ -237,8 +305,22 @@ describe('los repos que se pueden conectar', () => {
     expect(await repos(ada)).toHaveLength(3);
     await deliver('installation_repositories', installation('removed', removed));
     expect(await repos(ada)).toMatchObject([{ name: 'tienda' }]);
-    await deliver('installation', installation('deleted'));
-    expect(await repos(ada)).toEqual([]);
+    expect(await stored('ciudad-ada')).toContain('ci.run');
+    // Quitar la App borra también lo guardado, incluso si ya no se está en la lista de invitados.
+    await deliver('installation', installation('deleted'), { vars: { INVITED_GITHUB_IDS: '' } });
+    expect(await rows()).toBe(0);
+    expect(await stored('ciudad-ada')).toBe('[]');
+  });
+
+  it('un repo que cambia de manos se olvida en casa de quien lo tenía', async () => {
+    await deliver('workflow_run', workflowRun());
+    await deliver('repository', {
+      ...workflowRun({}, { repository: repository(9, { owner: { id: 9, type: 'Organization' } }) }),
+      action: 'transferred',
+      changes: { owner: { from: { user: { id: 41 } } } },
+    });
+    expect(await rows()).toBe(0);
+    expect(await stored('ciudad-ada')).toBe('[]');
   });
 
   it('un cambio de nombre o de visibilidad se nota con el siguiente aviso', async () => {

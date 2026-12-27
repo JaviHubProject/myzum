@@ -24,15 +24,18 @@ que haya en ella no prueba nada.
 3. **Solo repos de personas**, no de organizaciones: ahí el dueño firmado no es una persona, y saber
    quién puede enseñarlos exigiría la API.
 4. **Si un repo es privado lo dice GitHub** en cada aviso, no la config. Sin permiso expreso no se
-   guarda nada (T16).
+   guarda nada, y si pasa a privado se borra lo que hubiera (T16). Quitar la App, un repo o dárselo
+   a otra persona borra también lo guardado.
 5. **Se guarda solo lo que el dueño ha activado.** Al desactivarlo se borra también de lo guardado.
    Una alerta de seguridad ni siquiera se cuenta sin su permiso.
-6. **De un PR hecho desde una copia ajena** solo se guarda si ha ido bien o mal: la rama, el mensaje y
-   el nombre del workflow los escribe un desconocido.
+6. **De lo que puede lanzar un desconocido** (un PR desde una copia ajena, un comentario) solo se
+   guarda si ha ido bien o mal. Los builds de fuera de GitHub, de una lista cerrada de servicios: un
+   análisis de seguridad llega con la misma forma.
 7. **La clave que evita repetidos sale del contenido firmado**, no de `X-GitHub-Delivery`, que es una
    cabecera sin firmar.
 8. **El historial es una fila por proyecto**, con 30 eventos y 30 días como máximo. Guardar uno
-   escribe una fila, y enseñar la página lee una por proyecto.
+   escribe una fila por proyecto que siga el repo (cinco como mucho) y enseñar la página lee una por
+   proyecto. Cada página guarda 600 avisos al día como máximo, y una vez al día borra lo antiguo.
 9. En D1 se apuntan los repos (id, nombre y si es privado) para que su dueño elija de una lista. Solo
    se los enseña a él, y se borran con la App o con la cuenta.
 
@@ -51,3 +54,5 @@ La respuesta a GitHub es siempre `202`, use o no Myzum esa persona.
 - Quien instala la App antes de crear su cuenta no ve sus repos en la lista hasta que pasa algo en
   ellos, o hasta que cambia los repos de la instalación.
 - Un robo del secreto de webhooks permite inventar eventos, no leer nada de nadie.
+- La CPU se ha medido en Node con un aviso de 426 KB: 3,0 ms en el p95. No hay un test con ese límite
+  en la CI, porque depende de la máquina; hay que contrastarlo con `wrangler tail` al desplegar.

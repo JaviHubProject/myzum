@@ -3,7 +3,13 @@ import { isInvited } from '../auth/routes.ts';
 import type { Env } from '../app.ts';
 import { NO_STORE, notFound } from '../base.ts';
 import type { ErrorBody } from '../base.ts';
-import { forgetInstallation, forgetRepos, pageOfOwner, saveRepos } from '../db/repos.ts';
+import {
+  forgetInstallation,
+  forgetRepos,
+  pageOfGithub,
+  pageOfOwner,
+  saveRepos,
+} from '../db/repos.ts';
 import { pageStub } from '../page/page-stub.ts';
 import { fromInstallation, fromRepo, isRepoEvent } from './extract.ts';
 
@@ -70,15 +76,19 @@ function parse(raw: ArrayBuffer): unknown {
 async function onRepo(c: Ctx, found: ReturnType<typeof fromRepo>): Promise<boolean> {
   if (!found) return false;
   const { ownerId, installationId, repo, signal } = found;
-  if (!isInvited(c.env, ownerId)) return true;
+  // Olvidar va antes que nada: también para quien ya no está invitado.
   if (found.gone) {
     await forgetRepos(c.env.DB, ownerId, [repo.id]);
+    await forgetInPage(c, ownerId, [repo.id]);
     return true;
   }
+  if (!isInvited(c.env, ownerId)) return true;
   const owner = await pageOfOwner(c.env.DB, ownerId, installationId, repo);
   if (!owner) return true;
   if (!owner.known) await saveRepos(c.env.DB, ownerId, installationId, [repo]);
-  if (owner.page && signal) await pageStub(c.env, owner.page).ingest(repo, signal);
+  if (!owner.page) return true;
+  // Sin nada que contar, la página solo se entera de si el repo ha pasado a ser privado.
+  await pageStub(c.env, owner.page).ingest(repo, signal);
   return true;
 }
 
@@ -88,11 +98,21 @@ async function onInstallation(
 ): Promise<boolean> {
   if (!found) return false;
   const { ownerId, installationId, added, removed } = found;
-  if (!isInvited(c.env, ownerId)) return true;
-  if (found.gone) await forgetInstallation(c.env.DB, ownerId, installationId);
-  else {
-    await forgetRepos(c.env.DB, ownerId, removed);
-    await saveRepos(c.env.DB, ownerId, installationId, added);
+  if (found.gone) {
+    const ids = await forgetInstallation(c.env.DB, ownerId, installationId);
+    await forgetInPage(c, ownerId, ids);
+    return true;
   }
+  if (removed.length) {
+    await forgetRepos(c.env.DB, ownerId, removed);
+    await forgetInPage(c, ownerId, removed);
+  }
+  if (isInvited(c.env, ownerId)) await saveRepos(c.env.DB, ownerId, installationId, added);
   return true;
+}
+
+/** Lo que ya no se puede ver en GitHub tampoco se queda en la página. */
+async function forgetInPage(c: Ctx, ownerId: number, repos: readonly number[]): Promise<void> {
+  const page = repos.length ? await pageOfGithub(c.env.DB, ownerId) : null;
+  if (page) await pageStub(c.env, page).forgetRepos([...repos]);
 }

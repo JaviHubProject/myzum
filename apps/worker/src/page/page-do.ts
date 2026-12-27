@@ -4,7 +4,13 @@ import type { Env } from '../app.ts';
 import { parseConfigInput, validateConfig } from './config-input.ts';
 import type { ConfigInputError, ConfigIssue } from './config-input.ts';
 import { History, SAFE_MAX_MS, SAFE_MIN_MS } from './history.ts';
+import { sourceOf } from './project-event.ts';
 import { projectPublicPage } from './public-page.ts';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Avisos al día que se guardan por página. */
+export const MAX_EVENTS_PER_DAY = 600;
+const METER = 'events-today';
 
 export type PutConfigResult =
   | { ok: true; schemaVersion: number; revision: number }
@@ -85,6 +91,7 @@ export class PageDO extends DurableObject<Env> {
    * guardado que ya estuviera en camino no puede devolverle la vida.
    */
   async erase(): Promise<void> {
+    await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS erased (id INTEGER PRIMARY KEY) STRICT');
   }
@@ -100,15 +107,39 @@ export class PageDO extends DurableObject<Env> {
 
   /**
    * Algo ha pasado en un repo de la persona dueña de esta página (ADR 0034). Lo guarda en los
-   * proyectos que lo siguen; si no hay ninguno, no queda nada.
+   * proyectos que lo siguen; si no hay ninguno, no queda nada. Sin `signal`, solo cuenta si el repo
+   * es privado.
    */
-  ingest(repo: RepoFacts, signal: RepoSignal): Promise<void> {
+  async ingest(repo: RepoFacts, signal: RepoSignal | null): Promise<void> {
+    const alarm = await this.ctx.storage.getAlarm();
+    const now = Date.now();
     const config = this.readConfig();
-    if (config) {
-      const now = Date.now();
-      this.#history.add(config, repo, signal, now, now + safeDelay());
-    }
+    if (config && this.#history.relabel(repo, now)) this.#history.tidy(config, now);
+    if (!config || !signal || !config.projects.some((p) => sourceOf(p, repo))) return;
+    if (!this.withinDay(now)) return;
+    this.#history.add(config, repo, signal, now, now + safeDelay());
+    if (alarm === null) await this.ctx.storage.setAlarm(now + DAY_MS);
+  }
+
+  forgetRepos(ids: readonly number[]): Promise<void> {
+    this.#history.forget(ids, Date.now());
     return Promise.resolve();
+  }
+
+  /** Una vez al día, mientras quede algo: lo de hace más de un mes se borra de verdad. */
+  override async alarm(): Promise<void> {
+    const now = Date.now();
+    if (this.#history.purge(now)) await this.ctx.storage.setAlarm(now + DAY_MS);
+  }
+
+  /** Un repo muy ruidoso no puede gastar la cuota de escritura de todas las páginas. */
+  private withinDay(now: number): boolean {
+    const day = Math.floor(now / DAY_MS);
+    const before = this.ctx.storage.kv.get<{ day: number; count: number }>(METER);
+    const count = before?.day === day ? before.count + 1 : 1;
+    if (count > MAX_EVENTS_PER_DAY) return false;
+    this.ctx.storage.kv.put(METER, { day, count });
+    return true;
   }
 
   /** Solo SELECT: preguntar no crea la tabla. */
