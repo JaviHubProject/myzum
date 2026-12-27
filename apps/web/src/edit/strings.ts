@@ -8,6 +8,8 @@ import type {
   TowerShape,
 } from '@myzum/shared';
 
+import type { PdfProblem } from './pdf.ts';
+
 export interface EditStrings {
   title: string;
   tabs: { buildings: string; city: string; cv: string; guests: string; more: string };
@@ -166,12 +168,19 @@ export interface EditStrings {
   cv: {
     file: string;
     fileHint: string;
+    saveFirst: string;
     pick: string;
     change: string;
     drop: string;
     has: (pages: number) => string;
     contacts: string;
     refused: string;
+    problem: Record<PdfProblem, string>;
+    check: string;
+    checkHint: string;
+    copyable: string;
+    noText: string;
+    accept: string;
     sending: string;
     written: string;
     writtenHint: string;
@@ -418,6 +427,7 @@ const es: EditStrings = {
     file: 'Tu CV en PDF',
     fileHint:
       'Es lo que gira en el proyector, y cualquiera podrá leerlo y descargarlo. Hasta 4 páginas y 3 MB.',
+    saveFirst: 'Guarda tu ciudad y podrás subir tu CV en PDF.',
     pick: 'Subir PDF',
     change: 'Cambiar PDF',
     drop: 'Quitar PDF',
@@ -425,6 +435,19 @@ const es: EditStrings = {
     contacts:
       'Tu CV lleva un correo o un teléfono, y lo verá cualquiera. Una vez descargado no se puede retirar.',
     refused: 'No se ha podido subir',
+    problem: {
+      big: 'pesa más de 3 MB.',
+      locked: 'está protegido con contraseña.',
+      long: 'tiene más de 4 páginas.',
+      unreadable: 'no se puede leer. Prueba a guardarlo otra vez como PDF.',
+    },
+    check: '¿Publicar este CV?',
+    checkHint:
+      'Esto es lo que verá y podrá descargar cualquiera. Se publica una copia: el archivo original no sale de tu equipo.',
+    copyable: 'Texto que se podrá copiar, incluido lo que esté tapado',
+    noText:
+      'No lleva texto que se pueda leer: los programas que filtran candidaturas no verán nada.',
+    accept: 'Publicar CV',
     sending: 'Preparando el PDF…',
     written: 'CV escrito',
     writtenHint: 'Sale en el modo Texto y, si no hay PDF, también en el proyector.',
@@ -675,6 +698,7 @@ const en: EditStrings = {
     file: 'Your CV as a PDF',
     fileHint:
       'This is what spins in the projector, and anyone can read and download it. Up to 4 pages and 3 MB.',
+    saveFirst: 'Save your city and you will be able to upload your CV as a PDF.',
     pick: 'Upload PDF',
     change: 'Replace PDF',
     drop: 'Remove PDF',
@@ -682,6 +706,18 @@ const en: EditStrings = {
     contacts:
       'Your CV has an email or a phone number, and anyone will see it. Once downloaded, it cannot be taken back.',
     refused: 'Could not upload it',
+    problem: {
+      big: 'it is larger than 3 MB.',
+      locked: 'it is protected with a password.',
+      long: 'it has more than 4 pages.',
+      unreadable: 'it cannot be read. Try saving it again as a PDF.',
+    },
+    check: 'Publish this CV?',
+    checkHint:
+      'This is what anyone will see and be able to download. A copy is published: the original file never leaves your computer.',
+    copyable: 'Text people will be able to copy, including anything covered up',
+    noText: 'It has no readable text: the programs that screen applications will see nothing.',
+    accept: 'Publish CV',
     sending: 'Preparing the PDF…',
     written: 'Written CV',
     writtenHint: 'Shown in Text mode and, without a PDF, in the projector too.',

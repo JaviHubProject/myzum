@@ -15,6 +15,8 @@ const html = () => text(/^index\.html$/)[0]!.bytes.toString();
 /** Lo que se descarga sin entrar en una oficina: el HTML, lo que enlaza y la fuente. */
 const isFirst = (name: string) =>
   name === 'index.html' || name.endsWith('.woff2') || html().includes(name);
+/** El lector de PDF del editor. */
+const isPdf = (name: string) => /^assets\/app\/pdf-[\w-]+\.js$/.test(name);
 const weight = (list: typeof files) =>
   list.reduce((n, f) => n + (f.name.endsWith('.woff2') ? f.bytes : gzipSync(f.bytes)).length, 0);
 
@@ -77,6 +79,9 @@ describe('web compilada', () => {
       expect(s, name).not.toMatch(
         /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(/,
       );
+      // El lector de PDF trae escritos los formatos y espacios de nombres que reconoce dentro de un
+      // archivo. Solo lo carga el editor, y la CSP no le deja usarlos (ADR 0036).
+      if (isPdf(name)) continue;
       expect(s, name).not.toMatch(/data:(?:application|font)\//);
       // Three.js usa el espacio de nombres del W3C para crear elementos, y zod (solo al cargar una
       // copia en el editor), el nombre de JSON Schema: no piden nada.
@@ -100,9 +105,12 @@ describe('web compilada', () => {
     const first = weight(files.filter((f) => isFirst(f.name)));
     expect(first).toBeGreaterThan(10_000);
     expect(first).toBeLessThan(70_000);
-    expect(weight(text(/^assets\/app\/.*\.js$/).filter((f) => !isFirst(f.name)))).toBeLessThan(
-      250_000,
-    );
+    const later = text(/^assets\/app\/.*\.js$/).filter((f) => !isFirst(f.name));
+    expect(weight(later.filter((f) => !isPdf(f.name)))).toBeLessThan(250_000);
+    // Solo se descarga al elegir un PDF en el editor.
+    const reader = later.filter((f) => isPdf(f.name));
+    expect(reader).toHaveLength(1);
+    expect(weight(reader)).toBeLessThan(550_000);
     // Los modelos solo están si se han compilado (`pnpm assets:build`): en la CI, no.
     const models = text(/^assets\/kenney\/.*\.glb$/).reduce((n, f) => n + f.bytes.length, 0);
     expect(models).toBeLessThan(1_500_000);

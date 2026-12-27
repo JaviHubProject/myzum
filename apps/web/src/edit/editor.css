@@ -596,3 +596,19 @@
   color: inherit;
   text-underline-offset: 0.25em;
 }
+
+/* Las hojas del CV antes de publicarlo. */
+.proofs {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  overflow-x: auto;
+}
+
+.proofs img {
+  flex: none;
+  width: min(100%, 22rem);
+  height: auto;
+  border-radius: 0.4rem;
+  background: #fff;
+}

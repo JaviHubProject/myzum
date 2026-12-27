@@ -10,7 +10,7 @@ import {
   readDocument,
   wordsOf,
 } from '../src/document.ts';
-import { flatPdf, jpegSize } from '../src/flat-pdf.ts';
+import { flatPdf, jpegSize } from '@myzum/shared';
 
 const dir = mkdtempSync(join(tmpdir(), 'myzum-cv-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -98,7 +98,8 @@ describe('CV en PDF', () => {
     expect(jpegSize(jpeg)).toEqual({ width: 8, height: 8 });
     expect(jpegSize(Buffer.from('nada'))).toBeNull();
     const word = { text: ') Tj ET /JS (ñ€😀', x: 1, y: 2, width: 30, height: 10 };
-    const out = flatPdf([{ width: 100, height: 200, jpeg, words: [word] }]).toString('latin1');
+    const made = flatPdf([{ width: 100, height: 200, jpeg, words: [word] }]);
+    const out = Buffer.from(made).toString('latin1');
     expect(out).toContain('<2920546a204554202f4a532028f1803f> Tj');
     expect(out).not.toContain('/JS');
     // La tabla dice dónde empieza cada objeto, y es verdad.

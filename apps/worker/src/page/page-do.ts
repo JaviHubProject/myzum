@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import type {
+  CvSheet,
   Invite,
   LiveState,
   NewInvite,
@@ -11,6 +12,7 @@ import type {
 import type { Env } from '../app.ts';
 import { parseConfigInput, validateConfig } from './config-input.ts';
 import type { ConfigInputError, ConfigIssue } from './config-input.ts';
+import { CvStore } from './cv-store.ts';
 import { History, SAFE_MAX_MS, SAFE_MIN_MS, SAFE_SPREAD } from './history.ts';
 import { Invites } from './invites.ts';
 import { Live, refuseMessage } from './live.ts';
@@ -37,6 +39,7 @@ export type PutConfigResult =
  */
 export class PageDO extends DurableObject<Env> {
   readonly #history = new History(this.ctx.storage.sql);
+  readonly #cv = new CvStore(this.ctx.storage.sql);
   readonly #invites = new Invites(this.ctx.storage.sql);
   readonly #live = new Live(this.ctx);
 
@@ -99,8 +102,28 @@ export class PageDO extends DurableObject<Env> {
   }
 
   /** Lo que edita su dueño: la config entera y la revisión sobre la que trabaja. */
-  getForOwner(): Promise<{ revision: number; config: PageConfig | null }> {
-    return Promise.resolve({ revision: this.readRevision(), config: this.readConfig() });
+  getForOwner(): Promise<{ revision: number; config: PageConfig | null; cvPages: number }> {
+    return Promise.resolve({
+      revision: this.readRevision(),
+      config: this.readConfig(),
+      cvPages: this.#cv.pages,
+    });
+  }
+
+  /** Cambia el CV, o lo quita con `null` (ADR 0036). Falso si aún no hay página. */
+  setCv(sheets: readonly { sheet: CvSheet; jpeg: ArrayBuffer }[] | null): Promise<boolean> {
+    if (!this.readConfig()) return Promise.resolve(false);
+    if (sheets) this.#cv.set(sheets);
+    else this.#cv.clear();
+    return Promise.resolve(true);
+  }
+
+  /** Una hoja del CV, o el PDF entero. Sin página publicada no hay CV. */
+  getCv(what: number | 'pdf'): Promise<ArrayBuffer | null> {
+    if (!this.readConfig()) return Promise.resolve(null);
+    return Promise.resolve(
+      what === 'pdf' ? (this.#cv.pdf()?.buffer ?? null) : this.#cv.image(what),
+    );
   }
 
   /**
@@ -120,6 +143,8 @@ export class PageDO extends DurableObject<Env> {
     if (!config) return Promise.resolve(null);
     const page = projectPublicPage(config);
     if (!page) console.error('public_projection_invalid', {});
+    const { pages } = this.#cv;
+    if (page && pages) page.page.cvFile = { pages };
     return Promise.resolve(page);
   }
 

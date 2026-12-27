@@ -5,6 +5,7 @@ import type { BaseEnv } from './base.ts';
 import { pageIdBySlug } from './db/index.ts';
 import { addGithubRoutes, MAX_WEBHOOK_BYTES, WEBHOOK_PATH } from './github/routes.ts';
 import { addLiveRoutes } from './live/routes.ts';
+import { addCvRoutes, CV_PATH, MAX_CV_BYTES } from './owner/cv.ts';
 import { addOwnerRoutes } from './owner/routes.ts';
 import { pageStub } from './page/page-stub.ts';
 import type { PageDO } from './page/page-do.ts';
@@ -32,12 +33,16 @@ export interface Env extends BaseEnv {
  * se habla con GitHub.
  */
 export function createApp(send: typeof fetch = (input, init) => fetch(input, init)) {
-  const app = createBase<Env>(undefined, undefined, { [WEBHOOK_PATH]: MAX_WEBHOOK_BYTES });
+  const app = createBase<Env>(undefined, undefined, {
+    [WEBHOOK_PATH]: MAX_WEBHOOK_BYTES,
+    [CV_PATH]: MAX_CV_BYTES,
+  });
 
   // La portada: entrar y, cuando se está dentro, tu cuenta. El mismo HTML que el resto.
   app.get('/', (c) => shell(c.env, c.req.url, ['/index.html']));
   // El editor. No dice si se está dentro: eso lo pregunta la web en /api/me.
   app.get('/editar', (c) => shell(c.env, c.req.url, ['/index.html']));
+  addCvRoutes(app);
   addAuthRoutes(app, send);
   addOwnerRoutes(app);
   addGithubRoutes(app);

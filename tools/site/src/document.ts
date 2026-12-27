@@ -3,8 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CV_PAGES, contactsIn } from '@myzum/shared';
-import { flatPdf, type Page, type Word } from './flat-pdf.ts';
+import { CV_PAGES, contactsIn, flatPdf } from '@myzum/shared';
+import type { CvWord, PdfPage } from '@myzum/shared';
 
 export const MAX_PDF_BYTES = 3 * 1024 * 1024;
 
@@ -38,13 +38,13 @@ export function judge(info: string): { pages: number } | { why: string } {
 const ENTITIES: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
 
 /** Lo que da `pdftotext -bbox`: el tamaño de cada página y dónde va cada palabra. */
-export function wordsOf(html: string): Omit<Page, 'jpeg'>[] {
+export function wordsOf(html: string): Omit<PdfPage, 'jpeg'>[] {
   return html
     .split('<page ')
     .slice(1)
     .map((page) => {
       const [, width, height] = /^width="([\d.]+)" height="([\d.]+)"/.exec(page) ?? [];
-      const words: Word[] = [];
+      const words: CvWord[] = [];
       for (const m of page.matchAll(
         /<word xMin="([-\d.]+)" yMin="([-\d.]+)" xMax="([-\d.]+)" yMax="([-\d.]+)">([^<]*)</g,
       )) {
@@ -97,7 +97,7 @@ function flatten(original: string, copy: string, dir: string): Document {
   const boxes = poppler('pdftotext', ['-bbox', '-cropbox', original, '-']);
   const layout = boxes === null ? [] : wordsOf(boxes);
   if (layout.length !== verdict.pages) return { ok: false, why: 'no se puede leer su texto' };
-  const pages: Page[] = [];
+  const pages: PdfPage[] = [];
   for (const [i, page] of layout.entries()) {
     const target = join(dir, String(i + 1));
     const drawn = draw(original, i + 1, ['-jpeg', '-jpegopt', 'quality=90'], 1654, target);

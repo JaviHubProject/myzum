@@ -55,7 +55,17 @@ export function addOwnerRoutes(app: App): void {
         ...saved.config,
         page: { ...saved.config.page, slug: page.slug },
       };
-    return c.json({ revision: saved?.revision ?? 0, config: config ?? null }, 200, NO_STORE);
+    const pages = saved?.cvPages ?? 0;
+    return c.json(
+      {
+        revision: saved?.revision ?? 0,
+        config: config ?? null,
+        // Antes de guardar por primera vez no hay página donde dejar un CV.
+        ...(saved?.config && { cvFile: pages ? { pages } : null }),
+      },
+      200,
+      NO_STORE,
+    );
   });
 
   app.put('/api/my/page', async (c) => {

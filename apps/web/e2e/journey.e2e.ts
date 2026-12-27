@@ -58,6 +58,29 @@ const build = (conclusion: 'success' | 'failure', branch: string) =>
     installation: { id: 7 },
   });
 
+/** Un PDF mínimo con texto, código que se ejecutaría al abrirlo y metadatos. */
+function pdfWith(lines: string[]): Buffer {
+  const said = lines.map((l, i) => `BT /F1 20 Tf 50 ${760 - i * 30} Td (${l}) Tj ET`).join('\n');
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R /OpenAction << /S /JavaScript /JS (app.alert\\(1\\)) >> >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${said.length} >>\nstream\n${said}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Author (CANARY-autora) >>',
+  ];
+  let out = '%PDF-1.4\n';
+  const at = objects.map((o, i) => {
+    const start = out.length;
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return start;
+  });
+  const table = at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('');
+  const xref = out.length;
+  out += `xref\n0 7\n0000000000 65535 f \n${table}trailer\n<< /Size 7 /Info 6 0 R /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(out, 'latin1');
+}
+
 const saved = async (page: Page) => {
   await page.click('.edit-top .save');
   await page.waitForSelector('.edit-status >> text=Todo guardado');
@@ -71,6 +94,8 @@ describe('una persona nueva', () => {
     await grace.waitForSelector('.edit .scene canvas');
     await grace.click('.tabs >> text=Invitados');
     expect(await text(grace, '.edit-panel')).toContain('Guarda tu ciudad');
+    await grace.click('.tabs >> text=CV');
+    expect(await text(grace, '.edit-panel')).toContain('podrás subir tu CV');
     await grace.click('.tabs >> text=Ciudad');
     await grace.getByLabel('Dirección', { exact: true }).fill('ciudad-grace');
     await grace.click('.tabs >> text=Edificios');
@@ -78,6 +103,13 @@ describe('una persona nueva', () => {
     await grace.click('.tabs >> text=Datos');
     await grace.getByLabel('Nombre', { exact: true }).fill('Compilador');
     await saved(grace);
+
+    // Recién guardada, ya se puede hacer lo que antes no.
+    await grace.click('.edit-panel .back');
+    await grace.click('.tabs >> text=CV');
+    expect(await grace.locator('.edit-panel input[type=file]').count()).toBe(1);
+    await grace.click('.tabs >> text=Edificios');
+    await grace.click('.buildings .open >> nth=0');
 
     // 2. Conecta un repo: instala la App en GitHub y vuelve.
     await grace.click('.tabs >> text=GitHub');
@@ -159,6 +191,37 @@ describe('una persona nueva', () => {
     expect(await marta.content()).not.toMatch(/rama-(?:uno|dos|tres)/);
     const again = await visit(link);
     await again.waitForSelector('.note >> text=ya no vale');
+  });
+
+  it('sube su CV: se publica una copia, no el archivo', async () => {
+    const grace = await signIn(51, 'grace');
+    await grace.click('text=Editar mi ciudad');
+    await grace.click('.tabs >> text=CV');
+    const pick = (name: string, buffer: Buffer) =>
+      grace.locator('.edit-panel input[type=file]').setInputFiles({
+        name,
+        mimeType: 'application/pdf',
+        buffer,
+      });
+    await pick('roto.pdf', Buffer.from('esto no es un PDF'));
+    await grace.waitForSelector('.edit-status >> text=no se puede leer');
+    await pick('cv.pdf', pdfWith(['Grace Demo', 'grace@example.com', 'Compiladores']));
+    await grace.waitForSelector('dialog[open] .proofs img');
+    expect(await text(grace, 'dialog[open] .warn')).toContain('correo o un teléfono');
+    await grace.click('dialog[open] summary');
+    expect(await text(grace, 'dialog[open] .outgoing')).toContain('Compiladores');
+    await grace.click('dialog[open] >> text=Publicar CV');
+    await grace.waitForSelector('.edit-status >> text=Subido, 1 página');
+
+    const page = await visit(`${ORIGIN}/p/ciudad-grace`);
+    await page.click('.cv-open');
+    const image = page.locator('.cv-sheets img');
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1654);
+    const res = await fetch(`${ORIGIN}/cv/ciudad-grace/cv.pdf`);
+    expect(res.headers.get('content-disposition')).toContain('attachment');
+    const copy = Buffer.from(await res.arrayBuffer()).toString('latin1');
+    expect(copy).toContain(Buffer.from('Compiladores').toString('hex'));
+    expect(copy).not.toMatch(/JavaScript|CANARY/);
   });
 
   it('su dueña puede ver su ciudad en directo con un clic', async () => {

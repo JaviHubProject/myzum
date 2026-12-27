@@ -1,13 +1,13 @@
 import { loadMe } from '../account.ts';
-import type { Invite, NewInvite, RepoFacts } from '@myzum/shared';
+import type { CvSheet, Invite, NewInvite, RepoFacts } from '@myzum/shared';
 import type { User } from '../account.ts';
 import type { Draft } from './draft.ts';
 
 /** El PDF del CV que hay subido. */
 export interface CvInfo {
   pages: number;
-  /** Lleva dentro algo que parece un correo o un teléfono. */
-  contacts: boolean;
+  /** Lleva dentro algo que parece un correo o un teléfono. Solo lo dice el editor de tu equipo. */
+  contacts?: boolean;
 }
 export interface Loaded {
   revision: number;
@@ -95,6 +95,24 @@ export async function sendCv(
       : { ok: false, why: body.why ?? null };
   } catch {
     return { ok: false, why: null };
+  }
+}
+
+/** Sube las hojas del CV, ya convertidas en imágenes y texto (ADR 0036). Null si no se admite. */
+export async function sendSheets(
+  user: User,
+  sheets: readonly CvSheet[],
+  images: readonly Blob[],
+  get: typeof fetch = fetch,
+): Promise<CvInfo | null> {
+  try {
+    const body = new FormData();
+    body.set('sheets', JSON.stringify(sheets));
+    images.forEach((image, i) => body.set(`page-${i + 1}`, image));
+    const res = await send(user, '/api/my/cv', { method: 'PUT', body }, get);
+    return res.ok ? ((await res.json()) as { cvFile: CvInfo }).cvFile : null;
+  } catch {
+    return null;
   }
 }
 

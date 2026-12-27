@@ -293,7 +293,7 @@ function curriculum(d: Desk): HTMLElement[] {
   const year = String(new Date().getFullYear());
   return [
     ...(cvFile === undefined
-      ? []
+      ? [d.local ? null : h('p', { class: 'hint' }, c.saveFirst)].filter((x) => x !== null)
       : [
           h('h3', {}, c.file),
           h('p', { class: 'hint' }, c.fileHint),

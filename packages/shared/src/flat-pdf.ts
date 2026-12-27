@@ -1,18 +1,10 @@
 /** Un PDF mínimo hecho solo de imágenes, con el texto debajo para poder buscarlo y copiarlo. */
 
-export interface Word {
-  text: string;
-  /** En puntos, desde la esquina de arriba a la izquierda. */
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-export interface Page {
-  width: number;
-  height: number;
-  jpeg: Buffer;
-  words: Word[];
+import type { CvSheet } from './cv.ts';
+
+/** Una página: su imagen y dónde va cada palabra. */
+export interface PdfPage extends CvSheet {
+  jpeg: Uint8Array;
 }
 
 /** Las que WinAnsi pone entre 0x80 y 0x9f; las demás coinciden con Latin-1. */
@@ -32,22 +24,36 @@ function hex(text: string): string {
 }
 
 /** Ancho y alto de un JPEG, de su cabecera SOF. */
-export function jpegSize(jpeg: Buffer): { width: number; height: number } | null {
+export function jpegSize(jpeg: Uint8Array): { width: number; height: number } | null {
+  if (jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return null;
+  const view = new DataView(jpeg.buffer, jpeg.byteOffset, jpeg.byteLength);
   let at = 2;
   while (at + 9 < jpeg.length && jpeg[at] === 0xff) {
     const marker = jpeg[at + 1] ?? 0;
     if (marker >= 0xc0 && marker <= 0xc2) {
-      return { height: jpeg.readUInt16BE(at + 5), width: jpeg.readUInt16BE(at + 7) };
+      return { height: view.getUint16(at + 5), width: view.getUint16(at + 7) };
     }
-    at += 2 + jpeg.readUInt16BE(at + 2);
+    at += 2 + view.getUint16(at + 2);
   }
   return null;
 }
 
-export function flatPdf(pages: readonly Page[]): Buffer {
-  const objects: Buffer[] = [];
-  const add = (...parts: (string | Buffer)[]): number =>
-    objects.push(Buffer.concat(parts.map((p) => (typeof p === 'string' ? Buffer.from(p) : p))));
+/** Todo lo que se escribe es ASCII: el texto del CV va en hexadecimal. */
+const bytes = (text: string): Uint8Array => Uint8Array.from(text, (c) => c.charCodeAt(0));
+function join(parts: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    all.set(part, at);
+    at += part.length;
+  }
+  return all;
+}
+
+export function flatPdf(pages: readonly PdfPage[]): Uint8Array<ArrayBuffer> {
+  const objects: Uint8Array[] = [];
+  const add = (...parts: (string | Uint8Array)[]): number =>
+    objects.push(join(parts.map((p) => (typeof p === 'string' ? bytes(p) : p))));
   const n = (value: number): string => value.toFixed(2);
 
   const kids = pages.map((_, i) => 4 + i * 3);
@@ -79,10 +85,10 @@ export function flatPdf(pages: readonly Page[]): Buffer {
     );
   }
 
-  const out: Buffer[] = [Buffer.from('%PDF-1.4\n')];
+  const out: Uint8Array[] = [bytes('%PDF-1.4\n')];
   let at = out[0]?.length ?? 0;
   const table = objects.map((body, i) => {
-    const chunk = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), body, Buffer.from('\nendobj\n')]);
+    const chunk = join([bytes(`${i + 1} 0 obj\n`), body, bytes('\nendobj\n')]);
     const start = at;
     out.push(chunk);
     at += chunk.length;
@@ -90,9 +96,9 @@ export function flatPdf(pages: readonly Page[]): Buffer {
   });
   const count = objects.length + 1;
   out.push(
-    Buffer.from(
+    bytes(
       `xref\n0 ${count}\n0000000000 65535 f \n${table.join('')}trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${at}\n%%EOF\n`,
     ),
   );
-  return Buffer.concat(out);
+  return join(out);
 }

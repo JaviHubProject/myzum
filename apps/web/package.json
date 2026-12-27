@@ -12,7 +12,8 @@
   "dependencies": {
     "@myzum/engine": "workspace:*",
     "@myzum/shared": "workspace:*",
-    "@myzum/simulator": "workspace:*"
+    "@myzum/simulator": "workspace:*",
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "playwright-core": "1.66.0",
