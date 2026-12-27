@@ -53,7 +53,7 @@ Los construye el Jefe. En los sensibles, `revisor-seguridad` con contexto limpio
 máximo.
 
 **Zonas de control autorizadas:** `package.json` y los `package.json` de cada paquete (PR 5: la
-dependencia `pdfjs-dist`, ya usada por muchos navegadores para leer PDF, solo en el editor; PR 7:
+dependencia `pdfjs-dist`, el lector de PDF de Firefox, solo en el editor; PR 7:
 scripts), `pnpm-lock.yaml` (lo que se derive), `eslint.config.js` (ignorar `**/.wrangler/**` y ver
 `import()` en la regla del simulador, ya apuntado en la deuda) y, en el cierre, `THREAT_MODEL.md` y
 `CLAUDE.md` ("Comandos", "Estado actual" y la regla 5, para citar el ADR 0035).
