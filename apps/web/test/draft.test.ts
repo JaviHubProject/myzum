@@ -6,6 +6,9 @@ import {
   dropRoom,
   freshId,
   heldBack,
+  detach,
+  fill,
+  sourceFor,
   furnish,
   History,
   housed,
@@ -93,6 +96,55 @@ describe('borrador', () => {
     expect(shop!.id).toMatch(/^p-[a-z0-9]+$/);
     expect(valid(draft)).toEqual([]);
     expect([...housed(draft)]).toEqual([1, 2]);
+  });
+
+  it('al asociar un repo se rellena lo que falta, y del privado no sale su nombre', () => {
+    const facts = {
+      about: 'Gestiona equipos.',
+      stack: ['Go'],
+      links: [{ kind: 'site' as const, url: 'https://equipos.example/' }],
+      rooms: ['backend' as const, 'cicd' as const, 'kitchen' as const],
+    };
+    const draft = demo();
+    const hidden = { id: 7, name: 'secreto', private: true, facts };
+    const p = newProject(draft, 'Proyecto nuevo');
+    p.sources = [sourceFor(hidden)];
+    expect(fill(p, hidden, 'Proyecto nuevo')).toBe(true);
+    expect(p).toMatchObject({
+      name: 'Proyecto nuevo',
+      summary: { es: facts.about },
+      stack: ['Go'],
+    });
+    expect(p.rooms?.map((r) => r.kind)).toEqual(['backend', 'cicd', 'kitchen']);
+    expect(p.agents?.every((a) => p.rooms?.some((r) => r.id === a.room))).toBe(true);
+    expect(JSON.stringify(p)).not.toContain('secreto');
+    expect(valid(draft)).toEqual([]);
+    // Segunda vez: ya no queda nada que poner.
+    expect(fill(p, hidden, 'Proyecto nuevo')).toBe(false);
+
+    // Al separarlo del repo privado se va lo que venía de él; si no se sabe qué era, se oculta.
+    const apart = structuredClone(p);
+    expect(detach(apart, facts)).toBe(false);
+    expect(apart.summary.es).toBe('Proyecto nuevo');
+    expect(apart.stack).toBeUndefined();
+    expect(detach(apart, undefined)).toBe(true);
+    expect(apart.visibility).toBe('hidden');
+    // Era público y ya no lo es: hace falta permiso otra vez.
+    const turned = structuredClone(p);
+    turned.sources = [sourceFor({ ...hidden, private: false })];
+    fill(turned, hidden, 'Proyecto nuevo');
+    expect(heldBack(turned)).toBe(true);
+
+    const mine = newProject(draft, 'LaPiña');
+    mine.summary = { es: 'La mía' };
+    own(mine).rooms[0]!.name = { es: 'Mi sala' };
+    const rooms = structuredClone(mine.rooms);
+    expect(fill(mine, { ...hidden, private: false }, 'Proyecto nuevo')).toBe(true);
+    expect(mine).toMatchObject({ name: 'LaPiña', summary: { es: 'La mía' }, stack: ['Go'], rooms });
+    const open = newProject(draft, 'Proyecto nuevo');
+    fill(open, { ...hidden, private: false }, 'Proyecto nuevo');
+    expect(open.name).toBe('secreto');
+    expect(fill(open, { id: 8, name: 'x', private: false }, 'Proyecto nuevo')).toBe(false);
   });
 
   it('un campo vacío se quita, no se guarda vacío', () => {

@@ -1,5 +1,5 @@
 import { loadMe } from '../account.ts';
-import type { CvSheet, Invite, NewInvite, RepoCard, RepoDetails, RepoFacts } from '@myzum/shared';
+import type { CvSheet, Invite, NewInvite, OwnedRepo, RepoCard, RepoDetails } from '@myzum/shared';
 import type { User } from '../account.ts';
 import type { Draft } from './draft.ts';
 
@@ -177,7 +177,7 @@ export async function publish(
 
 /** Los repos que se pueden conectar y dónde se añaden más. */
 export interface Repos {
-  repos: RepoFacts[];
+  repos: OwnedRepo[];
   /** `null` si esta instancia no tiene GitHub App. */
   install: string | null;
   /** Id de GitHub de quien instala, para abrir directamente su cuenta. */
