@@ -186,6 +186,42 @@ export function choices<T extends string>(
   );
 }
 
+/** Varias a la vez, hasta un tope. */
+export function several<T extends string>(
+  label: string,
+  hint: string,
+  options: readonly { value: T; text: string }[],
+  current: readonly T[],
+  most: number,
+  onPick: (values: T[]) => void,
+): HTMLElement {
+  const id = nextId();
+  const chosen = new Set(current);
+  const buttons = options.map(({ value, text }) => {
+    const b = h('button', { type: 'button', class: 'choice' }, text);
+    b.addEventListener('click', () => {
+      if (!chosen.delete(value)) chosen.add(value);
+      paint();
+      onPick(options.map((o) => o.value).filter((v) => chosen.has(v)));
+    });
+    return { b, value };
+  });
+  const paint = () => {
+    for (const { b, value } of buttons) {
+      b.setAttribute('aria-pressed', String(chosen.has(value)));
+      b.disabled = !chosen.has(value) && chosen.size >= most;
+    }
+  };
+  paint();
+  return h(
+    'div',
+    { class: 'choices', role: 'group', 'aria-labelledby': id },
+    h('p', { class: 'label', id }, label),
+    h('p', { class: 'hint' }, hint),
+    h('div', { class: 'options' }, ...buttons.map(({ b }) => b)),
+  );
+}
+
 /** Colores para elegir, el automático y uno propio. */
 export function colorField(
   form: Form,

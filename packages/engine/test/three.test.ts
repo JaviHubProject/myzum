@@ -1,8 +1,11 @@
-import { AGENT_ROLES, agentLook } from '@myzum/shared';
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import { AGENT_ROLES, agentLook, towerExtra, towerHeight, towerShape } from '@myzum/shared';
+import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Plane } from 'three';
 import { describe, expect, it } from 'vitest';
 import assets from '../presets/web-app.assets.json' with { type: 'json' };
+import { createRng } from '../src/core/rng.ts';
 import { Builder } from '../src/three/builder.ts';
+import { dress } from '../src/three/extras.ts';
+import { designOf, growth } from '../src/three/towers.ts';
 import { characterOf, CHARACTERS, flatten, LOOKS } from '../src/three/kit.ts';
 import { HOME, Orbit } from '../src/three/orbit.ts';
 import { sheetTurn } from '../src/three/projector.ts';
@@ -19,6 +22,50 @@ describe('proyector', () => {
     }
     expect([...seen].sort()).toEqual([0, 1, 2]);
     expect(sheetTurn(1.2, 1.2, 1)).toEqual({ rotation: 1.2, page: 0 });
+  });
+});
+
+describe('torres', () => {
+  it('cada forma, con cualquier altura, tapa la oficina y cabe en su solar', () => {
+    for (const shape of towerShape.options) {
+      for (const height of [undefined, ...towerHeight.options]) {
+        const look = { shape, ...(height && { height }) };
+        const { design, lap } = designOf([look], 0);
+        const extra = growth(design, look, lap, 0);
+        const [first] = design.sections;
+        expect(first!.to + extra, shape).toBeGreaterThanOrEqual(17);
+        const xs = first!.outline.map((p) => Math.abs(p[0]));
+        const zs = first!.outline.map((p) => Math.abs(p[1]));
+        expect(Math.max(...xs), shape).toBeLessThanOrEqual(8);
+        expect(Math.min(Math.max(...xs), Math.max(...zs)), shape).toBeGreaterThan(5.5);
+        // Cada tramo empieza donde acaba el anterior.
+        design.sections.slice(1).forEach((s, i) => expect(s.from).toBe(design.sections[i]!.to));
+      }
+    }
+  });
+
+  it('cada accesorio pone algo, en cualquier forma, y nada queda bajo el suelo', () => {
+    const solid = new MeshStandardMaterial();
+    for (const shape of towerShape.options) {
+      const { design } = designOf([{ shape }], 0);
+      const body = {
+        sections: design.sections,
+        height: design.sections.at(-1)!.to,
+        trim: '#ffd24a',
+        tint: design.tint,
+        rng: createRng(3),
+        cut: new Plane(),
+        sunny: false,
+      };
+      for (const extra of towerExtra.options) {
+        const { ground, wall, neon, sky } = dress([extra], body, solid);
+        const group = new Group().add(...[ground, wall, neon, sky].filter((x) => x !== null));
+        const box = new Box3().setFromObject(group);
+        expect(box.isEmpty(), `${shape} ${extra}`).toBe(false);
+        expect(box.min.y, `${shape} ${extra}`).toBeGreaterThan(-0.6);
+        expect(Number.isFinite(box.max.length()), `${shape} ${extra}`).toBe(true);
+      }
+    }
   });
 });
 

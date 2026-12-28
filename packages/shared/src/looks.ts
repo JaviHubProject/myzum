@@ -11,8 +11,47 @@ export const cityTime = z.enum(['night', 'dusk', 'day']);
 export type CityTime = z.infer<typeof cityTime>;
 
 /** Forma de la torre, con su azotea. */
-export const towerShape = z.enum(['spire', 'prow', 'antenna', 'terrace', 'sail', 'pineapple']);
+export const towerShape = z.enum([
+  'spire',
+  'prow',
+  'antenna',
+  'terrace',
+  'sail',
+  'pineapple',
+  'twist',
+  'drum',
+  'steps',
+  'clock',
+  'helipad',
+  'crystal',
+  'greenhouse',
+  'stack',
+]);
 export type TowerShape = z.infer<typeof towerShape>;
+
+/** Dibujo de las ventanas y altura. Si faltan, los de su forma. */
+export const towerFacade = z.enum(['grid', 'bands', 'fins']);
+export type TowerFacade = z.infer<typeof towerFacade>;
+export const towerHeight = z.enum(['low', 'tall']);
+export type TowerHeight = z.infer<typeof towerHeight>;
+
+/** Accesorios: valen para cualquier forma (ADR 0043). */
+export const towerExtra = z.enum([
+  'garden',
+  'fountain',
+  'flags',
+  'cafe',
+  'sign',
+  'screen',
+  'vines',
+  'lights',
+  'rings',
+  'solar',
+  'balloon',
+  'beams',
+]);
+export type TowerExtra = z.infer<typeof towerExtra>;
+export const MAX_EXTRAS = 5;
 
 /** Lo que falte lo pone Myzum, según el orden del proyecto. */
 export const towerLook = z.strictObject({
@@ -21,6 +60,9 @@ export const towerLook = z.strictObject({
   color: hexColor.optional(),
   /** Color de los remates: la azotea y el alero. */
   trim: hexColor.optional(),
+  facade: towerFacade.optional(),
+  height: towerHeight.optional(),
+  extras: z.array(towerExtra).max(MAX_EXTRAS).optional(),
 });
 export type TowerLook = z.infer<typeof towerLook>;
 

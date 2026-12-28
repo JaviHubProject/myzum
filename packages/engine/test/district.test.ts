@@ -82,12 +82,11 @@ describe('pulsar una torre girada', () => {
 describe('torres', () => {
   it('hay una por cada forma que admite la config, y sin elegir se reparten en orden', () => {
     expect([...SHAPES].sort()).toEqual([...towerShape.options].sort());
-    const none = Array.from({ length: 13 }, () => ({}));
+    const n = SHAPES.length;
+    const none = Array.from({ length: n * 2 + 1 }, () => ({}));
     const got = none.map((_, i) => designOf(none, i));
-    expect(got.map((g) => DESIGNS.indexOf(g.design))).toEqual([
-      0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0,
-    ]);
-    expect(got.map((g) => g.lap)).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2]);
+    expect(got.map((g) => DESIGNS.indexOf(g.design))).toEqual(none.map((_, i) => i % n));
+    expect(got.map((g) => g.lap)).toEqual(none.map((_, i) => Math.floor(i / n)));
   });
 
   it('elegir una forma no cambia la de las demás, y dos iguales no se confunden', () => {
