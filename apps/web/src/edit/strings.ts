@@ -96,6 +96,12 @@ export interface EditStrings {
     optInHint: string;
     shows: string;
     showsHint: string;
+    route: string;
+    routeHint: string;
+    routeDone: string;
+    parts: string;
+    partsHint: (names: string[]) => string;
+    partsDone: string;
     display: Record<
       'branches' | 'commitMessages' | 'authors' | 'securityDetails',
       [string, string]
@@ -406,13 +412,22 @@ const es: EditStrings = {
       'Sin marcarlo, el edificio no sale en tu ciudad. El nombre del repositorio no se enseña nunca.',
     shows: 'Qué ve quien tiene un código con detalle',
     showsHint: 'Si no marcas nada, solo verá si algo va bien o mal.',
+    route: 'Enseñar el recorrido de cada cambio',
+    routeHint:
+      'Enseña ramas, workflows, mensajes y quién ha hecho cada cambio, también de los últimos ya pasados. Los análisis de seguridad se deciden aparte, abajo.',
+    routeDone:
+      'Se verá qué cambio es, sus pasos y en qué sala está cada uno. Guarda para que cuente.',
+    parts: 'Poner sus departamentos reales',
+    partsHint: (names) =>
+      `Según sus carpetas y automatismos: ${names.join(', ')}. Cambia las salas de ahora; Deshacer las devuelve.`,
+    partsDone: 'La oficina ya tiene los departamentos de este repositorio.',
     display: {
       branches: ['Ramas y workflows', 'Por ejemplo, «main» y «CI».'],
       commitMessages: ['Mensajes de commit', 'Solo la primera línea.'],
       authors: ['Quién lo ha hecho', 'Su nombre de usuario de GitHub.'],
       securityDetails: [
         'Alertas de seguridad',
-        'Que hay una alerta y lo grave que es. Nunca cuál.',
+        'Que hay una alerta y lo grave que es, y cómo van los análisis, como CodeQL. Nunca qué han encontrado.',
       ],
     },
     release: 'Workflow que publica versiones',
@@ -583,6 +598,12 @@ const es: EditStrings = {
       auth: 'Acceso y secretos',
       cicd: 'CI/CD',
       security: 'Seguridad',
+      testing: 'Pruebas',
+      infra: 'Infraestructura',
+      mobile: 'Móvil',
+      design: 'Diseño',
+      docs: 'Documentación',
+      ai: 'IA',
       kitchen: 'Comedor',
       reception: 'Recepción',
     },
@@ -837,13 +858,22 @@ const en: EditStrings = {
       'Unless you tick this, the building is not shown in your city. The repository name is never shown.',
     shows: 'What people with a detailed code see',
     showsHint: 'If you tick nothing, they only see whether things go well or badly.',
+    route: 'Show the route of each change',
+    routeHint:
+      'It shows branches, workflows, messages and who made each change, the latest past ones included. Security scans are decided separately, below.',
+    routeDone:
+      'People will see which change it is, its steps and which room each one is in. Save to make it count.',
+    parts: 'Bring its real departments',
+    partsHint: (names) =>
+      `From its folders and automations: ${names.join(', ')}. It replaces the rooms you have now; Undo brings them back.`,
+    partsDone: 'The office now has the departments of this repository.',
     display: {
       branches: ['Branches and workflows', 'For example, “main” and “CI”.'],
       commitMessages: ['Commit messages', 'Only the first line.'],
       authors: ['Who did it', 'Their GitHub user name.'],
       securityDetails: [
         'Security alerts',
-        'That there is an alert and how serious it is. Never which one.',
+        'That there is an alert and how serious it is, and how scans such as CodeQL are going. Never what they found.',
       ],
     },
     release: 'Workflow that publishes versions',
@@ -1017,6 +1047,12 @@ const en: EditStrings = {
       auth: 'Access and secrets',
       cicd: 'CI/CD',
       security: 'Security',
+      testing: 'Testing',
+      infra: 'Infrastructure',
+      mobile: 'Mobile',
+      design: 'Design',
+      docs: 'Documentation',
+      ai: 'AI',
       kitchen: 'Canteen',
       reception: 'Reception',
     },

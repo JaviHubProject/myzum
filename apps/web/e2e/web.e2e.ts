@@ -123,6 +123,40 @@ describe('visita', () => {
     expect(await page.locator('.panel .state').innerText()).toBe('');
   });
 
+  it('el camino de un cambio real se ve en su sala y escrito, paso a paso (ADR 0048)', async () => {
+    const at = Date.now() - 60_000;
+    const told = { sha: 'a'.repeat(40), ref: 'feat/x', message: 'feat: algo nuevo', actor: 'ada' };
+    const run = (workflow: string, status: string, stage: string) => ({
+      ...{ mode: 'full', projectId: 'tienda', kind: 'ci.run', at, workflow, status, stage },
+      ...told,
+    });
+    const events = [
+      run('CI', 'in_progress', 'build'),
+      run('CodeQL', 'success', 'scan'),
+      run('Docs', 'failure', 'docs'),
+    ];
+    const page = await visit(`${ORIGIN}/health`);
+    await page.route('**/api/p/*/live', (route) =>
+      route.fulfill({ json: { until: at + 1e9, crew: [], now: { mode: 'full', events } } }),
+    );
+    await page.goto(`${DEMO}#k=${'k'.repeat(43)}`);
+    await page.waitForSelector('.city.ready');
+    await page.click('.enter');
+    await page.waitForSelector('.office.ready');
+    expect(await text(page, '.flow > li > strong')).toBe('feat: algo nuevo');
+    expect(await page.locator('.flow .steps li').allInnerTexts()).toEqual([
+      expect.stringMatching(/^CI\s+Integración continua · en marcha$/),
+      expect.stringMatching(/^CodeQL\s+Integración continua · bien$/),
+      expect.stringMatching(/^Docs\s+Integración continua · ha fallado$/),
+    ]);
+    expect(await text(page, '.sign.is-fail')).toContain('CI · Docs');
+    expect(await text(page, '.panel .state')).toBe('Con problemas');
+    // En calma no queda nada de lo real.
+    await page.click('.visit >> text=En calma');
+    expect(await page.locator('.flow-box').isVisible()).toBe(false);
+    expect(await page.locator('.sign.is-fail').count()).toBe(0);
+  });
+
   it('lo inventado se dice siempre, también en un móvil apaisado y elegido por su dueño', async () => {
     const page = await visit(DEMO, { viewport: { width: 667, height: 375 } });
     await page.waitForSelector('.city.ready');

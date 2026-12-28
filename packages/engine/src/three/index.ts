@@ -8,6 +8,7 @@ import { Stage } from './stage.ts';
 export { openCity } from './city-view.ts';
 export type { CityOptions, CityView } from './city-view.ts';
 export type { OfficeOptions, OfficeView } from './controls.ts';
+export type { RoomState } from './office.ts';
 export type { HoloPage } from './projector.ts';
 export { pieceShots, portraits, towerShots } from './shots.ts';
 export type { PieceShots } from './shots.ts';

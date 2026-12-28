@@ -9,7 +9,8 @@ import { createRng } from '../core/rng.ts';
 import { Actor } from './actor.ts';
 import type { Kit } from './kit.ts';
 import { buildOffice, CELL } from './office.ts';
-import type { OfficeModel } from './office.ts';
+import type { OfficeModel, RoomState } from './office.ts';
+import { Parcels } from './parcels.ts';
 
 export interface Theme {
   accent: string;
@@ -35,6 +36,7 @@ export class LiveOffice {
   readonly #scale: number;
   /** Quien representa a un agente de IA que está trabajando ahora (ADR 0045). */
   readonly #hired = new Set<string>();
+  readonly #parcels: Parcels;
   #time = 0;
 
   constructor(layout: OfficeLayout, kit: Kit, theme: Theme, seed: number) {
@@ -44,6 +46,8 @@ export class LiveOffice {
     this.#actors = peopleOf(preset).map((d) => new Actor(createAgent(d, preset, this.#world), kit));
     this.agents = this.#actors.map((a) => a.agent);
     for (const a of this.#actors) this.model.inside.add(a.object);
+    this.#parcels = new Parcels(preset);
+    this.model.inside.add(this.#parcels.group);
     this.#half = { x: (preset.size.w * CELL) / 2, z: (preset.size.h * CELL) / 2 };
     this.#scale = Math.min(1.35, DECK_SIDE / Math.max(preset.size.w, preset.size.h));
     this.model.group.scale.setScalar(this.#scale);
@@ -64,9 +68,16 @@ export class LiveOffice {
     return lead ?? orders[0]?.agentId ?? this.agents[0]?.def.id ?? null;
   }
 
+  /** Por dónde va cada cambio (ADR 0048): qué pasa en cada sala. */
+  flow(rooms: ReadonlyMap<string, RoomState>, still: boolean): void {
+    this.model.mark(rooms);
+    this.#parcels.set(rooms, still);
+  }
+
   /** Vuelve al reposo: sin alarmas, sin builds en marcha y cada uno a su sitio. */
   calm(live: boolean): void {
     this.#hired.clear();
+    this.flow(new Map(), true);
     for (const agent of this.agents) release(agent);
     this.model.live(live);
     this.model.apply({ type: 'alarm', on: false });
@@ -105,6 +116,7 @@ export class LiveOffice {
       }
       a.update(dt, this.#time);
     }
+    this.#parcels.step(dt, this.#time);
     this.model.tick(this.#time, dt);
   }
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { commitSha, epochMs, githubLogin, localId } from './ids.ts';
-import { eventKind, eventStatus, severity } from './events.ts';
+import { eventKind, eventStatus, severity, stage } from './events.ts';
 
 /**
  * Lo que un visitante puede recibir de un evento, por modo (ADR 0002). Los esquemas son
@@ -15,6 +15,7 @@ export const fullVisitorEvent = z.strictObject({
   kind: eventKind,
   status: eventStatus,
   at: epochMs,
+  stage: stage.optional(),
   ref: z.string().max(255).optional(),
   sha: commitSha.optional(),
   message: z.string().max(200).optional(),

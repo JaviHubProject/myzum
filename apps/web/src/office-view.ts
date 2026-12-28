@@ -1,11 +1,19 @@
-import type { OfficeOptions as SceneOptions, OfficeView, ScreenPoint } from '@myzum/engine/three';
+import type {
+  OfficeOptions as SceneOptions,
+  OfficeView,
+  RoomState,
+  ScreenPoint,
+} from '@myzum/engine/three';
 import type { CrewMember, Locale, PublicProject } from '@myzum/shared';
-import { peopleOf } from '@myzum/engine';
+import { peopleOf, placeOf } from '@myzum/engine';
 import type { OfficeLayout, OfficeSignal } from '@myzum/engine';
+import { detailOf } from './activity.ts';
 import type { Activity } from './activity.ts';
 import type { LiveView } from './cards-view.ts';
 import { h } from './dom.ts';
 import { linkList, paintHealth, stackList } from './extras.ts';
+import { changesOf } from './flow.ts';
+import type { Step } from './flow.ts';
 import { moveScene } from './gestures.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
 import { officeOf } from './office.ts';
@@ -71,10 +79,10 @@ export function officeView(
     el.addEventListener('click', () => pickAgent(agent === a.id ? null : a.id));
     return { id: a.id, name: a.name, el };
   });
-  const signs = preset.rooms.map((r) => ({
-    id: r.id,
-    el: h('span', { class: 'sign' }, textIn(r.name, o.locale)),
-  }));
+  const signs = preset.rooms.map((r) => {
+    const name = textIn(r.name, o.locale);
+    return { id: r.id, name, el: h('span', { class: 'sign' }, name) };
+  });
   const labels = h(
     'div',
     { class: 'labels', 'aria-hidden': 'true' },
@@ -95,6 +103,10 @@ export function officeView(
   const crewList = h('ul', { class: 'crew-now', role: 'list' });
   const crewBox = h('section', { class: 'crew-box' }, h('h2', {}, s.crew.title), crewList);
   crewBox.hidden = true;
+  /** Por dónde va cada cambio (ADR 0048), también escrito. */
+  const flowList = h('ol', { class: 'flow', role: 'list' });
+  const flowBox = h('section', { class: 'flow-box' }, h('h2', {}, s.flow.title), flowList);
+  flowBox.hidden = true;
   const doing = h('p', { class: 'doing', role: 'status' });
   const whole = h('button', { type: 'button', class: 'whole' }, s.office.whole);
   whole.addEventListener('click', () => pickAgent(null));
@@ -163,6 +175,7 @@ export function officeView(
     stackList(project.stack, o.locale),
     linkList(project.links, project.name, o.locale),
     crewBox,
+    flowBox,
     sim,
     doing,
     h('ul', { class: 'places', role: 'list' }, ...rooms),
@@ -206,7 +219,7 @@ export function officeView(
               'li',
               { class: `is-${e.outcome}` },
               `${time}  ${s.sim.log[key] ?? key}`,
-              e.detail ? h('small', {}, e.detail) : null,
+              detailOf(e) ? h('small', {}, detailOf(e)) : null,
             );
           })
         : [h('li', {}, live ? s.live.empty : s.sim.empty)]),
@@ -215,7 +228,67 @@ export function officeView(
       office?.calm(false);
       hush();
     }
+    paintFlow();
     paintCrew();
+  }
+
+  const roomOf = (step: Step) => placeOf(step, preset.rooms);
+
+  /** Los últimos cambios paso a paso, y cada paso en la sala donde pasa. */
+  function paintFlow(): void {
+    const changes = o.activity.on(project.id)
+      ? changesOf(o.activity.log(project.id), !o.activity.live(project.id))
+      : [];
+    flowBox.hidden = !changes.length;
+    flowList.replaceChildren(
+      ...changes.map((c) => {
+        const about = [c.ref, c.actor && `@${c.actor}`].filter(Boolean).join(' · ');
+        return h(
+          'li',
+          {},
+          h('strong', {}, c.title ?? s.flow.change),
+          about ? h('small', {}, about) : null,
+          h(
+            'ol',
+            { class: 'steps', role: 'list' },
+            ...c.steps.map((step) => {
+              const room = signs.find((r) => r.id === roomOf(step))?.name ?? '';
+              return h(
+                'li',
+                { class: `is-${step.outcome}` },
+                h('span', {}, step.name ?? s.flow.steps[step.stage ?? step.category]),
+                h('small', {}, `${room} · ${s.flow.outcomes[step.outcome]}`),
+              );
+            }),
+          ),
+        );
+      }),
+    );
+    // En el dibujo, el último cambio; de los anteriores, solo lo que siga en marcha.
+    const rooms = new Map<string, RoomState>();
+    const weight = { ok: 0, running: 1, fail: 2 } as const;
+    const inside = new Map<string, string[]>();
+    changes.forEach((c, i) => {
+      for (const step of c.steps) {
+        const room = roomOf(step);
+        if (room === null || (i > 0 && step.outcome !== 'running')) continue;
+        const was = rooms.get(room);
+        if (!was || weight[step.outcome] > weight[was]) rooms.set(room, step.outcome);
+        if (step.outcome === 'ok') continue;
+        const name = step.name ?? s.flow.steps[step.stage ?? step.category];
+        inside.set(room, [...(inside.get(room) ?? []), name]);
+      }
+    });
+    for (const sign of signs) {
+      const now = [...new Set(inside.get(sign.id) ?? [])];
+      const state = rooms.get(sign.id);
+      sign.el.setAttribute('class', state ? `sign is-${state}` : 'sign');
+      sign.el.replaceChildren(
+        sign.name,
+        ...(now.length ? [h('small', {}, now.slice(0, 2).join(' · '))] : []),
+      );
+    }
+    office?.flow(rooms);
   }
 
   /** Qué hace cada agente de IA, en su etiqueta y en el panel. */
@@ -255,6 +328,7 @@ export function officeView(
     refresh();
     if (!signal) {
       office?.calm(true);
+      paintFlow();
       // Lo que decía el bocadillo puede ser de otra forma de mirar.
       hush();
       return paintCrew();
@@ -322,6 +396,7 @@ export function officeView(
     el.classList.add('ready');
     if (agent !== null) pickAgent(agent);
     view.start();
+    paintFlow();
     paintCrew();
     // Se entra con el proyecto como esté: en marcha o con algo roto.
     const [last] = o.activity.log(project.id);
@@ -330,6 +405,7 @@ export function officeView(
         projectId: project.id,
         category: last.category,
         outcome: last.outcome,
+        stage: last.stage,
       });
     }
   }

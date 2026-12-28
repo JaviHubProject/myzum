@@ -1,6 +1,6 @@
 import { signalFromVisitorEvent } from '@myzum/engine';
 import type { OfficeSignal, SignalCategory, SignalOutcome } from '@myzum/engine';
-import type { CrewMember, MyzumEvent, VisitorEvent } from '@myzum/shared';
+import type { CrewMember, MyzumEvent, Stage, VisitorEvent } from '@myzum/shared';
 import { Simulator } from '@myzum/simulator';
 import type { Scenario } from '@myzum/simulator';
 import type { Look } from './modes.ts';
@@ -10,15 +10,21 @@ export interface Entry {
   category: SignalCategory;
   outcome: SignalOutcome;
   at: number;
-  /** Lo que el dueño deja ver de un evento real, ya en una línea. */
-  detail?: string;
+  stage?: Stage;
+  /** De un evento real, solo lo que su dueño deja ver. */
+  workflow?: string;
+  ref?: string;
+  sha?: string;
+  message?: string;
+  actor?: string;
 }
+type Told = Pick<Entry, 'stage' | 'workflow' | 'ref' | 'sha' | 'message' | 'actor'>;
 /** `null`: ese proyecto empieza de cero y lo que tuviera a medias ya no cuenta. */
 type Listener = (projectId: string, signal: OfficeSignal | null) => void;
 
 /** Copia de `CREW_QUIET_MS` (`@myzum/shared`), que no se importa para no traerse zod. */
 export const CREW_QUIET_MS = 10 * 60 * 1000;
-const KEEP = 12;
+const KEEP = 40;
 const EVERY_MS = 500;
 
 /** Un evento inventado, como lo vería el modo completo: solo el tipo y el estado. */
@@ -32,11 +38,24 @@ const toSignal = (e: MyzumEvent): OfficeSignal =>
   });
 
 /** De un evento real, solo lo que ha llegado: el servidor ya ha quitado lo demás (ADR 0002). */
-function detailOf(e: VisitorEvent): string | undefined {
-  if (e.mode === 'safe') return undefined;
-  const parts = [e.workflow, e.ref, e.message && `«${e.message}»`, e.actor && `@${e.actor}`];
-  return parts.filter(Boolean).join(' · ') || undefined;
+function toldBy(e: VisitorEvent): Told {
+  if (e.mode === 'safe') return {};
+  const { stage, workflow, ref, sha, message, actor } = e;
+  return {
+    ...(stage && { stage }),
+    ...(workflow && { workflow }),
+    ...(ref && { ref }),
+    ...(sha && { sha }),
+    ...(message && { message }),
+    ...(actor && { actor }),
+  };
 }
+
+/** Lo que se sabe de un evento, en una línea. */
+export const detailOf = (e: Entry): string =>
+  [e.workflow, e.ref, e.message && `«${e.message}»`, e.actor && `@${e.actor}`]
+    .filter(Boolean)
+    .join(' · ');
 
 /**
  * Lo que pasa en cada edificio en esta visita: actividad inventada, que nace en el navegador (ADR 0005),
@@ -47,7 +66,8 @@ export class Activity {
   readonly #listeners = new Set<Listener>();
   readonly #crewListeners = new Set<(member: CrewMember) => void>();
   readonly #log = new Map<string, Entry[]>();
-  readonly #open = new Map<string, Set<SignalCategory>>();
+  /** Lo que está roto, por workflow o, si no se sabe, por clase. */
+  readonly #open = new Map<string, Map<string, SignalCategory>>();
   readonly #crew = new Map<string, CrewMember>();
   #simulator: Simulator | null = null;
   #looks: ReadonlyMap<string, Look> = new Map();
@@ -107,11 +127,19 @@ export class Activity {
   receive(event: VisitorEvent): void {
     if (!this.live(event.projectId)) return;
     const signal = signalFromVisitorEvent(event);
-    const last = this.log(event.projectId).find((e) => e.category === signal.category);
+    const told = toldBy(event);
+    // El mismo paso del mismo cambio: otro workflow va por su cuenta.
+    const last = this.log(event.projectId).find(
+      (e) =>
+        e.category === signal.category &&
+        e.stage === told.stage &&
+        e.workflow === told.workflow &&
+        e.sha === told.sha,
+    );
     if (last && (event.at < last.at || (event.at === last.at && last.outcome === signal.outcome))) {
       return;
     }
-    this.#tell(signal, event.at, detailOf(event));
+    this.#tell(signal, event.at, told);
   }
 
   /** Un agente de IA de verdad cuenta qué hace. Lo atrasado, que llega al reconectar, no cuenta. */
@@ -152,17 +180,22 @@ export class Activity {
     }
   }
 
-  #tell(signal: OfficeSignal, at: number, detail?: string): void {
+  #tell(signal: OfficeSignal, at: number, told: Told = {}): void {
     const { projectId, category, outcome } = signal;
     const log = this.#log.get(projectId) ?? [];
-    const entry: Entry = { category, outcome, at, ...(detail && { detail }) };
-    this.#log.set(projectId, [entry, ...log].slice(0, KEEP));
-    const open = this.#open.get(projectId) ?? new Set();
-    if (outcome === 'fail') open.add(category);
+    // Al entrar llegan varios de golpe, y no siempre en orden.
+    const entry: Entry = { category, outcome, at, ...told };
+    const next = [entry, ...log].sort((a, b) => b.at - a.at);
+    this.#log.set(projectId, next.slice(0, KEEP));
+    const open = this.#open.get(projectId) ?? new Map<string, SignalCategory>();
+    const name = told.workflow;
+    if (outcome === 'fail') open.set(name ?? category, category);
+    // Con nombre, solo lo arregla el mismo workflow; que otro vaya bien no dice nada de este.
+    else if (outcome === 'ok' && name) open.delete(name);
     // Un build en verde arregla los tests rotos; una alerta solo la cierra su resolución.
     else if (outcome === 'ok') {
-      for (const c of [...open])
-        if ((c === 'security') === (category === 'security')) open.delete(c);
+      for (const [key, c] of [...open])
+        if ((c === 'security') === (category === 'security')) open.delete(key);
     }
     this.#open.set(projectId, open);
     for (const listener of this.#listeners) listener(projectId, signal);

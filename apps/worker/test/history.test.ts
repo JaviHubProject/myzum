@@ -1,6 +1,7 @@
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { HOUR_MS, pageConfig, snapshotFor } from '@myzum/shared';
+import { RECENT_EVENTS } from '@myzum/shared';
 import type { PageConfig, RepoSignal } from '@myzum/shared';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -156,10 +157,53 @@ describe('lo que ve cada modo', () => {
             ),
           );
       expect(told({})).toEqual([]);
-      expect(told({ branches: true })).toEqual(['ref', 'sha', 'workflow']);
+      expect(told({ branches: true })).toEqual(['stage', 'ref', 'sha', 'workflow']);
       expect(told({ commitMessages: true })).toEqual(['message']);
       expect(told({ authors: true })).toEqual(['actor']);
       expect(told({ securityDetails: true })).toEqual(['severity']);
+    }));
+
+  it('de un análisis de seguridad, sin su permiso, no sale ni que ha existido (ADR 0048)', () =>
+    within((h) => {
+      const scan = signal({ workflow: 'CodeQL', status: 'failure' });
+      const quiet = config({ display: { ...ALL, securityDetails: false } });
+      expect(h.add(quiet, repo, scan, NOW, NOW)).toEqual([]);
+      const open = config({ display: ALL });
+      expect(h.add(open, repo, scan, NOW, NOW)).toMatchObject([{ stage: 'scan' }]);
+      // Lo que ya estaba guardado tampoco, desde que se quita el permiso.
+      expect(h.snapshot(quiet, 'full', NOW).events).toEqual([]);
+      h.tidy(quiet, NOW);
+      expect(h.snapshot(open, 'full', NOW).events).toEqual([]);
+      expect(JSON.stringify(h.snapshot(open, 'safe', NOW))).not.toMatch(/stage|scan|CodeQL/);
+    }));
+
+  it('quien llega ve los pasos de los últimos cambios, sin repetir ninguno', () =>
+    within((h) => {
+      const open = config({ display: ALL });
+      const step = (n: number, workflow: string, status: 'in_progress' | 'success', sha: string) =>
+        h.add(
+          open,
+          repo,
+          signal({
+            key: `run-${n}00000-${status}`,
+            workflow,
+            status,
+            sha,
+            occurredAt: NOW - 90 + n,
+          }),
+          NOW,
+          NOW,
+        );
+      const [a, b] = ['a'.repeat(40), 'b'.repeat(40)];
+      step(1, 'CI', 'in_progress', a);
+      step(2, 'CodeQL', 'in_progress', a);
+      step(3, 'CI', 'success', a);
+      step(4, 'CI', 'in_progress', b);
+      const { events } = h.snapshot(open, 'full', NOW);
+      const seen = events.map((e) => 'sha' in e && [e.workflow, e.status, e.sha?.[0]].join(' '));
+      expect(seen).toEqual(['CodeQL in_progress a', 'CI success a', 'CI in_progress b']);
+      for (let n = 5; n < 30; n++) step(n, `W${n}`, 'success', b);
+      expect(h.snapshot(open, 'full', NOW).events.length).toBeLessThanOrEqual(RECENT_EVENTS);
     }));
 
   it('si el proyecto se oculta o el repo privado pierde el permiso, dejan de salir (T16)', () =>

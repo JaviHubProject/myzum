@@ -6,7 +6,7 @@ import type {
   RoomItem,
   RoomKind,
 } from '@myzum/shared';
-import { checkItems, entriesOf, footprint, stand, walkable } from './furniture.ts';
+import { checkItems, entriesOf, footprint, stand, USUAL_ITEMS, walkable } from './furniture.ts';
 import type { CellRect } from './grid.ts';
 import { buildGrid, freeCells, isCommon } from './preset.ts';
 import type { AgentDef, FurnitureDef, PresetDef, RoomDef, SeatDef } from './preset.ts';
@@ -96,8 +96,25 @@ function staffed(rooms: readonly OfficeRoom[]): OfficeRoom[] {
   return rooms.map((r) => ({ ...r, agents: out.get(r.id) ?? [] }));
 }
 
+/** Color de las salas que no están en la muestra. Sus muebles son los de serie de su tipo (ADR 0048). */
+const EXTRA_COLORS: Partial<Record<RoomKind, string>> = {
+  testing: '#4f9d5d',
+  infra: '#4a6a8f',
+  mobile: '#d0689b',
+  design: '#e08a5b',
+  docs: '#b59a6a',
+  ai: '#6a5acd',
+};
+const plainRoom = (kind: RoomKind, color: string): RoomDef => ({
+  ...{ id: `@${kind}`, kind, name: { es: kind }, color },
+  rect: { x: 0, z: 0, w: SIDE, d: SIDE },
+});
+
 function place(preset: PresetDef, rooms: readonly OfficeRoom[]) {
-  const modelOf = (kind: RoomKind) => preset.rooms.find((r) => r.kind === kind);
+  const modelOf = (kind: RoomKind) => {
+    const color = EXTRA_COLORS[kind];
+    return color ? plainRoom(kind, color) : preset.rooms.find((r) => r.kind === kind);
+  };
   const wide = (r: RoomDef) => (r.rect.w > SIDE ? 2 : 1);
   const all = [...rooms]
     .sort((a, b) => Number(isCommon(a.kind)) - Number(isCommon(b.kind)))
@@ -165,7 +182,8 @@ function split(
 
 /** Lleva los muebles de la muestra a su sala. Lo que estaba en una esquina sigue en la esquina. */
 function furnish(plan: PresetDef, from: PresetDef, { room, model, rect }: Placed): void {
-  if (room.items) return arrange(plan, room, rect);
+  const items = room.items ?? (model.id.startsWith('@') ? USUAL_ITEMS[room.kind] : undefined);
+  if (items) return arrange(plan, { ...room, items }, rect);
   const base = model.rect;
   // En una sala doble, lo del lado derecho es un conjunto (mesa y bancos) y se mueve junto.
   const right = base.w - (base.w > SIDE ? 3 : 1);

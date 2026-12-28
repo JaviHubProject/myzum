@@ -12,8 +12,10 @@ import { fullVisitorEvent, GENERIC_ACTIONS, safeVisitorEvent } from './visitor.t
  * de la config: no hacen falta y revelarían cuándo y cuánto se edita.
  */
 
-/** Como mucho, el último evento de cada tipo por proyecto. */
-export const MAX_FULL_SNAPSHOT_EVENTS = LIMITS.projects * EVENT_KINDS.length;
+/** Avisos de cada proyecto con los que se rehace el camino de sus últimos cambios (ADR 0048). */
+export const RECENT_EVENTS = 12;
+/** Como mucho, esos y el último de cada tipo. */
+export const MAX_FULL_SNAPSHOT_EVENTS = LIMITS.projects * (EVENT_KINDS.length + RECENT_EVENTS);
 /** Como mucho, la última acción genérica de cada tipo por proyecto. */
 export const MAX_SAFE_SNAPSHOT_EVENTS = LIMITS.projects * GENERIC_ACTIONS.length;
 

@@ -33,6 +33,14 @@ export const EVENT_STATUSES = [
 export const eventStatus = z.enum(EVENT_STATUSES);
 export type EventStatus = z.infer<typeof eventStatus>;
 
+/**
+ * Qué parte del camino de un cambio es un aviso (ADR 0048): se deduce del nombre del workflow al
+ * recibirlo. `scan` es un análisis de seguridad, y solo se dice si su dueño enseña la seguridad.
+ */
+export const STAGES = ['build', 'test', 'scan', 'deploy', 'docs', 'upkeep'] as const;
+export const stage = z.enum(STAGES);
+export type Stage = z.infer<typeof stage>;
+
 export const severity = z.enum(['low', 'medium', 'high', 'critical']);
 
 export const myzumEvent = z.strictObject({
@@ -43,6 +51,7 @@ export const myzumEvent = z.strictObject({
   status: eventStatus,
   occurredAt: epochMs,
   receivedAt: epochMs,
+  stage: stage.optional(),
   // --- Campos sensibles: solo pueden salir en modo completo y si el dueño lo activa.
   /** Rama o tag (sin `refs/heads/`). */
   ref: z.string().max(255).optional(),

@@ -2,6 +2,7 @@ import type { AgentRole } from '@myzum/shared';
 import { PRIORITY } from './agent.ts';
 import type { Task } from './agent.ts';
 import type { PresetDef } from './preset.ts';
+import { placeOf } from './signal.ts';
 import type { OfficeSignal } from './signal.ts';
 
 /** Efectos de escena: el render (engine/three) los traduce a luces, LEDs y animaciones. */
@@ -28,7 +29,13 @@ const agentsWith = (preset: PresetDef, roles: AgentRole[]) =>
 
 /** Reglas de reacción. Pura: misma señal y mismo preset ⇒ misma reacción. */
 export function react(signal: OfficeSignal, preset: PresetDef): Reaction {
-  const { category, outcome } = signal;
+  const { category, outcome, stage } = signal;
+  /** Quien trabaja en la sala donde pasa. Si no hay nadie, los de siempre según su papel. */
+  const room = placeOf(signal, preset.rooms);
+  const inRoom = preset.agents
+    .filter((a) => preset.seats.some((s) => s.id === a.seat && s.room === room))
+    .map((a) => a.id);
+  const crew = (roles: AgentRole[]) => (inRoom.length ? inRoom : agentsWith(preset, roles));
   const logKey = `log.${category}.${outcome}`;
   const orders: AgentOrder[] = [];
   const effects: Effect[] = [];
@@ -62,13 +69,16 @@ export function react(signal: OfficeSignal, preset: PresetDef): Reaction {
       if (outcome === 'running') {
         effects.push({ type: 'belt', running: true }, { type: 'racks', state: 'busy' });
         // Mientras dura, cada uno en su mesa. Lo que acabe antes les deja libres.
-        goWork(agentsWith(preset, ['devops', 'backend', 'frontend']), false, 90, PRIORITY.event);
+        goWork(
+          stage ? crew(['devops']) : agentsWith(preset, ['devops', 'backend', 'frontend']),
+          ...([false, 90, PRIORITY.event] as const),
+        );
       } else if (outcome === 'ok') {
         effects.push({ type: 'belt', running: false }, { type: 'racks', state: 'ok' });
-        emote(agentsWith(preset, ['devops', 'backend']), 'yes');
+        emote(stage ? crew(['devops']) : agentsWith(preset, ['devops', 'backend']), 'yes');
       } else {
         effects.push({ type: 'belt', running: false }, { type: 'racks', state: 'fail' });
-        goWork(agentsWith(preset, ['devops']), true, 30, PRIORITY.urgent);
+        goWork(crew(['devops']), true, 30, PRIORITY.urgent);
         goWork(agentsWith(preset, ['backend']), false, 25, PRIORITY.event);
       }
       break;

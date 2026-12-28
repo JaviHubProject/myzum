@@ -298,6 +298,63 @@ describe('los datos de los repos conectados (ADR 0042)', () => {
     expect(new Set(auth)).toEqual(new Set([`Bearer ${GITHUB_TOKEN}`]));
   });
 
+  it('sus partes: de uno público, por sus carpetas; de uno privado, sin mirarlas ni nombrarlas (ADR 0048)', async () => {
+    const dir = (name: string) => ({ name, type: 'dir', path: `CANARY/${name}` });
+    const flows = { workflows: [{ name: 'CodeQL CANARY' }, { name: 'CI CANARY', path: 'CANARY' }] };
+    const open = secret({ id: 962, private: false, name: 'abierto' });
+    installed([secret(), open]);
+    for (const id of [960, 962]) {
+      gh.api[`/repositories/${id}/languages`] = { Go: 9000 };
+      gh.api[`/repositories/${id}/actions/workflows`] = flows;
+      gh.api[`/repositories/${id}/contents/`] = [
+        ...['apps', 'docs', 'CANARY-carpeta'].map(dir),
+        { name: 'api', type: 'file' },
+      ];
+      gh.api[`/repositories/${id}/contents/apps`] = [dir('web'), dir('worker')];
+    }
+    const found = await mine(await person(42, 'bea'));
+    const parts = (id: number) =>
+      (found.find((r) => r.id === id)?.facts as { parts?: object }).parts;
+    expect(parts(962)).toEqual([
+      { kind: 'frontend', name: 'Web' },
+      { kind: 'backend', name: 'Worker' },
+      { kind: 'docs', name: 'Docs' },
+      { kind: 'cicd', name: 'CI/CD' },
+      { kind: 'security', name: 'Seguridad' },
+    ]);
+    expect(parts(960)).toBeUndefined();
+    expect(gh.calls.filter((c) => /\/960\/(?:contents|actions)/.test(c.url))).toEqual([]);
+    // Ni el nombre de los workflows ni las carpetas que no son una parte.
+    const told = JSON.stringify(found.map((r) => r.facts));
+    expect(told).not.toContain('CANARY');
+  });
+
+  it('con muchos repositorios, entrar no pasa de las consultas que deja el plan gratuito', async () => {
+    const many = Array.from({ length: 50 }, (_, i) =>
+      secret({ id: 1000 + i, name: `r${i}`, private: false }),
+    );
+    installed(many);
+    const nests = ['apps', 'packages', 'services', 'src', 'modules'];
+    for (const { id } of many as { id: number }[]) {
+      gh.api[`/repositories/${id}/contents/`] = nests.map((name) => ({ name, type: 'dir' }));
+    }
+    const before = gh.calls.length;
+    await person(42, 'bea');
+    expect(gh.calls.length - before).toBeGreaterThan(20);
+    expect(gh.calls.length - before).toBeLessThanOrEqual(50);
+    // Tampoco en el peor caso: que GitHub corte a mitad. La última es la que retira el token (T17).
+    const refused = ['languages', 'actions/workflows', ...nests.map((n) => `contents/${n}`)];
+    for (const status of [403, 429]) {
+      for (const { id } of many as { id: number }[]) {
+        for (const what of refused) gh.api[`/repositories/${id}/${what}`] = status;
+      }
+      gh.calls = [];
+      await person(42, 'bea');
+      expect(gh.calls.length).toBeLessThanOrEqual(50);
+      expect(gh.calls.at(-1)?.init.method).toBe('DELETE');
+    }
+  });
+
   it('si cambia de nombre o de visibilidad, lo que se sabía deja de valer', async () => {
     installed([secret({ private: false, name: 'abierto' })]);
     const bea = await person(42, 'bea');

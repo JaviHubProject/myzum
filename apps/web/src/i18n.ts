@@ -1,7 +1,9 @@
+import type { SignalCategory, SignalOutcome } from '@myzum/engine';
 import type {
   AgentRole,
   CrewDoing,
   CrewState,
+  Stage,
   Locale,
   LocalizedText,
   PageLinkKind,
@@ -15,6 +17,13 @@ import type { Health } from './activity.ts';
 import type { View } from './header.ts';
 
 interface Strings {
+  /** El camino de cada cambio por las salas (ADR 0048). */
+  flow: {
+    title: string;
+    change: string;
+    steps: Record<Stage | SignalCategory, string>;
+    outcomes: Record<SignalOutcome, string>;
+  };
   /** Los agentes de IA de verdad (ADR 0045). */
   crew: {
     title: string;
@@ -244,6 +253,22 @@ export const STRINGS: Record<Locale, Strings> = {
       mixed: 'Cada edificio va a su modo. Lo simulado lo dice siempre.',
     },
     simView: 'Modo simulación: la actividad que ves es inventada.',
+    flow: {
+      title: 'Por dónde va cada cambio',
+      change: 'Un cambio en el código',
+      steps: {
+        build: 'Construir',
+        test: 'Pruebas',
+        scan: 'Análisis de seguridad',
+        deploy: 'Desplegar',
+        docs: 'Documentación',
+        upkeep: 'Mantenimiento',
+        release: 'Versión nueva',
+        security: 'Seguridad',
+        work: 'Trabajo',
+      },
+      outcomes: { running: 'en marcha', ok: 'bien', fail: 'ha fallado' },
+    },
     crew: {
       title: 'Agentes de IA, ahora',
       doing: {
@@ -450,6 +475,22 @@ export const STRINGS: Record<Locale, Strings> = {
       mixed: 'Each building has its own mode. Simulated ones always say so.',
     },
     simView: 'Simulation mode: the activity you see is made up.',
+    flow: {
+      title: 'Where each change is',
+      change: 'A change in the code',
+      steps: {
+        build: 'Build',
+        test: 'Tests',
+        scan: 'Security scan',
+        deploy: 'Deploy',
+        docs: 'Documentation',
+        upkeep: 'Upkeep',
+        release: 'New version',
+        security: 'Security',
+        work: 'Work',
+      },
+      outcomes: { running: 'running', ok: 'passed', fail: 'failed' },
+    },
     crew: {
       title: 'AI agents, now',
       doing: {
