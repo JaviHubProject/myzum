@@ -21,7 +21,12 @@ export function pickPanel(d: Desk, picker: Picker, room: number): HTMLElement[] 
   const blank = [h('p', { class: 'hint' }, s.blankHint), button(s.blank, () => picker.blank())];
   if (cards === null) return [h('p', { role: 'status' }, s.loading), ...blank];
   if (cards === 'failed') {
-    return [h('p', { role: 'alert' }, s.failed), button(s.again, () => picker.load()), ...blank];
+    return [
+      h('p', { role: 'alert' }, s.failed),
+      h('a', { class: 'again', href: '/auth/login?volver=editar' }, s.signAgain),
+      button(s.again, () => picker.load()),
+      ...blank,
+    ];
   }
   // De golpe, los que se pueden leer en un minuto (ADR 0039).
   const most = Math.min(room, 20);

@@ -1,6 +1,6 @@
 # ADR 0039: Construir la ciudad desde tus repos públicos
 
-- **Estado:** Aceptada
+- **Estado:** Aceptada. El punto 2 lo cambia la ADR 0040.
 - **Fecha:** 2026-12-27
 - **Amenazas:** T61, y las de T14 y T16.
 

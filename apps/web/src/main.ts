@@ -22,6 +22,7 @@ import type { Look } from './modes.ts';
 import { planOf } from './office.ts';
 import { officeView } from './office-view.ts';
 import { savedView, saveView } from './prefs.ts';
+import { dropDraft, purgeDraft } from './kept.ts';
 import { anchorOf, connectedView, noticeView, textView } from './text-view.ts';
 import { applyTheme, palette } from './theme.ts';
 
@@ -303,6 +304,8 @@ async function home(): Promise<void> {
       onSignOut: async (user) => {
         const done = await signOut(user);
         if (done) {
+          // En un equipo compartido, lo que no se guardó no se queda.
+          dropDraft();
           show({ ...state, user: null }, null);
           document.querySelector<HTMLElement>('h1')?.focus();
         }
@@ -371,6 +374,7 @@ async function place(): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  purgeDraft();
   if (location.pathname === '/') return home();
   if (location.pathname === '/editar') return edit();
   if (['/explorar', '/privacidad', '/moderar'].includes(location.pathname)) return place();

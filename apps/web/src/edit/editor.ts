@@ -5,6 +5,7 @@ import { BRAND } from '../brand.ts';
 import type { LiveView } from '../cards-view.ts';
 import { h, proofOf, saveFile } from '../dom.ts';
 import { STRINGS } from '../i18n.ts';
+import { DRAFT_KEY, dropDraft, keepDraft, keptDraft } from '../kept.ts';
 import { saveCode } from '../live.ts';
 import { applyTheme, palette } from '../theme.ts';
 import {
@@ -38,6 +39,7 @@ import { button, Form } from './fields.ts';
 import type { Guests } from './guests.ts';
 import { fieldPath, panelOf, placeOf } from './panels.ts';
 import type { Desk, Place } from './panels.ts';
+import type { ReadPdf } from './pdf.ts';
 import type { Picker } from './pick.ts';
 import { Album, EditScene } from './scene.ts';
 import { EDIT } from './strings.ts';
@@ -73,8 +75,26 @@ export function editorView(o: EditorOptions): LiveView {
   let saving = false;
   let publishing = false;
   // Quien llega por primera vez empieza eligiendo qué construir.
-  const pick = !o.local && o.loaded.config === null;
+  const kept = o.local ? null : keptDraft(o.user.login, revision);
+  const recovered = kept !== null && JSON.stringify(arrange(kept)) !== saved;
+  const history = new History();
+  if (recovered) {
+    // Deshacer vuelve a lo guardado.
+    history.keep(draft, '', 0);
+    draft = kept;
+    dirty = true;
+  }
+  /** Lo que se está editando queda en el navegador: irse no lo pierde. */
+  let safe = recovered;
+  /** En otra pestaña se ha guardado o se ha salido: no se vuelve a dejar copia. */
+  let forgotten = false;
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === DRAFT_KEY && e.newValue === null) [forgotten, safe] = [true, false];
+  };
+  const pick = !o.local && !draft.projects.length && o.loaded.config === null;
   let place: Place = { at: 'home', tab: 'buildings', ...(pick && { pick }) };
+  /** El CV elegido antes de tener página donde dejarlo: sube al guardar. */
+  let ready: ReadPdf | null = null;
   let cards: Picker['cards'] = null;
   let asked = false;
   const chosen = new Set<number>();
@@ -88,7 +108,6 @@ export function editorView(o: EditorOptions): LiveView {
   let made: Made | null = null;
   const blank = (): NewInvite => ({ label: '', mode: 'full', days: 30 });
   let asking = blank();
-  const history = new History();
   const form = new Form();
   const album = new Album(palette(draft.page.theme).accent);
 
@@ -157,8 +176,15 @@ export function editorView(o: EditorOptions): LiveView {
   }
   const placeId = () => (place.at === 'project' ? place.id : '');
 
+  function keep(): void {
+    if (o.local || forgotten) return;
+    if (dirty) safe = keepDraft(o.user.login, revision, draft);
+    else dropDraft();
+  }
+
   function touched(): void {
     dirty = true;
+    keep();
     say(s.unsaved);
     dress();
     preview(90);
@@ -171,6 +197,7 @@ export function editorView(o: EditorOptions): LiveView {
     works.clear();
     dressBare();
     dirty = JSON.stringify(draft) !== saved;
+    keep();
     say(dirty ? s.unsaved : '');
     dress();
     render();
@@ -205,6 +232,7 @@ export function editorView(o: EditorOptions): LiveView {
     form,
     login: o.user.login,
     cvFile,
+    cvReady: ready?.sheets.length ?? null,
     local: o.local,
     platform: o.platform,
     slug,
@@ -335,10 +363,19 @@ export function editorView(o: EditorOptions): LiveView {
     // La obra no corre más de lo que se puede ver, aunque GitHub conteste al momento.
     const [details] = await Promise.all([loadProject(card.id), pause(READING_MS + after)]);
     if (closed) return;
-    if (details) read.set(card.id, details);
+    if (details && details !== 'gone') read.set(card.id, details);
     dressBare();
     // Se ha deshecho o se ha cargado una copia mientras tanto: esa obra ya no existe.
     if (!works.has(id)) return;
+    if (details === 'gone') {
+      // Ya no es público: no se enseña ni su nombre.
+      works.delete(id);
+      draft.projects = draft.projects.filter((p) => p.id !== id);
+      touched();
+      if (place.at === 'project' && place.id === id) go({ at: 'home', tab: 'buildings' });
+      else if (home()) render();
+      return say(s.pick.gone(card.name));
+    }
     works.set(id, 1);
     touched();
     say(s.pick.working(works.size));
@@ -349,6 +386,18 @@ export function editorView(o: EditorOptions): LiveView {
     if (home()) render();
     preview(0);
     say(works.size ? s.pick.working(works.size) : s.pick.done);
+  }
+
+  /** Los edificios que se quedaron a medio leer la última vez. */
+  function resume(): void {
+    const halves = draft.projects.flatMap((p) => {
+      const source = p.sources.find((x) => x.connector === 'github');
+      const half = source && isBare(p, source.repoId) && !p.links;
+      return half ? [{ id: p.id, card: { id: source.repoId, name: p.name } }] : [];
+    });
+    for (const { id } of halves) works.set(id, READING);
+    halves.forEach(({ card, id }, i) => void raise(card, id, i * 500));
+    if (halves.length) render();
   }
 
   /** Al volver de GitHub, los repos que se acaban de añadir están ya en la lista. */
@@ -385,20 +434,36 @@ export function editorView(o: EditorOptions): LiveView {
     const { slug: address } = draft.page;
     const first = slug === null;
     const result = await saveDraft(o.user, revision, draft);
-    saving = false;
+    let cvSent = true;
     if (result.ok) {
       ({ revision } = result);
       [saved, slug] = [sent, address];
+      if (ready) {
+        const now = await sendSheets(o.user, ready.sheets, ready.images);
+        if (now) {
+          ready = null;
+          cvFile = now;
+          scene.refreshCv();
+          preview(0);
+          render();
+        } else cvSent = false;
+      }
+    }
+    saving = false;
+    if (result.ok) {
       if (first) {
         // Ya hay ciudad: ahora sí se puede subir un CV e invitar.
         cvFile ??= null;
         render();
       }
       // Mientras se guardaba se ha podido seguir editando.
-      dirty = JSON.stringify(draft) !== sent;
-      say(dirty ? s.unsaved : o.local ? s.localNote : s.saved);
+      dirty = JSON.stringify(draft) !== sent || !cvSent;
+      keep();
+      say(!cvSent ? s.cv.refused : dirty ? s.unsaved : o.local ? s.localNote : s.saved);
     } else {
       say(s.fail[result.why]);
+      // Hay una versión más nueva: al recargar, esto ya no encajaría.
+      if (result.why === 'stale') safe = false;
       if (result.why === 'slug_unavailable') {
         complain([{ path: 'page.slug', code: '' }], s.fail.slug_unavailable);
       } else if (result.issues.length) complain(result.issues);
@@ -483,6 +548,13 @@ export function editorView(o: EditorOptions): LiveView {
   }
 
   async function uploadCv(file: File | null): Promise<void> {
+    // El que se eligió antes puede estar subiendo ahora mismo.
+    if (saving) return say(s.saving);
+    if (!file && ready) {
+      ready = null;
+      say('');
+      return render();
+    }
     say(s.cv.sending);
     // En la plataforma el PDF no se sube: aquí se convierte y se enseña antes lo que va a salir.
     if (file && !o.local) return readCv(file);
@@ -523,9 +595,18 @@ export function editorView(o: EditorOptions): LiveView {
         'div',
         { class: 'row' },
         button(
-          s.cv.accept,
+          slug === null ? s.cv.use : s.cv.accept,
           () => {
             box.close();
+            if (saving) return say(s.saving);
+            if (slug === null) {
+              ready = read;
+              dirty = true;
+              dress();
+              render();
+              return say(s.cv.ready(read.sheets.length));
+            }
+            ready = null;
             say(s.cv.sending);
             void sendSheets(o.user, read.sheets, read.images).then((now) =>
               now ? changedCv(now) : say(s.cv.refused),
@@ -559,7 +640,10 @@ export function editorView(o: EditorOptions): LiveView {
 
   async function dropAccount(): Promise<void> {
     if (!(await deleteAccount(o.user))) return say(s.more.accountFailed);
-    dirty = false;
+    // Lo que esté en obras ya no escribe nada.
+    closed = true;
+    [dirty, ready, forgotten] = [false, null, true];
+    dropDraft();
     location.assign('/');
   }
 
@@ -574,8 +658,10 @@ export function editorView(o: EditorOptions): LiveView {
   };
   const watch = new ResizeObserver(frame);
   const guard = (e: BeforeUnloadEvent) => {
-    // Una ciudad recién empezada y sin tocar se puede dejar sin avisar.
-    if (dirty && (revision > 0 || !history.empty)) e.preventDefault();
+    // Una ciudad recién empezada y sin tocar se puede dejar sin avisar, y lo que ya está en el
+    // navegador, también. El PDF no se queda en él.
+    const touchedYet = revision > 0 || !history.empty;
+    if (ready || (dirty && touchedYet && !safe)) e.preventDefault();
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key.toLowerCase() !== 's' || !(e.ctrlKey || e.metaKey)) return;
@@ -594,17 +680,23 @@ export function editorView(o: EditorOptions): LiveView {
       watch.observe(panel);
       watch.observe(el);
       addEventListener('beforeunload', guard);
+      addEventListener('storage', onStorage);
       addEventListener('keydown', onKey);
       document.addEventListener('visibilitychange', refresh);
       preview(0);
       if (!o.local) void loadRest();
       if (picking()) void look();
+      if (recovered) {
+        say(s.recovered);
+        resume();
+      }
     },
     stop: () => {
       closed = true;
       clearTimeout(waiting);
       watch.disconnect();
       removeEventListener('beforeunload', guard);
+      removeEventListener('storage', onStorage);
       removeEventListener('keydown', onKey);
       document.removeEventListener('visibilitychange', refresh);
       scene.stop();

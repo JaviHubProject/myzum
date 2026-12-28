@@ -1,4 +1,6 @@
 import { githubLogin } from '@myzum/shared';
+import type { RepoDetails } from '@myzum/shared';
+import { PublicRepos } from '../github/public.ts';
 import { randomToken, sha256Base64url } from './tokens.ts';
 
 const AUTHORIZE = 'https://github.com/login/oauth/authorize';
@@ -6,6 +8,8 @@ const TOKEN = 'https://github.com/login/oauth/access_token';
 const API = 'https://api.github.com';
 /** GitHub no puede dejar una petición colgada. */
 const TIMEOUT_MS = 8000;
+/** Y esto solo es una ayuda: no retrasa la entrada. */
+const REPOS_MS = 3000;
 
 export interface GithubApp {
   clientId: string;
@@ -50,9 +54,16 @@ export async function authorizeUrl(
 const field = (value: unknown, key: string): unknown =>
   typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 
+export interface Known {
+  user: GithubUser;
+  /** Sus repos públicos, con su propio cupo. `null` si GitHub no contesta. */
+  repos: () => Promise<RepoDetails[] | null>;
+  revoke: () => Promise<void>;
+}
+
 /**
- * Cambia el código por la identidad de quien entra. El token de GitHub se usa una vez, para
- * leer `/user`, y se revoca: ni se guarda ni sale de aquí (T17). `null` si algo no cuadra;
+ * Cambia el código por la identidad de quien entra. El token de GitHub se usa para leer `/user` y, si
+ * se pide, sus repos públicos (ADR 0040), y se revoca: ni se guarda ni sale de aquí (T17). `null` si algo no cuadra;
  * nunca se dice qué, ni se escribe en el registro.
  */
 export async function identify(
@@ -61,7 +72,7 @@ export async function identify(
   verifier: string,
   redirectUri: string,
   send: typeof fetch,
-): Promise<{ user: GithubUser; revoke: () => Promise<void> } | null> {
+): Promise<Known | null> {
   const call = async (url: string, init: RequestInit): Promise<unknown> => {
     const res = await send(url, {
       ...init,
@@ -112,7 +123,9 @@ export async function identify(
       await revoke();
       return null;
     }
-    return { user: { id, login: login.data }, revoke };
+    const repos = () =>
+      new PublicRepos({ token }, send, REPOS_MS).list({ githubUserId: id, login: login.data });
+    return { user: { id, login: login.data }, repos, revoke };
   } catch {
     // Sin red o con una respuesta rota: si ya había token, tampoco se queda vivo.
     await revoke();

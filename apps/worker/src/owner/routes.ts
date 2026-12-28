@@ -9,7 +9,7 @@ import { SESSION_COOKIE } from '../auth/session.ts';
 import type { Session } from '../auth/session.ts';
 import { randomToken, sha256Hex } from '../auth/tokens.ts';
 import { describePage } from '../db/neighbours.ts';
-import { reposOf } from '../db/repos.ts';
+import { keptPublicRepos, reposOf } from '../db/repos.ts';
 import {
   createPage,
   deleteAccount,
@@ -18,11 +18,14 @@ import {
   renamePage,
   SlugUnavailableError,
 } from '../db/index.ts';
-import { PublicRepos } from '../github/public.ts';
+import { cardOf, PublicRepos, SILENT } from '../github/public.ts';
 import { byteLength, MAX_CONFIG_BYTES, parseConfigInput } from '../page/config-input.ts';
 import type { ConfigIssue } from '../page/config-input.ts';
 import { pageStub } from '../page/page-stub.ts';
 import { mayAsk, slowDown } from '../security/limits.ts';
+
+/** Recién leída al entrar, no hace falta volver a preguntar. */
+const FRESH_MS = 10 * 60 * 1000;
 
 type App = Hono<{ Bindings: Env; Variables: { host: string } }>;
 type Ctx = Context<{ Bindings: Env; Variables: { host: string } }>;
@@ -133,9 +136,13 @@ export function addOwnerRoutes(app: App, send: typeof fetch): void {
     if (!session) return c.json<ErrorBody>({ error: 'signed_out' }, 401, NO_STORE);
     if (!(await mayAsk(c.env, session.accountId))) return slowDown(c);
     const github = githubApp(c.env);
-    const found = github && (await new PublicRepos(github, send).list(session));
+    const now = Date.now();
+    const kept = await keptPublicRepos(c.env.DB, session.accountId, now);
+    const fresh = kept && now - kept.readAt < FRESH_MS;
+    const live = github && !fresh ? await new PublicRepos(github, send).list(session) : null;
+    const found = live ?? kept?.repos;
     return found
-      ? c.json({ projects: found }, 200, NO_STORE)
+      ? c.json({ projects: found.map(cardOf) }, 200, NO_STORE)
       : c.json({ error: 'github' }, 502, NO_STORE);
   });
   app.get('/api/my/projects/:id', async (c) => {
@@ -144,8 +151,14 @@ export function addOwnerRoutes(app: App, send: typeof fetch): void {
     const [github, id] = [githubApp(c.env), Number(c.req.param('id'))];
     if (!github || !Number.isSafeInteger(id) || id < 1) return notFound(c);
     if (!(await mayAsk(c.env, session.accountId))) return slowDown(c);
-    const found = await new PublicRepos(github, send).details(id, session.githubUserId);
-    return found ? c.json(found, 200, NO_STORE) : notFound(c);
+    const live = await new PublicRepos(github, send).details(id, session.githubUserId);
+    // Solo si GitHub calla. Si dice que ya no es público, la copia no cuenta.
+    const kept =
+      live === SILENT && (await keptPublicRepos(c.env.DB, session.accountId, Date.now()));
+    const found = live === SILENT ? kept && kept.repos.find((r) => r.id === id) : live;
+    if (found) return c.json(found, 200, NO_STORE);
+    // Callar no es decir que no: con un 404 el editor quita el edificio.
+    return live === SILENT ? c.json({ error: 'github' }, 502, NO_STORE) : notFound(c);
   });
 
   // Se borra todo y de verdad: la página, la cuenta y todas sus sesiones.

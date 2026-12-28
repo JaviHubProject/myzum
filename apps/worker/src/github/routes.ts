@@ -4,6 +4,7 @@ import type { Env } from '../app.ts';
 import { NO_STORE, notFound } from '../base.ts';
 import type { ErrorBody } from '../base.ts';
 import {
+  dropPublicRepos,
   forgetInstallation,
   forgetRepos,
   pageOfGithub,
@@ -82,6 +83,7 @@ async function onRepo(c: Ctx, found: ReturnType<typeof fromRepo>): Promise<boole
     // Primero lo que se enseña: si luego falla la lista del editor, no se ve nada de más.
     await forgetInPage(c, ownerId, [repo.id]);
     await forgetRepos(c.env.DB, ownerId, [repo.id]);
+    await dropPublicRepos(c.env.DB, ownerId);
     return true;
   }
   const owner = await pageOfOwner(c.env.DB, ownerId, installationId, repo);
@@ -90,6 +92,7 @@ async function onRepo(c: Ctx, found: ReturnType<typeof fromRepo>): Promise<boole
   // si ya no está invitada: puede volver a estarlo, con lo que tenía guardado.
   const invited = isInvited(c.env, ownerId);
   if (owner.page) await pageStub(c.env, owner.page).ingest(repo, invited ? signal : null, own);
+  if (repo.private && !owner.known) await dropPublicRepos(c.env.DB, ownerId);
   if (invited && !owner.known) await saveRepos(c.env.DB, ownerId, installationId, [repo]);
   return true;
 }

@@ -95,7 +95,14 @@ describe('una persona nueva', () => {
     await grace.click('.tabs >> text=Invitados');
     expect(await text(grace, '.edit-panel')).toContain('Guarda tu ciudad');
     await grace.click('.tabs >> text=CV');
-    expect(await text(grace, '.edit-panel')).toContain('podrás subir tu CV');
+    // El PDF se puede elegir ya; sube al guardar.
+    await grace.locator('.edit-panel input[type=file]').setInputFiles({
+      name: 'cv.pdf',
+      mimeType: 'application/pdf',
+      buffer: pdfWith(['Primer CV']),
+    });
+    await grace.click('dialog[open] >> text=Usar este CV');
+    expect(await text(grace, '.edit-panel')).toContain('Se publicará cuando guardes');
     await grace.click('.tabs >> text=Ciudad');
     await grace.getByLabel('Dirección', { exact: true }).fill('ciudad-grace');
     await grace.click('.tabs >> text=Edificios');
@@ -107,7 +114,7 @@ describe('una persona nueva', () => {
     // Recién guardada, ya se puede hacer lo que antes no.
     await grace.click('.edit-panel .back');
     await grace.click('.tabs >> text=CV');
-    expect(await grace.locator('.edit-panel input[type=file]').count()).toBe(1);
+    expect(await text(grace, '.edit-panel')).toContain('Subido, 1 página');
     await grace.click('.tabs >> text=Edificios');
     await grace.click('.buildings .open >> nth=0');
 
@@ -282,8 +289,16 @@ describe('una persona nueva', () => {
 
   it('elige sus proyectos de GitHub, los ve construir y los conecta', async () => {
     const leo = await signIn(54, 'leo');
+    // Si no hay lista, se ofrece volver a entrar; y si vuelve, sigue por donde iba.
+    await leo.route('**/api/my/projects', (route) => route.fulfill({ status: 502, body: '{}' }));
     await leo.click('text=Crear mi ciudad');
     await leo.waitForSelector('text=¿Qué quieres construir?');
+    expect(await leo.locator('.edit-panel .again').getAttribute('href')).toBe(
+      '/auth/login?volver=editar',
+    );
+    await leo.unroute('**/api/my/projects');
+    await leo.click('text=Volver a probar');
+    await leo.waitForSelector('.repos');
     // Los de otros (copias) no salen.
     expect(await leo.locator('.repos strong').allTextContents()).toEqual(['brujula', 'faro']);
     await leo.click('.edit-top .save');
@@ -316,14 +331,19 @@ describe('una persona nueva', () => {
     await back.waitForSelector('text=GitHub ya está conectado');
     expect(new URL(back.url()).search).toBe('');
     await back.click('text=abrir el editor aquí');
-    await back.waitForSelector('text=¿Qué quieres construir?');
+    await back.waitForSelector('.edit-status >> text=Aquí sigue lo que dejaste');
+    expect(await back.locator('.buildings .open').allTextContents()).toEqual(['brujula', 'faro']);
     await back.close();
     await leo.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await leo.waitForSelector('.edit-status >> text=Conectado');
     expect(await leo.locator('.connect').count()).toBe(0);
     await leo.click('.tabs >> text=Ciudad');
     await leo.getByLabel('Dirección', { exact: true }).fill('ciudad-leo');
+    // Recargar sin haber guardado no pierde nada, y una vez guardado no queda copia.
+    await leo.reload();
+    await leo.waitForSelector('.edit-status >> text=Aquí sigue lo que dejaste');
     await saved(leo);
+    expect(await leo.evaluate(() => localStorage.getItem('myzum-borrador'))).toBeNull();
     const page = await visit(`${ORIGIN}/p/ciudad-leo`);
     await page.click('.top .seg >> text=Texto');
     expect(await text(page, 'main')).toContain('Orienta a quien se pierde.');
