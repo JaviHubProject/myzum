@@ -24,7 +24,7 @@ export class Actor {
   readonly #bones = new Map<string, Bone>();
   #playing = '';
   /** 1 sentado, 0 de pie: suaviza sentarse y levantarse. */
-  #seated = 1;
+  #seated: number;
 
   constructor(agent: Agent, kit: Kit) {
     const character = characterOf(agent.def);
@@ -43,6 +43,7 @@ export class Actor {
     });
     this.#mixer = new AnimationMixer(this.object);
     for (const clip of source.clips) this.#actions.set(clip.name, this.#mixer.clipAction(clip));
+    this.#seated = agent.state === 'resting' ? 1 : 0;
     this.#wear(LOOKS[agent.def.role].accessory, kit);
     this.#place(1);
     this.#play();
@@ -90,19 +91,22 @@ export class Actor {
   #pose(time: number): void {
     const k = this.#seated;
     if (k < 0.02) return;
-    const typing = Math.sin(time * 11 + this.object.id) * 0.08;
+    // Las manos solo teclean en su mesa: descansando, quedan en el regazo.
+    const busy = this.agent.state === 'seated';
+    const typing = busy ? Math.sin(time * 11 + this.object.id) * 0.08 : 0;
+    const reach = busy ? 1.12 : 0.55;
     const to = (name: string, x: number, y: number, z: number) => {
       const r = this.#bones.get(name)?.rotation;
       r?.set(r.x + (x - r.x) * k, r.y + (y - r.y) * k, r.z + (z - r.z) * k);
     };
     to('leg-left', -0.95, 0, 0);
     to('leg-right', -0.95, 0, 0);
-    to('arm-left', 0, -1.12, -0.3 + typing);
-    to('arm-right', 0, 1.12, 0.3 + typing);
+    to('arm-left', 0, -reach, -0.3 + typing);
+    to('arm-right', 0, reach, 0.3 + typing);
   }
 
   update(dt: number, time: number): void {
-    const target = this.agent.state === 'seated' ? 1 : 0;
+    const target = this.agent.state === 'seated' || this.agent.state === 'resting' ? 1 : 0;
     this.#seated += (target - this.#seated) * Math.min(1, dt * 9);
     this.#place(Math.min(1, dt * 13));
     this.#play();

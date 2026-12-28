@@ -155,7 +155,7 @@ describe('modo texto', () => {
       expect(el.text, s).toContain(s);
     }
     expect(el.text).toContain('Kai, CI/CD');
-    expect(el.text).toContain('Cocina Zona común');
+    expect(el.text).toContain('Comedor Zona común');
     const alone = project({ agents: [] });
     expect(render(pageWith([alone])).text).toContain('Backend Sin agente asignado');
     expect(el.all((e) => e.tag === 'h1')).toHaveLength(1);

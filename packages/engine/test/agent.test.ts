@@ -19,6 +19,7 @@ const world = (seed = 42): World => ({
   grid: buildGrid(webAppPreset),
   preset: webAppPreset,
   rng: createRng(seed),
+  claims: new Map(),
 });
 
 const run = (agents: Agent[], w: World, seconds: number, onStep?: (a: Agent) => void) => {
@@ -30,17 +31,26 @@ const run = (agents: Agent[], w: World, seconds: number, onStep?: (a: Agent) => 
 };
 
 describe('agentes', () => {
-  it('durante 20 minutos nunca pisan una celda bloqueada y alternan trabajo y pausas', () => {
+  it('sin trabajo se mueven por donde quieren, nunca atraviesan nada y no comparten silla', () => {
     const w = world();
     const agents = webAppPreset.agents.map((d) => createAgent(d, webAppPreset, w));
     const seen = new Set<string>();
+    const visited = new Set<string>();
     run(agents, w, 20 * 60, (a) => {
       seen.add(a.state);
       const i = Math.floor(a.x);
       const j = Math.floor(a.z);
+      const room = roomAt(webAppPreset, { i, j });
+      if (room) visited.add(room.kind);
+      if (a.state === 'resting') {
+        const near = agents.filter((b) => b.state === 'resting' && b.x === a.x && b.z === a.z);
+        expect(near).toHaveLength(1);
+      }
       expect(w.grid.isBlocked(i, j), `${a.def.id} en ${i},${j}`).toBe(false);
     });
-    expect(seen).toEqual(new Set(['seated', 'walking', 'interacting', 'idle']));
+    // Sentado en su mesa (`seated`), nunca: eso es trabajar.
+    expect(seen).toEqual(new Set(['resting', 'walking', 'interacting', 'idle']));
+    expect(visited.size).toBe(webAppPreset.rooms.length);
   });
 
   it('es determinista con la misma semilla', () => {
@@ -63,7 +73,7 @@ describe('agentes', () => {
     expect(assign(a, [task], PRIORITY.urgent)).toBe(true);
   });
 
-  it('al soltar una urgencia deja de correr, vuelve a su sitio y atiende lo siguiente', () => {
+  it('al soltar una urgencia deja de correr, queda libre y atiende lo siguiente', () => {
     const w = world();
     const a = createAgent(webAppPreset.agents[0]!, webAppPreset, w);
     const far = webAppPreset.seats.find((s) => s.room !== a.seat.room)!;
@@ -73,19 +83,37 @@ describe('agentes', () => {
     expect(a.state).toBe('running');
     release(a);
     stepAgent(a, 0.1, w);
-    expect(a.state).toBe('walking');
-    for (let t = 0; t < 200 && a.state !== 'seated'; t++) stepAgent(a, 0.1, w);
-    expect([Math.floor(a.x), Math.floor(a.z)]).toEqual([a.seat.at.i, a.seat.at.j]);
+    expect(a.state).not.toBe('running');
     expect(assign(a, [{ activity: idle }], PRIORITY.event)).toBe(true);
   });
 
-  it('quien vuelve a su sitio tras una urgencia puede atender un evento', () => {
+  it('una tarea le lleva a su mesa y, al acabar, vuelve a estar libre', () => {
     const w = world();
-    const a = createAgent(webAppPreset.agents[0]!, webAppPreset, w);
-    assign(a, [{ target: a.seat.at, activity: { kind: 'sit' } }], PRIORITY.urgent);
-    stepAgent(a, 0.1, w);
+    const devops = webAppPreset.agents.find((a) => a.role === 'devops')!;
+    const a = createAgent(devops, webAppPreset, w);
+    const { orders } = react(
+      { projectId: 'p', category: 'build', outcome: 'running' },
+      webAppPreset,
+    );
+    const order = orders.find((o) => o.agentId === devops.id)!;
+    assign(a, order.tasks, order.priority);
+    run([a], w, 60);
     expect(a.state).toBe('seated');
-    expect(assign(a, [{ activity: { kind: 'idle', seconds: 1 } }], PRIORITY.event)).toBe(true);
+    expect([Math.floor(a.x), Math.floor(a.z)]).toEqual([a.seat.at.i, a.seat.at.j]);
+    run([a], w, 120);
+    expect(a.state).not.toBe('seated');
+    expect(a.priority).toBe(PRIORITY.routine);
+  });
+
+  it('quien viene de visita se queda en la recepción', () => {
+    const guest = { id: '@visita', role: 'data' as const, name: 'Tú', seat: '' };
+    const preset = { ...webAppPreset, guests: [guest] };
+    const w = { ...world(), preset };
+    const a = createAgent(guest, preset, w);
+    run([a], w, 10 * 60, () => {
+      const at = { i: Math.floor(a.x), j: Math.floor(a.z) };
+      expect(roomAt(preset, at)?.kind).toBe('reception');
+    });
   });
 });
 
@@ -112,11 +140,7 @@ describe('reacciones', () => {
 
   it('un build fallido pone los racks en rojo y el devops corre a CI/CD', () => {
     const w = world();
-    const reaction = react(
-      { projectId: 'p', category: 'build', outcome: 'fail' },
-      webAppPreset,
-      w.grid,
-    );
+    const reaction = react({ projectId: 'p', category: 'build', outcome: 'fail' }, webAppPreset);
     expect(reaction.effects).toContainEqual({ type: 'racks', state: 'fail' });
     expect(reaction.logKey).toBe('log.build.fail');
     const devops = webAppPreset.agents.find((a) => a.role === 'devops')!;
@@ -134,20 +158,14 @@ describe('reacciones', () => {
   });
 
   it('una alerta de seguridad enciende la alarma y moviliza al agente de seguridad', () => {
-    const w = world();
-    const r = react(
-      { projectId: 'p', category: 'security', outcome: 'fail' },
-      webAppPreset,
-      w.grid,
-    );
+    const r = react({ projectId: 'p', category: 'security', outcome: 'fail' }, webAppPreset);
     expect(r.effects).toContainEqual({ type: 'alarm', on: true });
     const sec = webAppPreset.agents.find((a) => a.role === 'security')!;
     expect(r.orders.map((o) => o.agentId)).toContain(sec.id);
   });
 
   it('es pura: misma señal, misma reacción', () => {
-    const w = world();
     const s = { projectId: 'p', category: 'deploy', outcome: 'ok' } as const;
-    expect(react(s, webAppPreset, w.grid)).toEqual(react(s, webAppPreset, w.grid));
+    expect(react(s, webAppPreset)).toEqual(react(s, webAppPreset));
   });
 });

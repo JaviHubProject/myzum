@@ -1,3 +1,4 @@
+import { isCommon } from '@myzum/engine';
 import type {
   AgentLook,
   AgentRole,
@@ -15,8 +16,18 @@ import { h } from '../dom.ts';
 import { STRINGS, textIn } from '../i18n.ts';
 import { planOf } from '../office.ts';
 import type { CvInfo, Repos } from './api.ts';
-import { dropRoom, heldBack, move, newAgent, newProject, newRoom, own, put } from './draft.ts';
-import type { Agent, Draft } from './draft.ts';
+import {
+  dropRoom,
+  heldBack,
+  move,
+  newAgent,
+  newProject,
+  newRoom,
+  own,
+  put,
+  retype,
+} from './draft.ts';
+import type { Agent, Draft, Room } from './draft.ts';
 import {
   bothFields,
   button,
@@ -33,6 +44,7 @@ import { githubPanel, guestsPanel } from './guests.ts';
 import type { Guests } from './guests.ts';
 import { connectNote, pickPanel } from './pick.ts';
 import type { Picker } from './pick.ts';
+import { EDIT } from './strings.ts';
 import type { EditStrings } from './strings.ts';
 
 export type HomeTab = keyof EditStrings['tabs'];
@@ -268,10 +280,18 @@ function folds<T>(
   items: readonly T[],
   titleOf: (item: T) => string,
   inside: (item: T, index: number) => (HTMLElement | null)[],
+  isOpen?: (item: T) => boolean,
 ): HTMLElement[] {
-  return items.map((item, i) =>
-    h('details', { class: 'fold' }, h('summary', {}, titleOf(item)), ...inside(item, i)),
-  );
+  return items.map((item, i) => {
+    const fold = h(
+      'details',
+      { class: 'fold' },
+      h('summary', {}, titleOf(item)),
+      ...inside(item, i),
+    );
+    fold.open = isOpen?.(item) ?? false;
+    return fold;
+  });
 }
 
 function curriculum(d: Desk): HTMLElement[] {
@@ -553,7 +573,9 @@ function person(
       label: t.room,
       path: `${path}.room`,
       value: a.room,
-      options: rooms.map((r) => ({ value: r.id, text: textIn(r.name, d.locale) })),
+      options: rooms
+        .filter((r) => !isCommon(r.kind) || r.id === a.room)
+        .map((r) => ({ value: r.id, text: textIn(r.name, d.locale) })),
       onPick: (v) => d.change(`${p.id}.${a.id}.room`, () => (a.room = v)),
     }),
     button(
@@ -567,6 +589,13 @@ function person(
   );
 }
 
+/** Cómo se llama una sala de ese tipo si nadie le pone otro nombre. */
+const roomName = (kind: RoomKind): LocalizedText => ({
+  es: EDIT.es.people.kinds[kind],
+  en: EDIT.en.people.kinds[kind],
+});
+
+/** La oficina, sala a sala: de qué tipo es cada una y quién trabaja en ella. */
 function people(d: Desk, p: Project, path: string, chosen: string | undefined): HTMLElement[] {
   const { s, form } = d;
   const t = s.people;
@@ -574,68 +603,91 @@ function people(d: Desk, p: Project, path: string, chosen: string | undefined): 
   const { rooms, agents } = own(p);
   const at = agents.findIndex((a) => a.id === chosen);
   const current = agents[at];
-  const cards = agents.map((a) => {
-    const b = button(a.name, () => {
-      const same = a.id === chosen;
-      d.go({ at: 'project', id: p.id, tab: 'people', ...(!same && { agent: a.id }) });
-    });
-    b.setAttribute('aria-pressed', String(a === current));
-    return b;
-  });
-  const add = button(
-    t.add,
-    () => {
-      let id: string | undefined;
-      d.rebuild(() => (id = newAgent(p, t.fresh)?.id));
-      if (id !== undefined) d.go({ at: 'project', id: p.id, tab: 'people', agent: id });
+  let card: HTMLElement | undefined;
+  const crew = (r: Room) => {
+    const cards = agents
+      .filter((a) => a.room === r.id)
+      .map((a) => {
+        const same = a === current;
+        const b = button(a.name, () =>
+          d.go({ at: 'project', id: p.id, tab: 'people', ...(!same && { agent: a.id }) }),
+        );
+        b.setAttribute('aria-pressed', String(same));
+        if (same) card = b;
+        return h('li', {}, b);
+      });
+    const add = button(
+      t.add,
+      () => {
+        let id: string | undefined;
+        d.rebuild(() => (id = newAgent(p, t.fresh, r.id)?.id));
+        if (id !== undefined) d.go({ at: 'project', id: p.id, tab: 'people', agent: id });
+      },
+      'add',
+    );
+    return h(
+      'ul',
+      { class: 'crew', role: 'list' },
+      ...cards,
+      agents.length < MOST.agents ? h('li', {}, add) : null,
+    );
+  };
+  const list = folds(
+    rooms,
+    (r) => {
+      const [name, kind] = [textIn(r.name, d.locale), t.kinds[r.kind]];
+      const who = agents.filter((a) => a.room === r.id).length;
+      return [name, name === kind ? null : kind, who ? t.crew(who) : null]
+        .filter((x) => x !== null)
+        .join(' · ');
     },
-    'add',
+    (r, i) => [
+      // En el comedor y la recepción solo hay quien está parado.
+      isCommon(r.kind) ? null : crew(r),
+      selectField<RoomKind>(form, {
+        label: t.roomKind,
+        path: `${path}.rooms.${i}.kind`,
+        value: r.kind,
+        options: keysOf(t.kinds).map((value) => ({ value, text: t.kinds[value] })),
+        onPick: (v) => {
+          let done = false;
+          d.rebuild(() => (done = retype(p, r, v, roomName)));
+          if (!done) d.say(t.lastRoom);
+        },
+      }),
+      ...bothFields(form, {
+        label: t.name,
+        english: s.english,
+        path: `${path}.rooms.${i}.name`,
+        max: 40,
+        value: r.name,
+        onInput: (v) => d.change(`${p.id}.${r.id}.name`, () => (r.name = v ?? { es: '' })),
+      }),
+      button(
+        t.dropRoom,
+        () => {
+          let done = false;
+          d.rebuild(() => (done = dropRoom(p, r.id)));
+          if (!done) return d.say(t.lastRoom);
+          // Todas plegadas: si no, se abriría la siguiente en su lugar.
+          d.go({ at: 'project', id: p.id, tab: 'people' });
+        },
+        'danger',
+      ),
+    ],
+    (r) => r.id === current?.room,
   );
   return [
     h('p', { class: 'hint' }, t.hint),
-    h(
-      'ul',
-      { class: 'crew', role: 'list' },
-      ...cards.map((b) => h('li', {}, b)),
-      agents.length < MOST.agents ? h('li', {}, add) : null,
-    ),
-    current ? person(d, p, current, `${path}.agents.${at}`, cards[at]) : null,
-    h('h3', {}, t.rooms),
-    ...folds(
-      rooms,
-      (r) => textIn(r.name, d.locale),
-      (r, i) => [
-        ...bothFields(form, {
-          label: t.name,
-          english: s.english,
-          path: `${path}.rooms.${i}.name`,
-          max: 40,
-          value: r.name,
-          onInput: (v) => d.change(`${p.id}.${r.id}.name`, () => (r.name = v ?? { es: '' })),
-        }),
-        selectField<RoomKind>(form, {
-          label: t.roomKind,
-          path: `${path}.rooms.${i}.kind`,
-          value: r.kind,
-          options: keysOf(t.kinds).map((value) => ({ value, text: t.kinds[value] })),
-          onPick: (v) => d.change(`${p.id}.${r.id}.kind`, () => (r.kind = v)),
-        }),
-        button(
-          s.remove,
-          () => {
-            if (rooms.length < 2) d.say(t.lastRoom);
-            else d.rebuild(() => void dropRoom(p, r.id));
-          },
-          'danger',
-        ),
-      ],
-    ),
+    current ? person(d, p, current, `${path}.agents.${at}`, card) : null,
+    h('h3', {}, t.rooms(rooms.length, MOST.rooms)),
+    ...list,
     rooms.length < MOST.rooms
       ? button(t.addRoom, () =>
           d.rebuild(() => {
             const kind =
               keysOf(t.kinds).find((k) => !rooms.some((r) => r.kind === k)) ?? 'frontend';
-            newRoom(p, kind, { es: t.kinds[kind] });
+            newRoom(p, kind, roomName(kind));
           }),
         )
       : null,

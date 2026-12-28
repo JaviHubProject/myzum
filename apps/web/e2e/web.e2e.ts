@@ -280,7 +280,8 @@ describe('visita', () => {
     await page.click('.buildings .open >> nth=0');
     await page.click('.pictures >> text=Piña');
     await page.click('.swatches >> nth=0 >> .swatch >> nth=3');
-    await page.click('.tabs >> text=Personajes');
+    await page.click('.tabs >> text=Oficina');
+    await page.click('.fold summary >> nth=0');
     await page.click('.crew button >> nth=0');
     await page.fill('.person input >> nth=0', 'Grace');
     await page.click('.person .pictures >> text=Robot');
@@ -331,7 +332,7 @@ describe('visita', () => {
     expect(await page.locator('.edit-panel h2').evaluate((h) => h === document.activeElement)).toBe(
       true,
     );
-    for (const tab of ['Personajes', 'Datos']) {
+    for (const tab of ['Oficina', 'Datos']) {
       await page.click(`.tabs >> text=${tab}`);
       const nameless = await page.evaluate(
         () =>

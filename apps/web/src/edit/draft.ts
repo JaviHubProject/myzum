@@ -1,3 +1,4 @@
+import { isCommon, PRESETS } from '@myzum/engine';
 import type {
   AgentRole,
   LocalizedText,
@@ -220,12 +221,13 @@ const ROLE_OF: Record<RoomKind, AgentRole> = {
   reception: 'observability',
 };
 
-/** Agente nuevo, en la sala con menos gente. */
-export function newAgent(project: Project, name: string): Agent | null {
+/** Agente nuevo, en la sala que se diga o en la que tenga menos gente. */
+export function newAgent(project: Project, name: string, where?: string): Agent | null {
   const { rooms, agents } = own(project);
   const crowd = (id: string) => agents.filter((a) => a.room === id).length;
-  const work = rooms.filter((r) => r.kind !== 'kitchen' && r.kind !== 'reception');
-  const [room] = (work.length ? work : [...rooms]).sort((a, b) => crowd(a.id) - crowd(b.id));
+  const work = rooms.filter((r) => !isCommon(r.kind));
+  const [quiet] = (work.length ? work : [...rooms]).sort((a, b) => crowd(a.id) - crowd(b.id));
+  const room = rooms.find((r) => r.id === where) ?? quiet;
   if (!room) return null;
   const agent: Agent = {
     id: freshId(
@@ -256,15 +258,38 @@ export function newRoom(project: Project, kind: RoomKind, name: LocalizedText): 
   return room;
 }
 
-/** Quita una sala; quien trabajaba en ella pasa a otra. No deja un proyecto sin salas. */
-export function dropRoom(project: Project, id: string): boolean {
-  const { rooms, agents } = own(project);
-  const at = rooms.findIndex((r) => r.id === id);
-  if (at < 0 || rooms.length < 2) return false;
-  rooms.splice(at, 1);
-  const [next] = rooms;
-  for (const a of agents) if (a.room === id && next) a.room = next.id;
+/** Quien estaba en una sala pasa a otra en la que se trabaje. */
+function rehouse({ rooms, agents }: ReturnType<typeof own>, from: string): void {
+  const next = rooms.find((r) => r.id !== from && !isCommon(r.kind));
+  for (const a of agents) if (a.room === from && next) a.room = next.id;
+}
+
+/** Cambia el tipo de una sala, y su nombre si seguía siendo el de serie. Siempre queda una de trabajo. */
+export function retype(
+  project: Project,
+  room: Room,
+  kind: RoomKind,
+  names: (kind: RoomKind) => LocalizedText,
+): boolean {
+  const all = own(project);
+  const alone = !all.rooms.some((r) => r.id !== room.id && !isCommon(r.kind));
+  if (isCommon(kind) && alone) return false;
+  const factory = PRESETS['web-app']?.rooms.find((r) => r.kind === room.kind);
+  if ([names(room.kind).es, factory?.name.es].includes(room.name.es)) room.name = names(kind);
+  room.kind = kind;
+  // En las zonas comunes no trabaja nadie.
+  if (isCommon(kind)) rehouse(all, room.id);
   return true;
+}
+
+/** Quita una sala; quien trabajaba en ella pasa a otra. No deja un proyecto sin salas de trabajo. */
+export function dropRoom(project: Project, id: string): boolean {
+  const all = own(project);
+  if (!all.rooms.some((r) => r.id !== id && !isCommon(r.kind))) return false;
+  rehouse(all, id);
+  const at = all.rooms.findIndex((r) => r.id === id);
+  if (at >= 0) all.rooms.splice(at, 1);
+  return at >= 0;
 }
 
 /** Lo que obliga a volver a montar la oficina. Los nombres no: van en etiquetas aparte. */

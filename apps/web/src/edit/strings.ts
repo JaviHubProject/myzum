@@ -157,7 +157,9 @@ export interface EditStrings {
     roles: Record<AgentRole, string>;
     room: string;
     drop: string;
-    rooms: string;
+    rooms: (now: number, most: number) => string;
+    crew: (n: number) => string;
+    dropRoom: string;
     addRoom: string;
     roomKind: string;
     kinds: Record<RoomKind, string>;
@@ -249,7 +251,7 @@ export interface EditStrings {
 const es: EditStrings = {
   title: 'Editar mi ciudad',
   tabs: { buildings: 'Edificios', city: 'Ciudad', cv: 'CV', guests: 'Invitados', more: 'Copia' },
-  projectTabs: { look: 'Edificio', people: 'Personajes', facts: 'Datos', github: 'GitHub' },
+  projectTabs: { look: 'Edificio', people: 'Oficina', facts: 'Datos', github: 'GitHub' },
   guests: {
     hint: 'Cualquiera puede ver tu ciudad con su dirección. Lo que pasa de verdad en tus repositorios solo lo ve quien tenga un código tuyo.',
     saveFirst: 'Guarda tu ciudad y podrás invitar.',
@@ -414,7 +416,7 @@ const es: EditStrings = {
     reset: 'Volver al aspecto de serie',
   },
   people: {
-    hint: 'Pulsa un personaje, aquí o en la oficina, para cambiarlo.',
+    hint: 'Pon las salas que quieras y elige de qué tipo es cada una. Quien no tiene trabajo se mueve por donde quiere; en el comedor y la recepción no trabaja nadie.',
     add: 'Añadir personaje',
     fresh: 'Nuevo',
     name: 'Nombre',
@@ -439,7 +441,9 @@ const es: EditStrings = {
     },
     room: 'Sala',
     drop: 'Quitar personaje',
-    rooms: 'Salas',
+    rooms: (now, most) => `Salas: ${now} de ${most}`,
+    crew: (n) => (n === 1 ? '1 personaje' : `${n} personajes`),
+    dropRoom: 'Quitar sala',
     addRoom: 'Añadir sala',
     roomKind: 'Tipo',
     kinds: {
@@ -449,10 +453,10 @@ const es: EditStrings = {
       auth: 'Acceso y secretos',
       cicd: 'CI/CD',
       security: 'Seguridad',
-      kitchen: 'Cocina',
+      kitchen: 'Comedor',
       reception: 'Recepción',
     },
-    lastRoom: 'Tiene que quedar al menos una sala.',
+    lastRoom: 'Tiene que quedar al menos una sala de trabajo.',
     noOffice: 'Este tipo de oficina todavía no está construido.',
   },
   facts: {
@@ -554,7 +558,7 @@ const es: EditStrings = {
 const en: EditStrings = {
   title: 'Edit my city',
   tabs: { buildings: 'Buildings', city: 'City', cv: 'CV', guests: 'Guests', more: 'Backup' },
-  projectTabs: { look: 'Building', people: 'Characters', facts: 'Details', github: 'GitHub' },
+  projectTabs: { look: 'Building', people: 'Office', facts: 'Details', github: 'GitHub' },
   guests: {
     hint: 'Anyone can see your city with its address. What is really going on in your repositories is only for people who have a code from you.',
     saveFirst: 'Save your city and you will be able to invite people.',
@@ -722,7 +726,7 @@ const en: EditStrings = {
     reset: 'Back to the default look',
   },
   people: {
-    hint: 'Pick a character, here or in the office, to change it.',
+    hint: 'Have the rooms you want and choose what each one is. Anyone without work goes wherever they like; nobody works in the canteen or the reception.',
     add: 'Add character',
     fresh: 'New',
     name: 'Name',
@@ -747,7 +751,9 @@ const en: EditStrings = {
     },
     room: 'Room',
     drop: 'Remove character',
-    rooms: 'Rooms',
+    rooms: (now, most) => `Rooms: ${now} of ${most}`,
+    crew: (n) => (n === 1 ? '1 character' : `${n} characters`),
+    dropRoom: 'Remove room',
     addRoom: 'Add room',
     roomKind: 'Type',
     kinds: {
@@ -757,10 +763,10 @@ const en: EditStrings = {
       auth: 'Access and secrets',
       cicd: 'CI/CD',
       security: 'Security',
-      kitchen: 'Kitchen',
+      kitchen: 'Canteen',
       reception: 'Reception',
     },
-    lastRoom: 'At least one room has to stay.',
+    lastRoom: 'At least one room to work in has to stay.',
     noOffice: 'This kind of office has not been built yet.',
   },
   facts: {

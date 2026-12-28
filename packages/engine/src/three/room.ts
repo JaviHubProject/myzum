@@ -2,7 +2,7 @@ import type { Vector3 } from 'three';
 import { assign, createAgent, release, stepAgent } from '../core/agent.ts';
 import type { Agent, World } from '../core/agent.ts';
 import type { OfficeLayout } from '../core/layout.ts';
-import { buildGrid } from '../core/preset.ts';
+import { buildGrid, peopleOf } from '../core/preset.ts';
 import { react } from '../core/reactions.ts';
 import type { OfficeSignal } from '../core/reactions.ts';
 import { createRng } from '../core/rng.ts';
@@ -16,6 +16,9 @@ export interface Theme {
   base: string;
 }
 
+/** Lo que mide de lado la azotea donde se monta una oficina, en celdas. */
+const DECK_SIDE = 20;
+
 /** Una oficina viva: la escena, sus agentes y la simulación que los mueve. */
 export class LiveOffice {
   readonly model: OfficeModel;
@@ -23,22 +26,25 @@ export class LiveOffice {
   readonly #actors: Actor[];
   readonly #world: World;
   readonly #half: { x: number; z: number };
+  /** Una planta grande se encoge hasta caber, y una pequeña crece un poco. */
+  readonly #scale: number;
   #time = 0;
 
   constructor(layout: OfficeLayout, kit: Kit, theme: Theme, seed: number) {
     const { preset } = layout;
     this.model = buildOffice(layout, kit, theme);
-    this.#world = { grid: buildGrid(preset), preset, rng: createRng(seed) };
-    this.#actors = preset.agents.map((d) => new Actor(createAgent(d, preset, this.#world), kit));
+    this.#world = { grid: buildGrid(preset), preset, rng: createRng(seed), claims: new Map() };
+    this.#actors = peopleOf(preset).map((d) => new Actor(createAgent(d, preset, this.#world), kit));
     this.agents = this.#actors.map((a) => a.agent);
     for (const a of this.#actors) this.model.inside.add(a.object);
     this.#half = { x: (preset.size.w * CELL) / 2, z: (preset.size.h * CELL) / 2 };
+    this.#scale = Math.min(1.35, DECK_SIDE / Math.max(preset.size.w, preset.size.h));
+    this.model.group.scale.setScalar(this.#scale);
   }
 
   /** Reacciona a una señal. Devuelve quién la protagoniza, para ponerle el bocadillo. */
   signal(signal: OfficeSignal): string | null {
-    const { grid, preset } = this.#world;
-    const { orders, effects } = react(signal, preset, grid);
+    const { orders, effects } = react(signal, this.#world.preset);
     this.model.live(true);
     for (const effect of effects) this.model.apply(effect);
     let lead: string | null = null;
@@ -83,15 +89,17 @@ export class LiveOffice {
   room(id: string): { x: number; z: number; front: number } | null {
     const rect = this.#world.preset.rooms.find((r) => r.id === id)?.rect;
     if (!rect) return null;
+    const k = this.#scale;
     return {
-      x: (rect.x + rect.w / 2) * CELL - this.#half.x,
-      z: (rect.z + rect.d / 2) * CELL - this.#half.z,
-      front: (rect.z + rect.d - 1) * CELL - this.#half.z,
+      x: ((rect.x + rect.w / 2) * CELL - this.#half.x) * k,
+      z: ((rect.z + rect.d / 2) * CELL - this.#half.z) * k,
+      front: ((rect.z + rect.d - 1) * CELL - this.#half.z) * k,
     };
   }
 
   agent(id: string): { x: number; y: number; z: number } | null {
     const p = this.#actors.find((a) => a.agent.def.id === id)?.object.position;
-    return p ? { x: p.x - this.#half.x, y: p.y, z: p.z - this.#half.z } : null;
+    const k = this.#scale;
+    return p ? { x: (p.x - this.#half.x) * k, y: p.y * k, z: (p.z - this.#half.z) * k } : null;
   }
 }

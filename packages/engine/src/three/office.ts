@@ -18,9 +18,10 @@ import {
   TorusGeometry,
 } from 'three';
 import type { OfficeLayout } from '../core/layout.ts';
-import type { FurnitureDef, ProceduralDef } from '../core/preset.ts';
+import type { FixtureKind, FurnitureDef, MachineKind, ProceduralDef } from '../core/preset.ts';
 import type { Effect } from '../core/reactions.ts';
 import { Builder } from './builder.ts';
+import { FIXTURES } from './fixtures.ts';
 import type { Kit } from './kit.ts';
 
 /** Lado de una celda de la rejilla, en unidades de la escena. */
@@ -98,7 +99,7 @@ function centerOf(f: Pick<FurnitureDef, 'at' | 'size' | 'offset'>): { x: number;
 }
 
 export function buildOffice(
-  { preset, empty }: OfficeLayout,
+  { preset }: OfficeLayout,
   kit: Kit,
   theme: { accent: string; base: string },
 ): OfficeModel {
@@ -150,7 +151,7 @@ export function buildOffice(
   const alarmed: MeshStandardMaterial[] = [];
   for (const r of preset.rooms) {
     const { x, z, w, d } = r.rect;
-    const material = floor(empty.has(r.id) ? '#c4beb8' : r.color, x, z, w, d, 0.006);
+    const material = floor(r.color, x, z, w, d, 0.006);
     if (r.kind === 'security') {
       material.emissive.set('#c2001f');
       material.emissiveIntensity = 0;
@@ -196,7 +197,7 @@ export function buildOffice(
     from: number;
     to: number;
   };
-  const lamps: Record<ProceduralDef['kind'], (p: ProceduralDef, x: number, z: number) => void> = {
+  const lamps: Record<MachineKind, (p: ProceduralDef, x: number, z: number) => void> = {
     rack: (p, x, z) => {
       const rot = (p.rot * Math.PI) / 2;
       const [fx, fz] = [Math.sin(rot), Math.cos(rot)];
@@ -249,7 +250,12 @@ export function buildOffice(
   };
   for (const p of preset.procedural) {
     const { x, z } = centerOf(p);
-    lamps[p.kind](p, x, z);
+    const { kind } = p;
+    if (kind in lamps) lamps[kind as MachineKind](p, x, z);
+    else {
+      const [w, d] = [p.size.w * CELL, p.size.d * CELL];
+      FIXTURES[kind as FixtureKind](b, { x, z, w, d, rot: (p.rot * Math.PI) / 2 });
+    }
   }
 
   // Tabiques: bajos, con cristal encima, interrumpidos en las puertas.
@@ -359,7 +365,9 @@ export function buildOffice(
       const broken = racks === 'fail';
       if (running) stage = Math.min(4.6, stage + dt * 0.75);
       else if (!broken) stage = 5;
-      lights.forEach((light, i) => {
+      lights.forEach((light, k) => {
+        // Cada cinta tiene cinco luces, y todas van a la vez.
+        const i = k % 5;
         if (!live) light.color.copy(off);
         else if (stage > i + 1) light.color.copy(green);
         else if (stage <= i) light.color.copy(off);

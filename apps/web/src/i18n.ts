@@ -77,6 +77,8 @@ interface Strings {
     /** Aviso de que lo que se ve es ambiente y no datos del repositorio. */
     ambient: string;
     doing: Record<AgentState, string>;
+    /** Quien mira, dentro de la oficina. */
+    you: string;
     failed: string;
     asText: string;
   };
@@ -211,13 +213,15 @@ export const STRINGS: Record<Locale, Strings> = {
       ambient:
         'Los agentes están en reposo. Lo que hacen todavía no refleja lo que pasa en el repositorio.',
       doing: {
-        seated: 'En su mesa',
+        seated: 'Trabajando en su mesa',
+        resting: 'Descansando',
         walking: 'De paseo por la oficina',
         running: 'Con prisa',
         interacting: 'Preparando un café',
         emote: 'Celebrando algo',
         idle: 'Estirando las piernas',
       },
+      you: 'Tú, de visita',
       failed: 'No se ha podido abrir la oficina en 3D.',
       asText: 'Verla en texto',
     },
@@ -396,13 +400,15 @@ export const STRINGS: Record<Locale, Strings> = {
       tip: 'Drag to turn. Scroll or pinch to get closer.',
       ambient: 'The agents are idling. What they do does not reflect the repository yet.',
       doing: {
-        seated: 'At their desk',
+        seated: 'Working at their desk',
+        resting: 'Taking a break',
         walking: 'Walking around the office',
         running: 'In a hurry',
         interacting: 'Making coffee',
         emote: 'Celebrating something',
         idle: 'Stretching their legs',
       },
+      you: 'You, visiting',
       failed: 'The 3D office could not be opened.',
       asText: 'See it as text',
     },

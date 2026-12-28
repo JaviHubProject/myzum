@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROOM_KINDS } from '@myzum/shared';
-import { buildGrid, findPath, freeCells, inRect, roomAt, workSpot } from '../src/core/index.ts';
+import { buildGrid, findPath, freeCells, inRect, roomAt } from '../src/core/index.ts';
 import type { Cell } from '../src/core/index.ts';
 import { PRESETS, webAppPreset } from '../src/presets/index.ts';
 
@@ -77,13 +76,9 @@ describe.each(Object.values(PRESETS).map((p) => [p!.id, p!] as const))(
       }
     });
 
-    it('hay punto de trabajo alcanzable en cada tipo de sala del preset', () => {
-      for (const kind of ROOM_KINDS) {
-        if (!preset.rooms.some((r) => r.kind === kind)) continue;
-        const spot = workSpot(grid, preset, kind);
-        expect(spot, kind).toBeDefined();
-        expect(reach(preset.entrance, spot!), kind).toBe(true);
-      }
+    it('se llega a cada sitio de descanso, y nadie se sienta dentro de un mueble', () => {
+      expect(preset.lounge.length).toBeGreaterThan(6);
+      for (const s of preset.lounge) expect(reach(preset.entrance, s.at), s.id).toBe(true);
     });
   },
 );
