@@ -1,5 +1,13 @@
 import { loadMe } from '../account.ts';
-import type { CvSheet, Invite, NewInvite, OwnedRepo, RepoCard, RepoDetails } from '@myzum/shared';
+import type {
+  CrewKey,
+  CvSheet,
+  Invite,
+  NewInvite,
+  OwnedRepo,
+  RepoCard,
+  RepoDetails,
+} from '@myzum/shared';
 import type { User } from '../account.ts';
 import type { Draft } from './draft.ts';
 
@@ -224,6 +232,45 @@ export async function loadInvites(get: typeof fetch = fetch): Promise<Invite[] |
     return res.ok ? ((await res.json()) as { invites: Invite[] }).invites : null;
   } catch {
     return null;
+  }
+}
+
+/** Las llaves de los equipos de agentes (ADR 0045). */
+export async function loadCrewKeys(get: typeof fetch = fetch): Promise<CrewKey[] | null> {
+  try {
+    const res = await get('/api/my/crew', { headers: { Accept: 'application/json' } });
+    return res.ok ? ((await res.json()) as { keys: CrewKey[] }).keys : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Da por buena una llave por su huella. Null si no se admite. */
+export async function addCrewKey(
+  user: User,
+  what: { projectId: string; hash: string },
+  get: typeof fetch = fetch,
+): Promise<CrewKey | null> {
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    const init = { method: 'POST', headers, body: JSON.stringify(what) };
+    const res = await send(user, '/api/my/crew', init, get);
+    return res.ok ? ((await res.json()) as { key: CrewKey }).key : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function dropCrewKey(
+  user: User,
+  id: string,
+  get: typeof fetch = fetch,
+): Promise<boolean> {
+  try {
+    const { status } = await send(user, `/api/my/crew/${id}`, { method: 'DELETE' }, get);
+    return status === 204 || status === 404;
+  } catch {
+    return false;
   }
 }
 

@@ -98,6 +98,7 @@ function watch(next: Look): void {
         if (onAir) onAir = { ...onAir, mode };
       },
       onEvent: (event) => activity.receive(event),
+      onCrew: (member) => activity.meet(member),
       onState: (state) => {
         if (state === 'refused') return refuse();
         if (onAir) onAir = { ...onAir, state };

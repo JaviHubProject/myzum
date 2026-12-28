@@ -1,5 +1,5 @@
 import type { OfficeOptions as SceneOptions, OfficeView, ScreenPoint } from '@myzum/engine/three';
-import type { Locale, PublicProject } from '@myzum/shared';
+import type { CrewMember, Locale, PublicProject } from '@myzum/shared';
 import { peopleOf } from '@myzum/engine';
 import type { OfficeLayout, OfficeSignal } from '@myzum/engine';
 import type { Activity } from './activity.ts';
@@ -24,6 +24,10 @@ export function crowded(points: readonly (ScreenPoint | null)[]): boolean {
     all.some((b, j) => j > i && Math.abs(a.x - b.x) < 90 && Math.abs(a.y - b.y) < 52),
   );
 }
+
+/** "Escribiendo código", o qué le pasa. */
+const saying = (m: CrewMember, s: (typeof STRINGS)[Locale]): string =>
+  m.state === 'working' ? s.crew.doing[m.doing] : s.crew.states[m.state];
 
 export interface OfficeOptions {
   locale: Locale;
@@ -65,7 +69,7 @@ export function officeView(
   const people = peopleOf(preset).map((a) => {
     const el = h('button', { type: 'button', class: 'tag', tabindex: '-1' }, a.name);
     el.addEventListener('click', () => pickAgent(agent === a.id ? null : a.id));
-    return { id: a.id, el };
+    return { id: a.id, name: a.name, el };
   });
   const signs = preset.rooms.map((r) => ({
     id: r.id,
@@ -87,6 +91,10 @@ export function officeView(
     status,
   );
 
+  /** Los agentes de IA de verdad (ADR 0045): lo mismo que se ve en el dibujo, escrito. */
+  const crewList = h('ul', { class: 'crew-now', role: 'list' });
+  const crewBox = h('section', { class: 'crew-box' }, h('h2', {}, s.crew.title), crewList);
+  crewBox.hidden = true;
   const doing = h('p', { class: 'doing', role: 'status' });
   const whole = h('button', { type: 'button', class: 'whole' }, s.office.whole);
   whole.addEventListener('click', () => pickAgent(null));
@@ -154,6 +162,7 @@ export function officeView(
     health,
     stackList(project.stack, o.locale),
     linkList(project.links, project.name, o.locale),
+    crewBox,
     sim,
     doing,
     h('ul', { class: 'places', role: 'list' }, ...rooms),
@@ -206,6 +215,33 @@ export function officeView(
       office?.calm(false);
       hush();
     }
+    paintCrew();
+  }
+
+  /** Qué hace cada agente de IA, en su etiqueta y en el panel. */
+  function paintCrew(): void {
+    const crew = o.activity.crew(project.id);
+    const now = new Map(crew.map((m) => [m.agent, m]));
+    for (const p of people) {
+      const m = now.get(p.id);
+      const busy = m !== undefined && m.state !== 'done';
+      p.el.classList.toggle('hired', busy);
+      p.el.classList.toggle('stuck', m?.state === 'trouble' || m?.state === 'waiting');
+      p.el.replaceChildren(p.name, ...(busy ? [h('small', {}, saying(m, s))] : []));
+      office?.hire(p.id, busy, m?.state !== 'trouble');
+    }
+    crewBox.hidden = !crew.length;
+    crewList.replaceChildren(
+      ...crew.map((m) =>
+        h(
+          'li',
+          { class: `is-${m.state}` },
+          h('strong', {}, people.find((p) => p.id === m.agent)?.name ?? ''),
+          h('span', {}, m.state === 'done' ? s.crew.states.done : saying(m, s)),
+          m.title ? h('small', {}, m.title) : null,
+        ),
+      ),
+    );
   }
 
   function hush(): void {
@@ -217,7 +253,10 @@ export function officeView(
   function onSignal(projectId: string, signal: OfficeSignal | null): void {
     if (projectId !== project.id) return;
     refresh();
-    if (!signal) return office?.calm(true);
+    if (!signal) {
+      office?.calm(true);
+      return paintCrew();
+    }
     const lead = office?.signal(signal) ?? null;
     const words = s.sim.say[`${signal.category}.${signal.outcome}`];
     if (lead === null || !words) return;
@@ -227,6 +266,8 @@ export function officeView(
     quiet = setTimeout(hush, 4500);
   }
   let unlisten: () => void = () => undefined;
+  let unmeet: () => void = () => undefined;
+  let check: ReturnType<typeof setInterval> | undefined;
 
   const place = (label: HTMLElement, at: ScreenPoint | null, lift: string) => {
     label.style.visibility = at ? 'visible' : 'hidden';
@@ -279,6 +320,7 @@ export function officeView(
     el.classList.add('ready');
     if (agent !== null) pickAgent(agent);
     view.start();
+    paintCrew();
     // Se entra con el proyecto como esté: en marcha o con algo roto.
     const [last] = o.activity.log(project.id);
     if (o.activity.on && last) {
@@ -304,11 +346,16 @@ export function officeView(
     start: () => {
       refresh();
       unlisten = o.activity.listen(onSignal);
+      unmeet = o.activity.listenCrew((m) => m.projectId === project.id && paintCrew());
+      // Quien lleva mucho callado deja la mesa aunque nadie lo diga.
+      check = setInterval(paintCrew, 30_000);
       open().catch(fail);
     },
     stop: () => {
       closed = true;
       unlisten();
+      unmeet();
+      clearInterval(check);
       clearTimeout(quiet);
       gestures.abort();
       observer?.disconnect();

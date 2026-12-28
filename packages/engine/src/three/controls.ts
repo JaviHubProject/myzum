@@ -31,6 +31,8 @@ export interface OfficeView {
   agentPoint: (id: string) => ScreenPoint | null;
   /** La oficina reacciona. Devuelve el agente que la protagoniza. */
   signal: (signal: OfficeSignal) => string | null;
+  /** Un agente de IA de verdad empieza a trabajar o termina, bien o mal. */
+  hire: (id: string, busy: boolean, glad: boolean) => void;
   /** Todo en reposo. `live` dice si hay actividad que seguir: si no, el filo queda neutro. */
   calm: (live: boolean) => void;
   start: () => void;
@@ -65,6 +67,11 @@ export function controls(
       const lead = office.signal(signal);
       if (still) office.settle();
       return lead;
+    },
+    hire: (id, busy, glad) => {
+      stage.dirty = true;
+      office.hire(id, busy, glad);
+      if (still) office.settle();
     },
     calm: (live) => {
       stage.dirty = true;

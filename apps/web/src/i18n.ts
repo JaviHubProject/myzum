@@ -1,5 +1,7 @@
 import type {
   AgentRole,
+  CrewDoing,
+  CrewState,
   Locale,
   LocalizedText,
   PageLinkKind,
@@ -13,6 +15,12 @@ import type { Health } from './activity.ts';
 import type { View } from './header.ts';
 
 interface Strings {
+  /** Los agentes de IA de verdad (ADR 0045). */
+  crew: {
+    title: string;
+    doing: Record<CrewDoing, string>;
+    states: Record<Exclude<CrewState, 'working'>, string>;
+  };
   projects: string;
   skip: string;
   pageOf: (name: string) => string;
@@ -230,6 +238,22 @@ export const STRINGS: Record<Locale, Strings> = {
       sim: 'Modo simulación: la actividad es inventada y no sale ningún dato real.',
     },
     simView: 'Modo simulación: la actividad que ves es inventada.',
+    crew: {
+      title: 'Agentes de IA, ahora',
+      doing: {
+        thinking: 'Pensando',
+        reading: 'Leyendo el código',
+        writing: 'Escribiendo código',
+        running: 'Ejecutando y probando',
+        searching: 'Buscando información',
+        delegating: 'Repartiendo trabajo',
+      },
+      states: {
+        waiting: 'Espera un permiso',
+        trouble: 'Atascado con un problema',
+        done: 'Ha terminado',
+      },
+    },
     live: {
       full: 'En directo: lo que pasa de verdad en sus repositorios.',
       safe: 'En directo y resumido: cosas reales, sin detalles y con unos minutos de retraso.',
@@ -417,6 +441,22 @@ export const STRINGS: Record<Locale, Strings> = {
       sim: 'Simulation mode: the activity is made up and no real data is sent.',
     },
     simView: 'Simulation mode: the activity you see is made up.',
+    crew: {
+      title: 'AI agents, now',
+      doing: {
+        thinking: 'Thinking',
+        reading: 'Reading the code',
+        writing: 'Writing code',
+        running: 'Running and testing',
+        searching: 'Looking things up',
+        delegating: 'Handing out work',
+      },
+      states: {
+        waiting: 'Waiting for permission',
+        trouble: 'Stuck on a problem',
+        done: 'Finished',
+      },
+    },
     live: {
       full: 'Live: what is really going on in their repositories.',
       safe: 'Live, in brief: real things, without details and a few minutes late.',

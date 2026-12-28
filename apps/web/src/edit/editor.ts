@@ -1,5 +1,5 @@
 import './editor.css';
-import type { Invite, Locale, NewInvite, RepoCard, RepoDetails } from '@myzum/shared';
+import type { CrewKey, Invite, Locale, NewInvite, RepoCard, RepoDetails } from '@myzum/shared';
 import type { User } from '../account.ts';
 import { BRAND } from '../brand.ts';
 import type { LiveView } from '../cards-view.ts';
@@ -9,8 +9,11 @@ import { DRAFT_KEY, dropDraft, keepDraft, keptDraft } from '../kept.ts';
 import { saveCode } from '../live.ts';
 import { applyTheme, palette } from '../theme.ts';
 import {
+  addCrewKey,
   createInvite,
   deleteAccount,
+  dropCrewKey,
+  loadCrewKeys,
   loadInvites,
   loadOffer,
   loadProject,
@@ -24,6 +27,7 @@ import {
   sendSheets,
 } from './api.ts';
 import type { CvInfo, Issue, Loaded, Made, Offer, Repos } from './api.ts';
+import type { CrewDesk } from './crew.ts';
 import {
   arrange,
   bringRepo,
@@ -105,6 +109,7 @@ export function editorView(o: EditorOptions): LiveView {
   let closed = false;
   let repos: Repos | null = null;
   let invites: Invite[] | null = null;
+  let crewKeys: CrewKey[] | null = null;
   let made: Made | null = null;
   const blank = (): NewInvite => ({ label: '', mode: 'full', days: 30 });
   let asking = blank();
@@ -239,6 +244,7 @@ export function editorView(o: EditorOptions): LiveView {
     slug,
     repos,
     guests: o.local ? null : guests(),
+    crew: o.local ? null : crew(),
     picker: o.local ? null : { cards, chosen, load: () => void look(), build, blank: blankProject },
     works,
     change: (key, how) => {
@@ -260,6 +266,24 @@ export function editorView(o: EditorOptions): LiveView {
     download: () => saveFile(`${draft.page.slug}.myzum.json`, JSON.stringify(draft, null, 2)),
     upload: (file) => void restore(file),
     dropAccount: () => void dropAccount(),
+  });
+
+  const crew = (): CrewDesk => ({
+    keys: crewKeys,
+    add: (projectId, hash) =>
+      void addCrewKey(o.user, { projectId, hash }).then((key) => {
+        if (!key) return say(s.crew.refused);
+        crewKeys = [key, ...(crewKeys ?? [])];
+        render();
+        say(s.crew.connected);
+      }),
+    drop: (id) =>
+      void dropCrewKey(o.user, id).then((done) => {
+        if (!done) return say(s.crew.refused);
+        crewKeys = crewKeys?.filter((k) => k.id !== id) ?? null;
+        render();
+        say(s.crew.dropped);
+      }),
   });
 
   const guests = (): Guests => ({
@@ -313,11 +337,11 @@ export function editorView(o: EditorOptions): LiveView {
 
   /** Lo que no hace falta para empezar a editar. */
   async function loadRest(): Promise<void> {
-    [repos, invites] = await Promise.all([loadRepos(), loadInvites()]);
+    [repos, invites, crewKeys] = await Promise.all([loadRepos(), loadInvites(), loadCrewKeys()]);
     if (closed) return;
     const waiting =
       (place.at === 'home' && (place.tab === 'guests' || place.tab === 'buildings')) ||
-      (place.at === 'project' && place.tab === 'github');
+      (place.at === 'project' && (place.tab === 'github' || place.tab === 'people'));
     if (waiting) render();
   }
 

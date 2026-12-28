@@ -47,6 +47,8 @@ import {
 import type { Form } from './fields.ts';
 import { githubPanel, guestsPanel } from './guests.ts';
 import type { Guests } from './guests.ts';
+import { crewPanel } from './crew.ts';
+import type { CrewDesk } from './crew.ts';
 import { furnishPanel } from './furnish.ts';
 import { connectNote, pickPanel } from './pick.ts';
 import type { Picker } from './pick.ts';
@@ -79,6 +81,8 @@ export interface Desk {
   readonly slug: string | null;
   readonly repos: Repos | null;
   readonly guests: Guests | null;
+  /** Falta en el editor de tu equipo. */
+  readonly crew: CrewDesk | null;
   readonly picker: Picker | null;
   /** Proyectos en obras, por id, y hasta dónde pueden subir (de 0 a 1). */
   readonly works: ReadonlyMap<string, number>;
@@ -620,6 +624,20 @@ function person(
         .map((r) => ({ value: r.id, text: textIn(r.name, d.locale) })),
       onPick: (v) => d.change(`${p.id}.${a.id}.room`, () => (a.room = v)),
     }),
+    // A qué agente de IA representa: el nombre de su puesto en Claude Code (ADR 0045).
+    d.local
+      ? null
+      : textField(form, {
+          label: s.crew.post,
+          hint: s.crew.postHint,
+          path: `${path}.crew`,
+          max: 40,
+          value: a.crew ?? '',
+          onInput: (v) =>
+            d.change(`${p.id}.${a.id}.crew`, () =>
+              put(a, 'crew', v.trim().toLowerCase() || undefined),
+            ),
+        }),
     button(
       t.drop,
       () => {
@@ -741,6 +759,7 @@ function people(
           }),
         )
       : null,
+    ...crewPanel(d, p),
   ].filter((x) => x !== null);
 }
 
