@@ -1,8 +1,6 @@
-import type { AgentRole, RoomKind, VisitorEvent } from '@myzum/shared';
+import type { AgentRole, VisitorEvent } from '@myzum/shared';
 import { PRIORITY } from './agent.ts';
 import type { Task } from './agent.ts';
-import type { Grid } from './grid.ts';
-import { workSpot } from './preset.ts';
 import type { PresetDef } from './preset.ts';
 
 /**
@@ -74,24 +72,21 @@ const agentsWith = (preset: PresetDef, roles: AgentRole[]) =>
   preset.agents.filter((a) => roles.includes(a.role)).map((a) => a.id);
 
 /** Reglas de reacción. Pura: misma señal y mismo preset ⇒ misma reacción. */
-export function react(signal: OfficeSignal, preset: PresetDef, grid: Grid): Reaction {
+export function react(signal: OfficeSignal, preset: PresetDef): Reaction {
   const { category, outcome } = signal;
   const logKey = `log.${category}.${outcome}`;
   const orders: AgentOrder[] = [];
   const effects: Effect[] = [];
-  const goWork = (
-    ids: string[],
-    kind: RoomKind,
-    run: boolean,
-    seconds: number,
-    priority: number,
-  ) => {
-    const target = workSpot(grid, preset, kind);
+  /** Cada uno a su puesto, el tiempo que dure la tarea. */
+  const goWork = (ids: string[], run: boolean, seconds: number, priority: number) => {
     for (const agentId of ids) {
+      const seat = preset.agents.find((a) => a.id === agentId)?.seat;
+      const target = preset.seats.find((s) => s.id === seat)?.at;
+      if (!target) continue;
       orders.push({
         agentId,
         priority,
-        tasks: [{ ...(target ? { target } : {}), run, activity: { kind: 'interact', seconds } }],
+        tasks: [{ target, run, activity: { kind: 'sit', seconds } }],
       });
     }
   };
@@ -111,14 +106,15 @@ export function react(signal: OfficeSignal, preset: PresetDef, grid: Grid): Reac
     case 'deploy':
       if (outcome === 'running') {
         effects.push({ type: 'belt', running: true }, { type: 'racks', state: 'busy' });
-        goWork(agentsWith(preset, ['devops']), 'cicd', false, 6, PRIORITY.event);
+        // Mientras dura, cada uno en su mesa. Lo que acabe antes les deja libres.
+        goWork(agentsWith(preset, ['devops', 'backend', 'frontend']), false, 90, PRIORITY.event);
       } else if (outcome === 'ok') {
         effects.push({ type: 'belt', running: false }, { type: 'racks', state: 'ok' });
         emote(agentsWith(preset, ['devops', 'backend']), 'yes');
       } else {
         effects.push({ type: 'belt', running: false }, { type: 'racks', state: 'fail' });
-        goWork(agentsWith(preset, ['devops']), 'cicd', true, 8, PRIORITY.urgent);
-        goWork(agentsWith(preset, ['backend']), 'cicd', false, 6, PRIORITY.event);
+        goWork(agentsWith(preset, ['devops']), true, 30, PRIORITY.urgent);
+        goWork(agentsWith(preset, ['backend']), false, 25, PRIORITY.event);
       }
       break;
     case 'release':
@@ -128,19 +124,19 @@ export function react(signal: OfficeSignal, preset: PresetDef, grid: Grid): Reac
           'yes',
         );
       else if (outcome === 'fail') emote(agentsWith(preset, ['devops']), 'no');
-      else goWork(agentsWith(preset, ['devops']), 'cicd', false, 5, PRIORITY.event);
+      else goWork(agentsWith(preset, ['devops']), false, 40, PRIORITY.event);
       break;
     case 'security':
       if (outcome === 'fail') {
         effects.push({ type: 'alarm', on: true });
-        goWork(agentsWith(preset, ['security']), 'security', true, 10, PRIORITY.urgent);
+        goWork(agentsWith(preset, ['security']), true, 45, PRIORITY.urgent);
       } else {
         effects.push({ type: 'alarm', on: false });
         emote(agentsWith(preset, ['security']), 'yes');
       }
       break;
     case 'work':
-      goWork(agentsWith(preset, ['frontend']), 'frontend', false, 5, PRIORITY.event);
+      goWork(agentsWith(preset, ['frontend']), false, 30, PRIORITY.event);
       break;
   }
   return { orders, effects, logKey };

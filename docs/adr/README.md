@@ -41,3 +41,4 @@ sustituidas por la nueva.
 | [0038](0038-puesta-en-marcha.md)                                 | Poner en marcha la plataforma con dos botones                                           |
 | [0039](0039-construir-desde-github.md)                           | Construir la ciudad desde tus repos públicos                                            |
 | [0040](0040-lista-de-repos-al-entrar.md)                         | La lista de repos se lee al entrar, y lo que editas no se pierde                        |
+| [0041](0041-oficina-a-medida.md)                                 | La oficina se monta con las salas de cada proyecto                                      |

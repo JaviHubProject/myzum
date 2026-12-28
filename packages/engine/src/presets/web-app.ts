@@ -9,7 +9,7 @@ import type {
 } from '../core/preset.ts';
 
 /**
- * Preset "web-app": seis salas de trabajo en dos filas, cocina y recepción delante.
+ * Preset "web-app": seis salas de trabajo en dos filas, comedor y recepción delante.
  *
  *      x: 0      5 6 7     12 13 14    19
  *  z 0  ┌─ Frontend ─┬─ Backend ──┬─ Datos ────┐
@@ -17,7 +17,7 @@ import type {
  *  z 6  ├────D───────┼─────D──────┼─────D──────┤
  *       │ Auth       D  CI/CD     D  Seguridad │
  *  z13  ├────D───────┴─────D──────┼─────D──────┤
- *       │ Cocina                  D Recepción  │
+ *       │ Comedor                 D Recepción  │
  *  z19  └─────────────────────────┴────────────┘
  */
 const W = 20;
@@ -72,16 +72,16 @@ const rooms: RoomDef[] = [
   {
     id: 'kitchen',
     kind: 'kitchen',
-    name: { es: 'Cocina', en: 'Kitchen' },
+    name: { es: 'Comedor', en: 'Canteen' },
     rect: rect(0, 14, 13, 6),
-    color: '#c9b79c',
+    color: '#cfa673',
   },
   {
     id: 'reception',
     kind: 'reception',
     name: { es: 'Recepción', en: 'Reception' },
     rect: rect(14, 14),
-    color: '#9aa7b8',
+    color: '#565a63',
   },
 ];
 
@@ -240,14 +240,28 @@ procedural.push(
   { kind: 'beacon', room: 'sec', at: { i: 19, j: 7 }, size: { w: 1, d: 1 }, rot: 0 },
 );
 
-// Cocina: muebles contra la pared del fondo, cafetera y zona de sofá.
+const lounge: SeatDef[] = [];
+/** Un sitio donde sentarse a descansar. */
+const rest = (room: string, i: number, j: number, facing: SeatDef['facing']) =>
+  lounge.push({ id: `${room}-rest-${i}-${j}`, room, at: { i, j }, facing });
+const one = { w: 1, d: 1 };
+
+// Comedor: barra al fondo, pared vegetal, dos mesas redondas y un reservado con bancos.
 furniture.push(
+  {
+    model: 'kitchenFridgeSmall',
+    room: 'kitchen',
+    at: { i: 0, j: 14 },
+    rot: 0,
+    size: one,
+    blocks: true,
+  },
   {
     model: 'kitchenCabinet',
     room: 'kitchen',
     at: { i: 1, j: 14 },
     rot: 0,
-    size: { w: 1, d: 1 },
+    size: one,
     blocks: true,
   },
   {
@@ -255,7 +269,7 @@ furniture.push(
     room: 'kitchen',
     at: { i: 1, j: 14 },
     rot: 0,
-    size: { w: 1, d: 1 },
+    size: one,
     blocks: false,
     onTop: true,
   },
@@ -264,86 +278,77 @@ furniture.push(
     room: 'kitchen',
     at: { i: 2, j: 14 },
     rot: 0,
-    size: { w: 1, d: 1 },
+    size: one,
     blocks: true,
   },
+  { model: 'trashcan', room: 'kitchen', at: { i: 5, j: 14 }, rot: 0, size: one, blocks: true },
+);
+procedural.push(
+  { kind: 'vending', room: 'kitchen', at: { i: 4, j: 14 }, size: one, rot: 0 },
+  { kind: 'green', room: 'kitchen', at: { i: 6, j: 14 }, size: { w: 4, d: 1 }, rot: 0 },
+  { kind: 'green', room: 'kitchen', at: { i: 11, j: 14 }, size: { w: 2, d: 1 }, rot: 0 },
+  { kind: 'table', room: 'kitchen', at: { i: 11, j: 17 }, size: { w: 1, d: 2 }, rot: 0 },
   {
-    model: 'kitchenFridgeSmall',
+    kind: 'bench',
     room: 'kitchen',
-    at: { i: 0, j: 14 },
-    rot: 0,
-    size: { w: 1, d: 1 },
-    blocks: true,
+    at: { i: 10, j: 17 },
+    size: { w: 1, d: 2 },
+    rot: 1,
+    soft: true,
   },
   {
-    model: 'loungeSofa',
+    kind: 'bench',
     room: 'kitchen',
-    at: { i: 8, j: 18 },
-    rot: 2,
-    size: { w: 2, d: 1 },
-    blocks: true,
-  },
-  {
-    model: 'tableCoffee',
-    room: 'kitchen',
-    at: { i: 8, j: 16 },
-    rot: 0,
-    size: { w: 2, d: 1 },
-    blocks: true,
-  },
-  {
-    model: 'rugRound',
-    room: 'kitchen',
-    at: { i: 7, j: 15 },
-    rot: 0,
-    size: { w: 4, d: 4 },
-    blocks: false,
-  },
-  {
-    model: 'plantSmall1',
-    room: 'kitchen',
-    at: { i: 12, j: 19 },
-    rot: 0,
-    size: { w: 1, d: 1 },
-    blocks: true,
-  },
-  {
-    model: 'trashcan',
-    room: 'kitchen',
-    at: { i: 5, j: 14 },
-    rot: 0,
-    size: { w: 1, d: 1 },
-    blocks: true,
+    at: { i: 12, j: 17 },
+    size: { w: 1, d: 2 },
+    rot: 3,
+    soft: true,
   },
 );
+for (const j of [17, 18]) {
+  rest('kitchen', 10, j, 1);
+  rest('kitchen', 12, j, 3);
+}
+for (const [i, j] of [
+  [2, 17],
+  [6, 17],
+] as const) {
+  procedural.push({ kind: 'round', room: 'kitchen', at: { i, j }, size: one, rot: 0 });
+  for (const [di, dj, facing] of [
+    [-1, 0, 1],
+    [1, 0, 3],
+    [0, -1, 0],
+    [0, 1, 2],
+  ] as const) {
+    const at = { i: i + di, j: j + dj };
+    procedural.push({ kind: 'chair', room: 'kitchen', at, size: one, rot: facing, soft: true });
+    rest('kitchen', at.i, at.j, facing);
+  }
+}
 
-// Recepción: zona exterior donde aparecen los visitantes.
-furniture.push(
+// Recepción: mostrador en L, alfombra, un banco para esperar y palmeras. Aquí llegan las visitas.
+procedural.push(
+  { kind: 'counter', room: 'reception', at: { i: 14, j: 14 }, size: { w: 3, d: 2 }, rot: 0 },
   {
-    model: 'rugSquare',
+    kind: 'rug',
     room: 'reception',
-    at: { i: 15, j: 15 },
+    at: { i: 15, j: 17 },
+    size: { w: 4, d: 2 },
     rot: 0,
-    size: { w: 4, d: 4 },
-    blocks: false,
+    soft: true,
   },
   {
-    model: 'coatRackStanding',
+    kind: 'bench',
     room: 'reception',
-    at: { i: 19, j: 14 },
-    rot: 0,
-    size: { w: 1, d: 1 },
-    blocks: true,
+    at: { i: 14, j: 17 },
+    size: { w: 1, d: 2 },
+    rot: 1,
+    soft: true,
   },
-  {
-    model: 'plantSmall2',
-    room: 'reception',
-    at: { i: 14, j: 19 },
-    rot: 0,
-    size: { w: 1, d: 1 },
-    blocks: true,
-  },
+  { kind: 'palm', room: 'reception', at: { i: 19, j: 14 }, size: one, rot: 0 },
+  { kind: 'palm', room: 'reception', at: { i: 14, j: 19 }, size: one, rot: 0 },
 );
+for (const j of [17, 18]) rest('reception', 14, j, 1);
 
 const agents: AgentDef[] = [
   { id: 'lin', role: 'frontend', name: 'Lin', seat: 'front-1' },
@@ -363,6 +368,7 @@ export const webAppPreset: PresetDef = {
   furniture,
   procedural,
   seats,
+  lounge,
   coffeeSpots: [
     { i: 1, j: 15 },
     { i: 2, j: 15 },

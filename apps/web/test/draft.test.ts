@@ -133,7 +133,8 @@ describe('borrador', () => {
     const project = draft.projects[0]!;
     const { rooms, agents } = own(project);
     const crew = agents.length;
-    while (rooms.length > 1) {
+    // Se van quitando hasta que queda una sola en la que trabajar.
+    while (rooms.filter((r) => r.kind !== 'kitchen' && r.kind !== 'reception').length > 1) {
       expect(dropRoom(project, agents[0]!.room)).toBe(true);
       expect(valid(draft)).toEqual([]);
     }

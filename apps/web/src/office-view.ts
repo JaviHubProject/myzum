@@ -1,5 +1,6 @@
 import type { OfficeOptions as SceneOptions, OfficeView, ScreenPoint } from '@myzum/engine/three';
 import type { Locale, PublicProject } from '@myzum/shared';
+import { peopleOf } from '@myzum/engine';
 import type { OfficeLayout, OfficeSignal } from '@myzum/engine';
 import type { Activity } from './activity.ts';
 import type { LiveView } from './cards-view.ts';
@@ -47,7 +48,7 @@ export function officeView(
   o: OfficeOptions,
 ): LiveView {
   const s = STRINGS[o.locale];
-  const { preset, slots } = layout;
+  const { preset } = layout;
   const drawn = new Set(preset.agents.map((a) => a.id));
 
   let office: OfficeView | null = null;
@@ -61,14 +62,15 @@ export function officeView(
   let quiet: ReturnType<typeof setTimeout> | undefined;
 
   // Etiquetas sobre el dibujo. Repiten el panel, así que se ocultan a los lectores.
-  const people = preset.agents.map((a) => {
+  const people = peopleOf(preset).map((a) => {
     const el = h('button', { type: 'button', class: 'tag', tabindex: '-1' }, a.name);
     el.addEventListener('click', () => pickAgent(agent === a.id ? null : a.id));
     return { id: a.id, el };
   });
-  const signs = preset.rooms
-    .filter((r) => !layout.empty.has(r.id))
-    .map((r) => ({ id: r.id, el: h('span', { class: 'sign' }, textIn(r.name, o.locale)) }));
+  const signs = preset.rooms.map((r) => ({
+    id: r.id,
+    el: h('span', { class: 'sign' }, textIn(r.name, o.locale)),
+  }));
   const labels = h(
     'div',
     { class: 'labels', 'aria-hidden': 'true' },
@@ -93,12 +95,11 @@ export function officeView(
 
   const choices = new Map<string, HTMLButtonElement>();
   const rooms = officeOf(project).map((room) => {
-    const slot = [...slots].find(([, r]) => r.id === room.id)?.[0];
     const name = textIn(room.name, o.locale);
-    const enter = slot === undefined ? null : h('button', { type: 'button' }, name);
-    enter?.addEventListener('click', () => {
+    const enter = h('button', { type: 'button' }, name);
+    enter.addEventListener('click', () => {
       pickAgent(null);
-      if (slot !== undefined) office?.focus({ room: slot });
+      office?.focus({ room: room.id });
     });
     const staff = room.agents.map((a) => {
       const label = `${a.name}, ${s.roles[a.role]}`;
@@ -111,7 +112,7 @@ export function officeView(
     return h(
       'li',
       { class: `place room-${room.kind}` },
-      h('span', { class: 'place-name' }, enter ?? name),
+      h('span', { class: 'place-name' }, enter),
       ...staff,
     );
   });

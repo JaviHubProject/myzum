@@ -1,16 +1,18 @@
 import { findPath, simplifyPath } from './astar.ts';
 import type { Cell, Grid } from './grid.ts';
-import { freeCells, roomOfKind } from './preset.ts';
+import { freeCells, inRect } from './preset.ts';
 import type { AgentDef, PresetDef, Quarter, SeatDef } from './preset.ts';
 import type { Rng } from './rng.ts';
 
-/** Estados de la máquina de estados del agente. */
-export type AgentState = 'seated' | 'walking' | 'running' | 'interacting' | 'emote' | 'idle';
+/** `seated` es trabajando en su mesa; `resting`, sentado sin nada que hacer. */
+export type AgentState =
+  'seated' | 'resting' | 'walking' | 'running' | 'interacting' | 'emote' | 'idle';
 
 /** Animación de Mini Characters para cada estado. */
 export function animationFor(state: AgentState, mood: 'yes' | 'no' = 'yes'): string {
   switch (state) {
     case 'seated':
+    case 'resting':
       return 'sit';
     case 'walking':
       return 'walk';
@@ -27,7 +29,10 @@ export function animationFor(state: AgentState, mood: 'yes' | 'no' = 'yes'): str
 
 /** Qué hace el agente al llegar a su destino. */
 export type Activity =
-  | { kind: 'sit' }
+  /** Trabajar en su puesto. */
+  | { kind: 'sit'; seconds: number }
+  /** Sentarse en un sitio que no es el suyo. */
+  | { kind: 'rest'; seat: SeatDef; seconds: number }
   | { kind: 'interact'; seconds: number }
   | { kind: 'emote'; mood: 'yes' | 'no'; seconds: number }
   | { kind: 'idle'; seconds: number };
@@ -44,13 +49,13 @@ export interface Task {
 export const PRIORITY = { routine: 0, event: 1, urgent: 2 } as const;
 
 export const WALK_SPEED = 1.6; // celdas por segundo
-/** Media (s) del tiempo sentado antes de levantarse para una rutina. */
-export const MEAN_BREAK_SECONDS = 40;
 export const RUN_SPEED = 3.2;
 
 export interface Agent {
   readonly def: AgentDef;
   readonly seat: SeatDef;
+  /** Está de visita. */
+  readonly guest: boolean;
   /** Posición continua en celdas (el centro de la celda i es i + 0.5). */
   x: number;
   z: number;
@@ -72,6 +77,8 @@ export interface World {
   grid: Grid;
   preset: PresetDef;
   rng: Rng;
+  /** Dónde está o va cada uno: dos no se sientan en la misma silla. */
+  claims?: Map<string, string>;
 }
 
 const centre = (c: Cell) => ({ x: c.i + 0.5, z: c.j + 0.5 });
@@ -79,24 +86,36 @@ const cellOf = (a: { x: number; z: number }): Cell => ({ i: Math.floor(a.x), j: 
 const quarterToHeading = (q: Quarter) => (q * Math.PI) / 2;
 
 export function createAgent(def: AgentDef, preset: PresetDef, world: World): Agent {
-  const seat = preset.seats.find((s) => s.id === def.seat);
+  const guest = preset.guests?.includes(def) === true;
+  // Una visita no tiene puesto: el suyo es la entrada.
+  const seat = guest
+    ? { id: `guest-${def.id}`, room: '', at: preset.entrance, facing: 2 as const }
+    : preset.seats.find((s) => s.id === def.seat);
   if (!seat) throw new Error(`agente ${def.id}: asiento inexistente ${def.seat}`);
-  const { x, z } = centre(seat.at);
-  return {
+  const agent: Agent = {
     def,
     seat,
-    x,
-    z,
+    guest,
+    ...centre(seat.at),
     heading: quarterToHeading(seat.facing),
-    state: 'seated',
+    state: 'idle',
     mood: 'yes',
     path: [],
     plan: [],
     current: null,
     priority: PRIORITY.routine,
-    // Escalonar la primera pausa para que no se levanten todos a la vez.
-    timer: 5 + world.rng.exp(25),
+    timer: 0,
   };
+  // Se le encuentra ya descansando, no saliendo de su mesa.
+  const task = guest ? null : leisure(agent, world);
+  if (task) {
+    const at = centre(task.target ?? seat.at);
+    [agent.x, agent.z] = [at.x, at.z];
+    arrive(agent, task);
+  }
+  // Que no se levanten todos a la vez.
+  agent.timer = world.rng.exp(guest ? 4 : 12);
+  return agent;
 }
 
 /**
@@ -113,40 +132,56 @@ export function assign(agent: Agent, tasks: Task[], priority: number): boolean {
   return true;
 }
 
-/** Deja lo que hiciera por un evento y vuelve andando a su sitio. La rutina no se toca. */
+/** Deja lo que hiciera por un evento y queda libre. Si ya lo estaba, no se le toca. */
 export function release(agent: Agent): void {
   if (agent.priority === PRIORITY.routine) return;
-  agent.plan = [{ target: agent.seat.at, activity: { kind: 'sit' } }];
+  agent.plan = [];
   agent.current = null;
   agent.path = [];
   agent.priority = PRIORITY.routine;
   agent.timer = 0;
 }
 
-/** Tareas de rutina: ir a por café, visitar otra sala o estirar las piernas, y volver. */
-export function routine(agent: Agent, world: World): Task[] {
-  const { rng, preset, grid } = world;
+const keyOf = (c: Cell) => `${c.i},${c.j}`;
+
+/**
+ * Qué hace quien no tiene trabajo: sentarse en el comedor, ir a por café o pasear por donde quiera.
+ * Las visitas, igual, pero sin salir de la recepción.
+ */
+export function leisure(agent: Agent, world: World): Task {
+  const { rng, preset, grid, claims } = world;
   const pickOr = <T>(items: readonly T[]): T | undefined =>
     items.length ? rng.pick(items) : undefined;
+  const free = (c: Cell) => (claims?.get(keyOf(c)) ?? agent.def.id) === agent.def.id;
+  const home = agent.guest ? preset.rooms.find((r) => inRect(preset.entrance, r.rect)) : undefined;
+  const near = (room: string) => !home || room === home.id;
   const roll = rng.next();
-  let first: Task | undefined;
-  if (roll < 0.4) {
-    const target = pickOr(preset.coffeeSpots);
-    if (target) first = { target, activity: { kind: 'interact', seconds: 4 } };
-  } else if (roll < 0.8) {
-    const room = pickOr(
-      preset.rooms.filter((r) => r.id !== agent.seat.room && r.kind !== 'reception'),
-    );
-    const target = room && pickOr(freeCells(grid, room.rect));
-    if (target) first = { target, activity: { kind: 'idle', seconds: 3 + rng.int(0, 4) } };
+  const seat = roll < 0.5 ? pickOr(preset.lounge.filter((s) => near(s.room) && free(s.at))) : null;
+  const coffee = roll > 0.85 && !home ? pickOr(preset.coffeeSpots.filter(free)) : null;
+  let task: Task;
+  if (seat) {
+    const seconds = 10 + rng.exp(20);
+    task = { target: seat.at, activity: { kind: 'rest', seat, seconds } };
+  } else if (coffee) {
+    task = { target: coffee, activity: { kind: 'interact', seconds: 4 } };
   } else {
-    const kitchen = roomOfKind(preset, 'kitchen');
-    const target = kitchen && pickOr(freeCells(grid, kitchen.rect));
-    if (target) first = { target, activity: { kind: 'idle', seconds: 3 } };
+    const room = home ?? pickOr(preset.rooms);
+    // De pie, donde no haya una silla.
+    const chairs = new Set([...preset.lounge, ...preset.seats].map((s) => keyOf(s.at)));
+    const spots = room ? freeCells(grid, room.rect).filter((c) => !chairs.has(keyOf(c))) : [];
+    const target = pickOr(spots.filter(free));
+    const seconds = 3 + rng.int(0, 6);
+    task = { ...(target && { target }), activity: { kind: 'idle', seconds } };
   }
-  // Sin sitio al que ir: se estira en el sitio y sigue trabajando.
-  first ??= { activity: { kind: 'idle', seconds: 3 } };
-  return [first, { target: agent.seat.at, activity: { kind: 'sit' } }];
+  claim(agent, task.target, world);
+  return task;
+}
+
+/** Se queda con un sitio y suelta el que tuviera. */
+function claim(agent: Agent, target: Cell | undefined, { claims }: World): void {
+  if (!claims) return;
+  for (const [key, who] of claims) if (who === agent.def.id) claims.delete(key);
+  if (target) claims.set(keyOf(target), agent.def.id);
 }
 
 function startTask(agent: Agent, task: Task, world: World): void {
@@ -156,6 +191,7 @@ function startTask(agent: Agent, task: Task, world: World): void {
     if (!route) {
       // Destino inalcanzable: se salta la tarea en lugar de atravesar paredes.
       agent.current = null;
+      agent.timer = 1;
       return;
     }
     agent.path = simplifyPath(route).slice(1);
@@ -163,10 +199,10 @@ function startTask(agent: Agent, task: Task, world: World): void {
     agent.path = [];
   }
   agent.state = agent.path.length ? (task.run ? 'running' : 'walking') : agent.state;
-  if (!agent.path.length) arrive(agent, task, world);
+  if (!agent.path.length) arrive(agent, task);
 }
 
-function arrive(agent: Agent, task: Task, world: World): void {
+function arrive(agent: Agent, task: Task): void {
   const a = task.activity;
   switch (a.kind) {
     case 'sit':
@@ -174,10 +210,12 @@ function arrive(agent: Agent, task: Task, world: World): void {
       agent.heading = quarterToHeading(agent.seat.facing);
       agent.x = agent.seat.at.i + 0.5;
       agent.z = agent.seat.at.j + 0.5;
-      // De vuelta en su sitio, cualquier evento nuevo le puede levantar.
-      if (!agent.plan.length) agent.priority = PRIORITY.routine;
-      // Trabaja un rato antes de la siguiente pausa.
-      agent.timer = 8 + world.rng.exp(MEAN_BREAK_SECONDS);
+      agent.timer = a.seconds;
+      break;
+    case 'rest':
+      agent.state = 'resting';
+      agent.heading = quarterToHeading(a.seat.facing);
+      agent.timer = a.seconds;
       break;
     case 'interact':
       agent.state = 'interacting';
@@ -218,31 +256,18 @@ export function stepAgent(agent: Agent, dt: number, world: World): void {
         budget = 0;
       }
     }
-    if (!agent.path.length && agent.current) arrive(agent, agent.current, world);
+    if (!agent.path.length && agent.current) arrive(agent, agent.current);
     return;
   }
 
-  // 2. Consumir el temporizador de la actividad (sentado = esperando la próxima rutina).
+  // 2. Consumir el temporizador de la actividad.
   if (agent.timer > 0) {
     agent.timer = Math.max(0, agent.timer - dt);
     if (agent.timer > 0) return;
   }
 
-  // 3. Siguiente tarea del plan, o volver al asiento, o empezar una rutina.
+  // 3. Siguiente tarea del plan. Sin nada pendiente, tiempo libre: cualquier evento puede llamarle.
   const next = agent.plan.shift();
-  if (next) {
-    startTask(agent, next, world);
-    return;
-  }
-  agent.current = null;
-  if (agent.state !== 'seated') {
-    agent.priority = PRIORITY.routine;
-    startTask(agent, { target: agent.seat.at, activity: { kind: 'sit' } }, world);
-    return;
-  }
-  // Sentado y sin nada pendiente tras la espera: toca una pausa.
-  agent.priority = PRIORITY.routine;
-  agent.plan = routine(agent, world);
-  const task = agent.plan.shift();
-  if (task) startTask(agent, task, world);
+  if (!next) agent.priority = PRIORITY.routine;
+  startTask(agent, next ?? leisure(agent, world), world);
 }

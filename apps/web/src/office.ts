@@ -49,7 +49,9 @@ export function officeOf(project: PublicProject): RoomView[] {
 }
 
 /** La planta en 3D del proyecto, o null si su tipo de oficina aún no está construido. */
-export function planOf(project: PublicProject): OfficeLayout | null {
+export function planOf(project: PublicProject, guest?: string): OfficeLayout | null {
   const preset = PRESETS[project.preset];
-  return preset ? layoutOffice(preset, officeOf(project)) : null;
+  // Quien viene de fuera espera en la recepción. El id lleva algo que ningún agente puede llevar.
+  const guests = guest ? [{ id: '@visita', role: 'data' as const, name: guest, seat: '' }] : [];
+  return preset ? layoutOffice(preset, officeOf(project), guests) : null;
 }

@@ -66,7 +66,7 @@ function screenOf(data: PublicPage): Screen {
   if (view === 'text' || (location.hash && !project)) return { kind: 'text', project };
   const hub = view === 'city' && !flat ? 'city' : 'cards';
   if (!project) return { kind: hub };
-  const plan = plain === project.id ? null : planOf(project);
+  const plan = plain === project.id ? null : planOf(project, STRINGS[locale].office.you);
   return plan ? { kind: 'office', project, plan } : { kind: 'text', project };
 }
 const keyOf = (screen: Screen) =>

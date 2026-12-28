@@ -1,7 +1,6 @@
 import type { AgentLook, AgentRole, LocalizedText, PresetId, RoomKind } from '@myzum/shared';
 import { Grid } from './grid.ts';
 import type { Cell, CellRect } from './grid.ts';
-import type { Rng } from './rng.ts';
 
 /** Rotación en pasos de 90°: 0 = mira a +z (hacia la cámara), 1 = +x, 2 = −z, 3 = −x. */
 export type Quarter = 0 | 1 | 2 | 3;
@@ -37,7 +36,12 @@ export interface FurnitureDef {
   offset?: { x: number; z: number };
 }
 
-export type ProceduralKind = 'rack' | 'belt' | 'vault' | 'beacon';
+/** Lo que se enciende o se mueve con la actividad. */
+export type MachineKind = 'rack' | 'belt' | 'vault' | 'beacon';
+/** Muebles hechos por código: los del comedor y la recepción. */
+export type FixtureKind =
+  'round' | 'table' | 'chair' | 'bench' | 'vending' | 'green' | 'palm' | 'rug' | 'counter';
+export type ProceduralKind = MachineKind | FixtureKind;
 
 export interface ProceduralDef {
   kind: ProceduralKind;
@@ -45,6 +49,8 @@ export interface ProceduralDef {
   at: Cell;
   size: { w: number; d: number };
   rot: Quarter;
+  /** Se puede pasar por encima, o sentarse: una alfombra, una silla. */
+  soft?: boolean;
 }
 
 export interface SeatDef {
@@ -75,12 +81,22 @@ export interface PresetDef {
   furniture: FurnitureDef[];
   procedural: ProceduralDef[];
   seats: SeatDef[];
+  /** Donde se sienta quien no está trabajando: el comedor y la espera de la recepción. */
+  lounge: SeatDef[];
   /** Celdas delante de la cafetera. */
   coffeeSpots: Cell[];
   /** Por dónde entran los visitantes a la recepción. */
   entrance: Cell;
   agents: AgentDef[];
+  /** Quien viene de visita: no sale de la recepción. */
+  guests?: AgentDef[];
 }
+
+/** Todos los que se dibujan: quienes trabajan y quien está de visita. */
+export const peopleOf = (p: PresetDef): AgentDef[] => [...p.agents, ...(p.guests ?? [])];
+
+/** Zonas comunes: aquí no trabaja nadie. */
+export const isCommon = (kind: RoomKind): boolean => kind === 'kitchen' || kind === 'reception';
 
 /** Rejilla de navegación del preset: tabiques bloqueados salvo puertas, muebles que bloquean. */
 export function buildGrid(preset: PresetDef): Grid {
@@ -91,6 +107,7 @@ export function buildGrid(preset: PresetDef): Grid {
     if (f.blocks && !f.onTop) grid.blockRect({ x: f.at.i, z: f.at.j, w: f.size.w, d: f.size.d });
   }
   for (const p of preset.procedural) {
+    if (p.soft) continue;
     grid.blockRect({ x: p.at.i, z: p.at.j, w: p.size.w, d: p.size.d });
   }
   return grid;
@@ -104,33 +121,11 @@ export function roomAt(preset: PresetDef, c: Cell): RoomDef | undefined {
   return preset.rooms.find((r) => inRect(c, r.rect));
 }
 
-export function roomOfKind(preset: PresetDef, kind: RoomKind): RoomDef | undefined {
-  return preset.rooms.find((r) => r.kind === kind);
-}
-
-/** Celdas libres de una sala (para pasear o para que los visitantes se repartan). */
+/** Celdas libres de una sala . */
 export function freeCells(grid: Grid, rect: CellRect): Cell[] {
   const out: Cell[] = [];
   for (let j = rect.z; j < rect.z + rect.d; j++) {
     for (let i = rect.x; i < rect.x + rect.w; i++) if (!grid.isBlocked(i, j)) out.push({ i, j });
   }
   return out;
-}
-
-export function randomFreeCell(grid: Grid, rect: CellRect, rng: Rng): Cell | undefined {
-  const cells = freeCells(grid, rect);
-  return cells.length ? rng.pick(cells) : undefined;
-}
-
-/**
- * Punto de trabajo de una sala: la celda libre más cercana a su centro. Determinista, para
- * que los tests y todos los visitantes vean al agente ir al mismo sitio.
- */
-export function workSpot(grid: Grid, preset: PresetDef, kind: RoomKind): Cell | undefined {
-  const room = roomOfKind(preset, kind);
-  if (!room) return undefined;
-  const cx = room.rect.x + room.rect.w / 2;
-  const cz = room.rect.z + room.rect.d / 2;
-  const dist = (c: Cell) => Math.hypot(c.i + 0.5 - cx, c.j + 0.5 - cz);
-  return freeCells(grid, room.rect).sort((a, b) => dist(a) - dist(b) || a.j - b.j || a.i - b.i)[0];
 }

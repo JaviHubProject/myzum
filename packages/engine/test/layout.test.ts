@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { createAgent, stepAgent } from '../src/core/agent.ts';
 import { layoutOffice } from '../src/core/layout.ts';
 import type { OfficeRoom } from '../src/core/layout.ts';
-import { buildGrid } from '../src/core/preset.ts';
+import { findPath } from '../src/core/astar.ts';
+import type { Cell } from '../src/core/grid.ts';
+import { buildGrid, freeCells, inRect } from '../src/core/preset.ts';
+import type { PresetDef } from '../src/core/preset.ts';
 import { createRng } from '../src/core/rng.ts';
 import { webAppPreset } from '../src/presets/index.ts';
 
@@ -15,37 +18,54 @@ const room = (id: string, kind: RoomKind, agents: [string, AgentRole][] = []): O
   name: { es: `Sala ${id}` },
   agents: agents.map(([name, role]) => ({ id: name.toLowerCase(), name, role })),
 });
-const slotOf = (rooms: OfficeRoom[], id: string) =>
-  [...layoutOffice(webAppPreset, rooms).slots].find(([, r]) => r.id === id)?.[0];
+const layout = (rooms: OfficeRoom[]) => layoutOffice(webAppPreset, rooms).preset;
+/** Las salas del preset, tal como las cuenta un proyecto que no ha tocado nada. */
+const usual = webAppPreset.rooms.map((r) => ({
+  ...room(r.id, r.kind),
+  name: r.name,
+  agents: webAppPreset.agents
+    .filter((a) => webAppPreset.seats.find((s) => s.id === a.seat)?.room === r.id)
+    .map(({ id, name, role }) => ({ id, name, role })),
+}));
 
 describe('layoutOffice', () => {
-  it('cada sala va al hueco de su tipo, con su nombre, y el resto queda vacío', () => {
-    const { preset, empty } = layoutOffice(webAppPreset, [
-      room('mia', 'cicd', [['Ada', 'devops']]),
-      room('datos', 'database'),
-    ]);
-    expect(preset.rooms.find((r) => r.id === 'ci')?.name.es).toBe('Sala mia');
-    expect([...empty].sort()).toEqual(['auth', 'back', 'front', 'sec']);
-    expect(preset.furniture.some((f) => empty.has(f.room))).toBe(false);
-    expect(preset.agents).toEqual([{ id: 'ada', role: 'devops', name: 'Ada', seat: 'ci-1' }]);
+  it('sin tocar nada, sale la planta de siempre', () => {
+    const mine = layout(usual);
+    const { size, rooms, seats, coffeeSpots } = webAppPreset;
+    expect(mine).toMatchObject({ size, rooms, seats, coffeeSpots });
+    // Lo que cuelga de la pared puede cambiar de sitio en ella.
+    const standing = (p: PresetDef) => p.furniture.filter((f) => !f.onWall);
+    const order = (p: PresetDef) =>
+      [...standing(p), ...p.procedural].map((f) => JSON.stringify(f)).sort();
+    expect(order(mine)).toEqual(order(webAppPreset));
+    const byName = (p: PresetDef) => p.agents.map((a) => `${a.name} ${a.seat}`).sort();
+    expect(byName(mine)).toEqual(byName(webAppPreset));
   });
 
-  it('dos salas del mismo tipo: la segunda ocupa otro hueco con su color', () => {
-    const rooms = [room('a', 'backend'), room('b', 'backend')];
-    const { preset } = layoutOffice(webAppPreset, rooms);
-    expect([slotOf(rooms, 'a'), slotOf(rooms, 'b')]).toEqual(['back', 'front']);
-    const color = (id: string) => preset.rooms.find((r) => r.id === id)?.color;
-    expect(color('front')).toBe(color('back'));
+  it('las salas son las que hay: ni cocina ni recepción si no están, y las añadidas salen', () => {
+    const work = usual.filter((r) => r.kind !== 'kitchen' && r.kind !== 'reception');
+    const without = layout(work);
+    expect(without.rooms.map((r) => r.id)).toEqual(['front', 'back', 'db', 'auth', 'ci', 'sec']);
+    expect(without.size).toEqual({ w: 20, h: 14 });
+    expect(without.furniture.some((f) => f.model.startsWith('kitchen'))).toBe(false);
+    expect(without.coffeeSpots).toEqual([]);
+
+    const more = layout([...usual, room('otra', 'backend'), room('mas', 'backend')]);
+    expect(more.rooms).toHaveLength(10);
+    const color = (id: string) => more.rooms.find((r) => r.id === id)?.color;
+    expect(color('otra')).toBe(color('back'));
+    expect(more.seats.filter((s) => s.room === 'otra')).toHaveLength(2);
   });
 
-  it('nunca pone una sala de trabajo en la cocina ni en la recepción', () => {
-    const rooms = Array.from({ length: 12 }, (_, i) => room(`r${i}`, 'backend'));
-    const { slots } = layoutOffice(webAppPreset, rooms);
-    expect(slots.size).toBe(6);
-    expect(slots.has('kitchen') || slots.has('reception')).toBe(false);
+  it('cada uno se sienta en su sala, aunque falten escritorios, y en el comedor no trabaja nadie', () => {
+    const names = ['A', 'B', 'C', 'D', 'E'].map((n): [string, AgentRole] => [n, 'data']);
+    const mine = layout([room('x', 'backend', names), room('k', 'kitchen', [['Z', 'devops']])]);
+    const where = mine.agents.map((a) => mine.seats.find((s) => s.id === a.seat)?.room);
+    expect(where).toEqual(['x', 'x', 'x', 'x', 'x', 'x']);
+    expect(mine.furniture.filter((f) => f.model === 'chairDesk')).toHaveLength(6);
   });
 
-  it('con cualquier config válida: sin sillas repetidas y nadie en una sala vacía', () => {
+  it('con cualquier config válida: caben todos, no se pisan y se llega a todas partes', () => {
     const rooms = fc.uniqueArray(
       fc.record({
         id: fc.stringMatching(/^[a-z]{1,6}$/),
@@ -63,18 +83,42 @@ describe('layoutOffice', () => {
             Array.from({ length: r.staff }, (_, i) => [`${r.id}${i}`, 'data']),
           ),
         );
-        const { preset, empty } = layoutOffice(webAppPreset, all);
-        const seats = preset.agents.map((a) => a.seat);
-        expect(new Set(seats).size).toBe(seats.length);
-        for (const s of seats) {
-          expect(empty.has(preset.seats.find((x) => x.id === s)!.room)).toBe(false);
+        const p = layout(all);
+        const grid = buildGrid(p);
+        expect([p.size.w % 2, p.size.h % 2]).toEqual([0, 0]);
+        expect(p.rooms.map((r) => r.id).sort()).toEqual(list.map((r) => r.id).sort());
+        // Cada celda es de una sala o de un tabique, y de una sola sala.
+        for (let i = 0; i < p.size.w; i++) {
+          for (let j = 0; j < p.size.h; j++) {
+            const owners = p.rooms.filter((r) => inRect({ i, j }, r.rect)).length;
+            const wall = p.partitions.some((r) => inRect({ i, j }, r));
+            if (list.length) expect(owners + Number(wall), `${i},${j}`).toBe(1);
+          }
         }
+        expect(p.agents).toHaveLength(all.reduce((n, r) => n + r.agents.length, 0));
+        expect(new Set(p.agents.map((a) => a.seat)).size).toBe(p.agents.length);
+        for (const f of [...p.furniture, ...p.procedural]) {
+          const { rect } = p.rooms.find((r) => r.id === f.room)!;
+          expect(inRect(f.at, rect), f.room).toBe(true);
+          const end = { i: f.at.i + f.size.w - 1, j: f.at.j + f.size.d - 1 };
+          expect(inRect(end, rect), f.room).toBe(true);
+        }
+        for (const f of p.furniture.filter((x) => x.onWall)) {
+          const { i, j } = f.at;
+          const edges = [i === 0, j === 0, i === p.size.w - 1, j === p.size.h - 1];
+          expect(edges.filter(Boolean)).toHaveLength(1);
+        }
+        const go = (to: Cell) =>
+          expect(findPath(grid, p.entrance, to), JSON.stringify(to)).not.toBeNull();
+        for (const s of p.seats) go(s.at);
+        for (const c of [...p.coffeeSpots, ...p.lounge.map((s) => s.at)]) go(c);
+        for (const r of p.rooms) go(freeCells(grid, r.rect)[0]!);
       }),
     );
   });
 
-  it('los agentes pasean por una oficina con salas vacías sin atascarse', () => {
-    const { preset } = layoutOffice(webAppPreset, [room('x', 'security', [['Osa', 'security']])]);
+  it('los agentes pasean por una oficina de una sola sala sin atascarse', () => {
+    const preset = layout([room('x', 'security', [['Osa', 'security']])]);
     const world = { grid: buildGrid(preset), preset, rng: createRng(7) };
     const agent = createAgent(preset.agents[0]!, preset, world);
     const states = new Set<string>();
@@ -82,6 +126,6 @@ describe('layoutOffice', () => {
       stepAgent(agent, 1 / 60, world);
       states.add(agent.state);
     }
-    expect([...states]).toEqual(expect.arrayContaining(['seated', 'walking', 'idle']));
+    expect([...states]).toEqual(expect.arrayContaining(['walking', 'idle']));
   });
 });

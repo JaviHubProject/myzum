@@ -1,7 +1,7 @@
 import { controls } from './controls.ts';
 import type { OfficeOptions, OfficeView } from './controls.ts';
+import { peopleOf } from '../core/preset.ts';
 import { loadKit } from './kit.ts';
-import { CELL } from './office.ts';
 import { HOME, Orbit } from './orbit.ts';
 import { LiveOffice } from './room.ts';
 import { Stage } from './stage.ts';
@@ -19,10 +19,10 @@ export async function openOffice(o: OfficeOptions): Promise<OfficeView> {
   const from = { span: 26, elevation: 1.05, azimuth: HOME.azimuth - 0.7 };
   const stage = new Stage(new Orbit(o.calm ? {} : from), o.calm);
   try {
-    const kit = await loadKit(o.assets, o.layout.preset.agents);
+    const kit = await loadKit(o.assets, peopleOf(o.layout.preset));
     const office = new LiveOffice(o.layout, kit, o.theme, o.seed);
     stage.scene.add(office.model.group);
-    stage.light(0, 0, 0, (o.layout.preset.size.w * CELL) / 2 + 3.5);
+    stage.light(0, 0, 0, 5 + 3.5);
     const { follow, ...view } = controls(stage, office, { x: 0, y: 0, z: 0, turn: 0 }, o.calm);
     stage.onStep = (dt) => {
       if (!o.calm) {

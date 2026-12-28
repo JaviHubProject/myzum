@@ -107,7 +107,12 @@ describe('web compilada', () => {
     expect(first).toBeGreaterThan(10_000);
     expect(first).toBeLessThan(70_000);
     const later = text(/^assets\/app\/.*\.js$/).filter((f) => !isFirst(f.name));
-    expect(weight(later.filter((f) => !isPdf(f.name)))).toBeLessThan(250_000);
+    // Quien visita no paga el editor (ADR 0041): cada uno tiene su tope.
+    const editing = later.filter((f) => f.name.includes('/editor-'));
+    expect(editing).toHaveLength(1);
+    expect(weight(editing)).toBeLessThan(30_000);
+    const visiting = later.filter((f) => !isPdf(f.name) && !editing.includes(f));
+    expect(weight(visiting)).toBeLessThan(235_000);
     // Solo se descarga al elegir un PDF en el editor.
     const reader = later.filter((f) => isPdf(f.name));
     expect(reader).toHaveLength(1);
