@@ -4,7 +4,7 @@ import type { CookieOptions } from 'hono/utils/cookie';
 import { NO_STORE, notFound } from '../base.ts';
 import type { Env } from '../app.ts';
 import type { ErrorBody } from '../base.ts';
-import { keepPublicRepos } from '../db/repos.ts';
+import { keepPublicRepos, saveConnected } from '../db/repos.ts';
 import { accountForGithub, addressOf, mayOpen } from '../db/index.ts';
 import { isAdmin } from '../neighbours/routes.ts';
 import { authorizeUrl, identify, isCode, isTrip, newTrip } from './github.ts';
@@ -29,6 +29,11 @@ type Ctx = Context<{ Bindings: Env; Variables: { host: string } }>;
 export type Outcome = 'invitacion' | 'completo' | 'error';
 /** Diez minutos para volver de GitHub. */
 const TRIP_SECONDS = 600;
+/** A dónde se puede volver después de entrar, además de a la portada. */
+const BACK_TO: ReadonlyMap<string, string> = new Map([
+  ['editar', '/editar'],
+  ['conectado', '/editar?conectado=1'],
+]);
 export const CSRF_HEADER = 'X-Myzum-CSRF';
 
 /** `__Host-` exige Secure, Path=/ y ningún Domain. En local, el navegador trata localhost igual. */
@@ -98,9 +103,9 @@ export function addAuthRoutes(app: App, send: typeof fetch): void {
     if (!github) return notFound(c);
     const trip = newTrip();
     const before = await sessionMark(getCookie(c, SESSION_COOKIE));
-    // Quien ya estaba en el editor vuelve a él. Es un sí o no: la dirección no la elige nadie.
-    const editing = c.req.query('volver') === 'editar' ? 'e' : '';
-    const kept = [trip.state, trip.verifier, before, editing].join('.');
+    // Quien ya estaba en el editor vuelve a él. De una lista cerrada: la dirección no la elige nadie.
+    const from = BACK_TO.has(c.req.query('volver') ?? '') ? c.req.query('volver') : '';
+    const kept = [trip.state, trip.verifier, before, from].join('.');
     setCookie(c, TRIP_COOKIE, kept, TRIP_OPTIONS);
     c.header('Cache-Control', 'no-store');
     return c.redirect(await authorizeUrl(github, trip, `${originOf(c)}/auth/callback`), 302);
@@ -112,11 +117,12 @@ export function addAuthRoutes(app: App, send: typeof fetch): void {
     // A una dirección fija: ningún parámetro decide a dónde se vuelve.
     const back = (outcome?: Outcome) => {
       c.header('Cache-Control', 'no-store');
-      const home = editing === 'e' ? '/editar' : '/';
-      return c.redirect(outcome ? `/?entrar=${outcome}` : home, 302);
+      // La pestaña que deja GitHub al dar permiso solo tiene que decir que ya está, haya datos o no.
+      if (from === 'conectado') return c.redirect('/editar?conectado=1', 302);
+      return c.redirect(outcome ? `/?entrar=${outcome}` : (BACK_TO.get(from) ?? '/'), 302);
     };
     const trip = (getCookie(c, TRIP_COOKIE) ?? '').split('.');
-    const [state = '', verifier = '', before = '', editing = ''] = trip;
+    const [state = '', verifier = '', before = '', from = ''] = trip;
     // De un solo uso, salga bien o mal.
     deleteCookie(c, TRIP_COOKIE, COOKIE);
     const { code, state: returned } = c.req.query();
@@ -152,8 +158,15 @@ export function addAuthRoutes(app: App, send: typeof fetch): void {
     const account = await accountForGithub(c.env.DB, found.user, now);
     // Con su propio cupo: el de la App y el de esta dirección los gastan todos (ADR 0040). Es una ayuda:
     // si falla, se entra igual.
-    const repos = await found.repos();
-    if (repos) await keepPublicRepos(c.env.DB, account, repos, now).catch(() => undefined);
+    const { open, connected } = await found.repos();
+    try {
+      if (open) await keepPublicRepos(c.env.DB, account, open, now);
+      if (connected) {
+        await saveConnected(c.env.DB, found.user.id, connected.installationId, connected.repos);
+      }
+    } catch {
+      console.error('repos_not_kept', {});
+    }
     const token = await openSession(c.env.DB, account, before, now);
     setCookie(c, SESSION_COOKIE, token, SESSION_OPTIONS);
     return back();

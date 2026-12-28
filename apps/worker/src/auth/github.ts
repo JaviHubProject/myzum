@@ -1,5 +1,4 @@
 import { githubLogin } from '@myzum/shared';
-import type { RepoDetails } from '@myzum/shared';
 import { PublicRepos } from '../github/public.ts';
 import { randomToken, sha256Base64url } from './tokens.ts';
 
@@ -8,8 +7,8 @@ const TOKEN = 'https://github.com/login/oauth/access_token';
 const API = 'https://api.github.com';
 /** GitHub no puede dejar una petición colgada. */
 const TIMEOUT_MS = 8000;
-/** Y esto solo es una ayuda: no retrasa la entrada. */
-const REPOS_MS = 3000;
+/** Y leer sus repos solo es una ayuda: todo junto, no retrasa la entrada más que esto. */
+const REPOS_MS = 4000;
 
 export interface GithubApp {
   clientId: string;
@@ -56,14 +55,17 @@ const field = (value: unknown, key: string): unknown =>
 
 export interface Known {
   user: GithubUser;
-  /** Sus repos públicos, con su propio cupo. `null` si GitHub no contesta. */
-  repos: () => Promise<RepoDetails[] | null>;
+  /** Sus repos públicos y los conectados, con su propio cupo. `null` lo que GitHub no conteste. */
+  repos: () => Promise<{
+    open: Awaited<ReturnType<PublicRepos['list']>>;
+    connected: Awaited<ReturnType<PublicRepos['connected']>>;
+  }>;
   revoke: () => Promise<void>;
 }
 
 /**
  * Cambia el código por la identidad de quien entra. El token de GitHub se usa para leer `/user` y, si
- * se pide, sus repos públicos (ADR 0040), y se revoca: ni se guarda ni sale de aquí (T17). `null` si algo no cuadra;
+ * se pide, sus repos (ADR 0040, 0042), y se revoca: ni se guarda ni sale de aquí (T17). `null` si algo no cuadra;
  * nunca se dice qué, ni se escribe en el registro.
  */
 export async function identify(
@@ -123,8 +125,14 @@ export async function identify(
       await revoke();
       return null;
     }
-    const repos = () =>
-      new PublicRepos({ token }, send, REPOS_MS).list({ githubUserId: id, login: login.data });
+    const repos = async () => {
+      const mine = new PublicRepos({ token }, send, AbortSignal.timeout(REPOS_MS));
+      const [open, connected] = await Promise.all([
+        mine.list({ githubUserId: id, login: login.data }),
+        mine.connected(id),
+      ]);
+      return { open, connected };
+    };
     return { user: { id, login: login.data }, repos, revoke };
   } catch {
     // Sin red o con una respuesta rota: si ya había token, tampoco se queda vivo.

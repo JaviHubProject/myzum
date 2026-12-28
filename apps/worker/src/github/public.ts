@@ -1,5 +1,5 @@
-import { firstLine, githubLogin, httpsUrl, repoDetails } from '@myzum/shared';
-import type { RepoCard, RepoDetails } from '@myzum/shared';
+import { firstLine, githubLogin, httpsUrl, repoDetails, repoFacts, repoSheet } from '@myzum/shared';
+import type { OwnedRepo, RepoCard, RepoDetails, RoomKind } from '@myzum/shared';
 import type { GithubApp } from '../auth/github.ts';
 import { at, isId } from './json.ts';
 
@@ -7,6 +7,8 @@ const API = 'https://api.github.com';
 const TIMEOUT_MS = 8000;
 /** Los de actividad más reciente: una lista más larga no se puede recorrer a ojo. */
 const MOST = 100;
+/** Repos conectados de los que se leen los datos al entrar, y de cuántos también los lenguajes. */
+const CONNECTED = { repos: 50, languages: 12 };
 /** Un lenguaje que apenas aparece no dice nada del proyecto. */
 const SHARE = 0.03;
 
@@ -22,9 +24,10 @@ export const SILENT = Symbol('silent');
 export class PublicRepos {
   readonly #auth: string;
   readonly #send: typeof fetch;
-  readonly #timeout: number;
-  constructor(who: Asker, send: typeof fetch, timeout = TIMEOUT_MS) {
-    this.#timeout = timeout;
+  readonly #until: AbortSignal | undefined;
+  /** `until` corta todas las consultas a la vez, para no retrasar a quien entra. */
+  constructor(who: Asker, send: typeof fetch, until?: AbortSignal) {
+    this.#until = until;
     this.#auth =
       'token' in who
         ? `Bearer ${who.token}`
@@ -37,7 +40,7 @@ export class PublicRepos {
       const res = await this.#send(`${API}${path}`, {
         // Una redirección podría llevarse las claves a otro sitio.
         redirect: 'manual',
-        signal: AbortSignal.timeout(this.#timeout),
+        signal: this.#until ?? AbortSignal.timeout(TIMEOUT_MS),
         headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'myzum', ...auth },
       });
       // Solo el número: ni de quién era la pregunta ni qué ha dicho.
@@ -62,7 +65,7 @@ export class PublicRepos {
     if (!Array.isArray(found)) return null;
     return found.flatMap((raw: unknown) => {
       if (!isOwn(raw, user.githubUserId) || at(raw, 'fork') === true) return [];
-      return detailsOf(raw, text('language', at(raw, 'language'), 24).language) ?? [];
+      return detailsOf(raw, null) ?? [];
     });
   }
 
@@ -71,9 +74,38 @@ export class PublicRepos {
     const raw = await this.#get(`/repositories/${id}`);
     if (raw === SILENT) return SILENT;
     if (!isOwn(raw, githubUserId) || at(raw, 'id') !== id) return null;
-    const languages = await this.#get(`/repositories/${id}/languages`);
-    const main = text('language', at(raw, 'language'), 24).language;
-    return detailsOf(raw, ...(languages === SILENT ? [main] : mainLanguages(languages)));
+    return detailsOf(raw, await this.#get(`/repositories/${id}/languages`));
+  }
+
+  /**
+   * Los repos en los que esa persona ha instalado la App, privados incluidos, con lo que puede querer
+   * contar de ellos (ADR 0042). Solo sirve con su propio token. `null` si GitHub no contesta.
+   */
+  async connected(
+    githubUserId: number,
+  ): Promise<{ installationId: number; repos: OwnedRepo[] } | null> {
+    const all = await this.#get('/user/installations?per_page=30');
+    const mine = listOf(all, 'installations').find((i) => at(i, 'account', 'id') === githubUserId);
+    const installationId = at(mine, 'id');
+    if (!isId(installationId)) return null;
+    const path = `/user/installations/${installationId}/repositories?per_page=${CONNECTED.repos}`;
+    const found = listOf(await this.#get(path), 'repositories').flatMap((raw) => {
+      const [id, name, hidden] = [at(raw, 'id'), at(raw, 'name'), at(raw, 'private')];
+      const facts = repoFacts.safeParse({ id, name, private: hidden });
+      return facts.success && at(raw, 'owner', 'id') === githubUserId
+        ? [{ raw, ...facts.data }]
+        : [];
+    });
+    const repos = await Promise.all(
+      found.map(async ({ raw, ...repo }, k): Promise<OwnedRepo> => {
+        const languages =
+          k < CONNECTED.languages ? await this.#get(`/repositories/${repo.id}/languages`) : null;
+        const { id: _id, name: _name, ...sheet } = detailsOf(raw, languages) ?? {};
+        const facts = repoSheet.safeParse(sheet);
+        return facts.success ? { ...repo, facts: facts.data } : repo;
+      }),
+    );
+    return { installationId, repos };
   }
 }
 
@@ -83,24 +115,65 @@ export function cardOf({ id, name, about, stack }: RepoDetails): RepoCard {
   return { id, name, ...text('about', about, 200), ...(language && { language }) };
 }
 
-function detailsOf(raw: unknown, ...languages: (string | undefined)[]): RepoDetails | null {
+/** `languages`, lo que dice GitHub de cada uno; si no se sabe, queda el principal. */
+function detailsOf(raw: unknown, languages: unknown): RepoDetails | null {
   const name = at(raw, 'name');
   const login = githubLogin.safeParse(at(raw, 'owner', 'login'));
   if (!login.success) return null;
   const site = httpsUrl.safeParse(at(raw, 'homepage'));
-  const stack = languages.filter(Boolean);
+  const known = mainLanguages(languages);
+  const main = text('language', at(raw, 'language'), 24).language;
+  const stack = known.length ? known : [main].filter(Boolean);
+  const rooms = roomsFor(languages);
   const details = repoDetails.safeParse({
     id: at(raw, 'id'),
     name,
     ...text('about', at(raw, 'description'), 400),
     ...(stack.length && { stack }),
     links: [
-      { kind: 'code', url: `https://github.com/${login.data}/${String(name)}` },
+      // De un repo privado no se da ni la dirección: lleva su nombre.
+      ...(at(raw, 'private') === false
+        ? [{ kind: 'code', url: `https://github.com/${login.data}/${String(name)}` }]
+        : []),
       ...(site.success ? [{ kind: 'site', url: site.data }] : []),
     ],
+    ...(rooms.length && { rooms }),
   });
   return details.success ? details.data : null;
 }
+
+const SCRIPT = ['TypeScript', 'JavaScript'];
+const SCREEN = new Set([
+  ...SCRIPT,
+  ...['HTML', 'CSS', 'SCSS', 'Vue', 'Svelte', 'Astro', 'Swift', 'Kotlin', 'Dart', 'GDScript'],
+]);
+const SERVER = new Set([
+  ...SCRIPT,
+  ...['Python', 'Go', 'Rust', 'Java', 'Kotlin', 'C#', 'PHP', 'Ruby', 'Elixir', 'Scala', 'C', 'C++'],
+]);
+const DATA = new Set(['PLpgSQL', 'TSQL', 'PLSQL', 'SQLPL', 'Jupyter Notebook', 'R']);
+
+/**
+ * Qué salas le van a un proyecto, por sus lenguajes: es lo único que se puede saber sin leer su código.
+ * Solo es una propuesta. CI/CD, seguridad, comedor y recepción van siempre: ahí llegan los avisos y la gente.
+ */
+function roomsFor(languages: unknown): RoomKind[] {
+  if (typeof languages !== 'object' || languages === null) return [];
+  const all = Object.keys(languages);
+  const [screen, server, data] = [SCREEN, SERVER, DATA].map((kind) => all.some((l) => kind.has(l)));
+  if (!screen && !server && !data) return [];
+  return [
+    ...(screen ? (['frontend'] as const) : []),
+    ...(server ? (['backend', 'auth'] as const) : []),
+    ...(server || data ? (['database'] as const) : []),
+    ...(['cicd', 'security', 'kitchen', 'reception'] as const),
+  ];
+}
+
+const listOf = (value: unknown, key: string): unknown[] => {
+  const list = at(value, key);
+  return Array.isArray(list) ? list : [];
+};
 
 /** Público y de esa persona, según GitHub. */
 const isOwn = (raw: unknown, githubUserId: number): boolean =>

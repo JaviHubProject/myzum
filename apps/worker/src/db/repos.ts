@@ -1,5 +1,5 @@
-import { pageId as pageIdSchema, repoDetails } from '@myzum/shared';
-import type { AccountId, PageId, RepoDetails, RepoFacts } from '@myzum/shared';
+import { pageId as pageIdSchema, repoDetails, repoSheet } from '@myzum/shared';
+import type { AccountId, OwnedRepo, PageId, RepoDetails, RepoFacts } from '@myzum/shared';
 
 /** Pasado un día, la copia ya no vale: un repo ha podido dejar de ser público. */
 export const COPY_MS = 24 * 60 * 60 * 1000;
@@ -58,11 +58,35 @@ export async function saveRepos(
          github_user_id = excluded.github_user_id,
          installation_id = excluded.installation_id,
          name = excluded.name,
-         private = excluded.private
+         private = excluded.private,
+         -- Con otro nombre u otra visibilidad, lo que se sabía de él puede enseñar de más (T16).
+         facts = iif(name = excluded.name AND private = excluded.private, facts, NULL)
        WHERE (github_user_id, installation_id, name, private) IS NOT
          (excluded.github_user_id, excluded.installation_id, excluded.name, excluded.private)`,
     )
     .bind(ownerId, installationId, JSON.stringify(repos))
+    .run();
+}
+
+/** Lo mismo, con lo que su dueño puede querer contar de cada uno, leído al entrar (ADR 0042). */
+export async function saveConnected(
+  db: D1Database,
+  ownerId: number,
+  installationId: number,
+  repos: readonly OwnedRepo[],
+): Promise<void> {
+  const plain = repos.map(({ id, name, private: hidden }) => ({ id, name, private: hidden }));
+  await saveRepos(db, ownerId, installationId, plain);
+  const known = repos.flatMap((r) =>
+    r.facts ? [{ id: r.id, facts: JSON.stringify(r.facts) }] : [],
+  );
+  if (!known.length) return;
+  await db
+    .prepare(
+      `UPDATE github_repos SET facts = found.value ->> 'facts' FROM json_each(?2) AS found
+       WHERE github_repos.repo_id = found.value ->> 'id' AND github_repos.github_user_id = ?1`,
+    )
+    .bind(ownerId, JSON.stringify(known))
     .run();
 }
 
@@ -117,16 +141,24 @@ export async function forgetInstallation(
 }
 
 /** Los repos que su dueño puede conectar a un proyecto. */
-export async function reposOf(db: D1Database, account: AccountId): Promise<RepoFacts[]> {
+export async function reposOf(db: D1Database, account: AccountId): Promise<OwnedRepo[]> {
   const { results } = await db
     .prepare(
-      `SELECT r.repo_id AS id, r.name, r.private FROM github_repos r
+      `SELECT r.repo_id AS id, r.name, r.private, r.facts FROM github_repos r
        JOIN accounts a ON a.github_user_id = r.github_user_id
        WHERE a.id = ? ORDER BY r.name COLLATE NOCASE LIMIT ?`,
     )
     .bind(account, MAX_LISTED)
-    .all<{ id: number; name: string; private: number }>();
-  return results.map((r) => ({ id: r.id, name: r.name, private: r.private === 1 }));
+    .all<{ id: number; name: string; private: number; facts: string | null }>();
+  return results.map((r) => {
+    const facts = r.facts === null ? null : repoSheet.safeParse(JSON.parse(r.facts));
+    return {
+      id: r.id,
+      name: r.name,
+      private: r.private === 1,
+      ...(facts?.success && { facts: facts.data }),
+    };
+  });
 }
 
 /** Guarda lo que enseñan sus repos públicos, leído al entrar (ADR 0040). */

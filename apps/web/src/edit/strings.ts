@@ -78,6 +78,10 @@ export interface EditStrings {
     privacy: string;
     loadFailed: string;
     repo: string;
+    fill: string;
+    fetch: string;
+    filled: string;
+    filledPrivate: string;
     nothing: string;
     lost: string;
     isPrivate: string;
@@ -323,6 +327,11 @@ const es: EditStrings = {
     privacy: 'Myzum no puede leer tu código: solo se entera de si algo ha ido bien o mal.',
     loadFailed: 'No se han podido cargar tus repositorios. Recarga la página.',
     repo: 'Repositorio',
+    fill: 'Rellenar con sus datos de GitHub',
+    fetch: 'Traer sus datos de GitHub',
+    filled: 'Rellenado con lo que cuenta GitHub. Cambia lo que quieras.',
+    filledPrivate:
+      'Rellenado. Este repositorio es privado: revisa la descripción, que al guardar la verá cualquiera.',
     nothing: 'Ninguno',
     lost: 'Falta el permiso en GitHub',
     isPrivate: 'privado',
@@ -633,6 +642,11 @@ const en: EditStrings = {
     privacy: 'Myzum cannot read your code: it only learns whether something went well or badly.',
     loadFailed: 'Your repositories could not be loaded. Reload the page.',
     repo: 'Repository',
+    fill: 'Fill in with its GitHub details',
+    fetch: 'Get its details from GitHub',
+    filled: 'Filled in with what GitHub says. Change anything you like.',
+    filledPrivate:
+      'Filled in. This repository is private: check the description, because anyone will see it once you save.',
     nothing: 'None',
     lost: 'One that is no longer connected',
     isPrivate: 'private',
