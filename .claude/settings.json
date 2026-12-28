@@ -77,7 +77,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node --use-env-proxy \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
+            "command": "NODE_USE_ENV_PROXY=1 node \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
             "async": true,
             "timeout": 10
           }
@@ -89,7 +89,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node --use-env-proxy \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
+            "command": "NODE_USE_ENV_PROXY=1 node \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
             "async": true,
             "timeout": 10
           }
@@ -101,7 +101,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node --use-env-proxy \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
+            "command": "NODE_USE_ENV_PROXY=1 node \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
             "async": true,
             "timeout": 10
           }
@@ -113,7 +113,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node --use-env-proxy \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
+            "command": "NODE_USE_ENV_PROXY=1 node \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
             "async": true,
             "timeout": 10
           }
@@ -125,7 +125,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node --use-env-proxy \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
+            "command": "NODE_USE_ENV_PROXY=1 node \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
             "async": true,
             "timeout": 10
           }
@@ -137,7 +137,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node --use-env-proxy \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
+            "command": "NODE_USE_ENV_PROXY=1 node \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
             "async": true,
             "timeout": 10
           }
@@ -149,7 +149,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node --use-env-proxy \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
+            "command": "NODE_USE_ENV_PROXY=1 node \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
             "async": true,
             "timeout": 10
           }
@@ -161,7 +161,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node --use-env-proxy \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
+            "command": "NODE_USE_ENV_PROXY=1 node \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
             "async": true,
             "timeout": 10
           }
@@ -173,7 +173,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node --use-env-proxy \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
+            "command": "NODE_USE_ENV_PROXY=1 node \"$CLAUDE_PROJECT_DIR/tools/site/src/equipo.ts\" avisar",
             "async": true,
             "timeout": 10
           }

@@ -45,3 +45,4 @@ sustituidas por la nueva.
 | [0042](0042-datos-de-los-repos-conectados.md)                    | Rellenar un edificio con los datos de su repo                                           |
 | [0043](0043-mas-edificios-y-accesorios.md)                       | Más formas de edificio y accesorios que se combinan                                     |
 | [0044](0044-muebles-a-mano.md)                                   | Los muebles de cada sala se colocan a mano                                              |
+| [0045](0045-equipo-de-agentes-en-directo.md)                     | El equipo de agentes de IA, en directo en la oficina                                    |

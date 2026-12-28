@@ -65,6 +65,7 @@ Supuestos:
  GitHub ─(6) POST /webhooks ─▶ Worker (HMAC) ─┘
  Worker ─(7) GitHub, solo al entrar (OAuth → /user). Sin clave privada ni tokens de instalación
  Equipo del dueño ─(9) editor en 127.0.0.1, servicio que despliega (ADR 0032, 0033, 0038)
+ Agentes de IA del dueño ─(10) POST /api/equipo ─▶ Worker (llave por edificio, ADR 0045)
  CI ─(8) GitHub Actions → release firmado (SBOM + procedencia SLSA)
 ```
 
@@ -218,6 +219,16 @@ clave: todo llega por webhooks firmados. La actividad se obtiene de
 | T59 | I      | Las claves de la GitHub App se filtran al ponerla en marcha                      | Van de GitHub a Cloudflare sin pasar por disco, argumentos ni errores; la clave privada se descarta (ADR 0038)          | `platform.test.ts`                 |
 | T60 | S      | Una web ajena cuela su propia App en la plataforma                               | `state` aleatorio, de un solo uso y de una hora                                                                         | `platform.test.ts`                 |
 
+### 5.17 El equipo de agentes en directo (frontera 10, ADR 0045)
+
+| ID  | STRIDE | Amenaza                                                                         | Mitigación                                                                                                          | Verificación                                  |
+| --- | ------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| T62 | I      | Lo que se le pide al agente, el código, las órdenes o las rutas acaban en Myzum | Se recorta en el equipo de su dueño, campo a campo, y el servidor rechaza cualquier campo o valor fuera de la lista | Canarios en `equipo.test.ts` y `crew.test.ts` |
+| T63 | S      | Alguien se hace pasar por el equipo de otro                                     | Llave de 256 bits por edificio; solo se guarda su SHA-256; se anula al momento                                      | `crew.test.ts`                                |
+| T64 | I      | Quien no debe ve en qué trabaja el equipo                                       | Solo en el modo completo; ni la página pública ni el modo seguro dicen que exista                                   | `crew.test.ts`, `journey.e2e.ts`              |
+| T65 | D      | Un equipo que avisa sin parar gasta la cuota gratuita                           | Un aviso cada 10 s por encargo, límite por red y minuto, y 4.000 al día por página                                  | `crew.test.ts`, `equipo.test.ts`              |
+| T66 | E      | El hook que viene en el repo hace algo en el equipo de quien lo abre            | No tiene dependencias, no ejecuta nada de lo que recibe y sin haber conectado antes no manda nada                   | `equipo.test.ts`                              |
+
 ## 6. Riesgos residuales aceptados
 
 1. **Modo seguro, ritmo agregado.** Las ventanas con jitter ocultan la hora exacta, pero no
@@ -239,6 +250,9 @@ clave: todo llega por webhooks firmados. La actividad se obtiene de
    Cloudflare (ADR 0033, 0038).
 9. **En el sitio personal, el HTML dice qué páginas existen.** Son todas del mismo dueño y todas
    públicas (ADR 0027).
+
+10. **Se sabe cuándo trabaja el equipo de agentes,** al minuto, y quien lo sabe es quien tiene un código con detalle. El
+    título de cada encargo, si se activa, lo escribe un agente: puede decir de más (ADR 0045).
 
 ## 7. Cuándo revisar este documento
 

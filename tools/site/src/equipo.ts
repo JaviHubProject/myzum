@@ -165,9 +165,13 @@ function write(file: string, value: unknown): void {
 
 /** La llave de la carpeta en la que se trabaja, o de la que la contiene más de cerca. */
 export function linkFor(cwd: string, links: Record<string, Link>): Link | null {
-  const here = resolve(cwd);
+  // En Windows, `c:\\x` y `C:\\X` son la misma carpeta.
+  const fold = (path: string) => (process.platform === 'win32' ? path.toLowerCase() : path);
+  const here = fold(resolve(cwd));
+  const under = (dir: string) =>
+    here === dir || here.startsWith(dir.endsWith(sep) ? dir : dir + sep);
   const [best] = Object.keys(links)
-    .filter((dir) => here === dir || here.startsWith(dir.endsWith(sep) ? dir : dir + sep))
+    .filter((dir) => under(fold(dir)))
     .sort((a, b) => b.length - a.length);
   return best === undefined ? null : (links[best] ?? null);
 }
