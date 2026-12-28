@@ -1,6 +1,6 @@
 # Plan de M7b: tu equipo de agentes, en directo dentro de la oficina
 
-- **Estado:** pendiente del visto bueno del Director (gate 1).
+- **Estado:** aprobado por el Director el 2026-12-28, en el chat (gate 1).
 - **Pedido por:** el Director, 2026-12-28.
 - **Se verá así:** lanzas un encargo en Claude Code y, en la oficina de ese proyecto, el personaje del subagente va
   a su mesa y dice qué hace. Si se atasca, se le ve.
