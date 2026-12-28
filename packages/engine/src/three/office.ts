@@ -253,8 +253,11 @@ export function buildOffice(
     const { kind } = p;
     if (kind in lamps) lamps[kind as MachineKind](p, x, z);
     else {
-      const [w, d] = [p.size.w * CELL, p.size.d * CELL];
-      FIXTURES[kind as FixtureKind](b, { x, z, w, d, rot: (p.rot * Math.PI) / 2 });
+      // Se dibuja mirando al frente y se gira entero: su huella ya viene girada.
+      const [w, d] = p.rot % 2 ? [p.size.d, p.size.w] : [p.size.w, p.size.d];
+      b.within(x, z, (p.rot * Math.PI) / 2, () => {
+        FIXTURES[kind as FixtureKind](b, { x: 0, z: 0, w: w * CELL, d: d * CELL });
+      });
     }
   }
 

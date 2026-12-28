@@ -304,6 +304,34 @@ describe('visita', () => {
     expect(saved[1]?.body.visitors.defaultMode).toBe('sim');
   });
 
+  it('el editor coloca, mueve, gira y quita muebles, sin dejar cerrar el paso', async () => {
+    const { page, saved } = await editor();
+    await page.click('.buildings .open >> nth=0');
+    await page.click('.tabs >> text=Oficina');
+    await page.locator('.fold summary', { hasText: /^Backend/ }).click();
+    await page.click('.fold[open] >> text=Colocar los muebles');
+    const cell = (x: number, z: number) =>
+      page.locator(`.cell[aria-label^="Columna ${x}, fila ${z}"]`).click();
+    await page.locator('.piece', { hasText: /^Alfombra$/ }).click();
+    await page.click('.edit-panel .row >> text=Quitar');
+    expect(await page.locator('.piece', { hasText: /^Alfombra$/ }).count()).toBe(0);
+    // Delante de una puerta no se puede.
+    await page.locator('.choice', { hasText: /^Planta$/ }).click();
+    await cell(1, 3);
+    expect(await text(page, '.edit-panel .wrong')).toContain('cerraría el paso');
+    await page.click('.options >> text=Acuario');
+    await cell(1, 5);
+    await cell(3, 5);
+    await page.click('.edit-panel .row >> text=Girar');
+    await page.click('.edit-panel .row >> text=Girar');
+    await page.click('.edit-top .save');
+    await page.waitForSelector('.edit-status >> text=Todo guardado');
+    const sent = parsePageConfig(saved[0]?.body);
+    const room = sent.data?.projects[0]?.rooms?.find((r) => r.kind === 'backend');
+    expect(room?.items?.map((i) => i.kind)).toEqual(['desk', 'laptop', 'plant', 'aquarium']);
+    expect(room?.items?.at(-1)).toEqual({ kind: 'aquarium', x: 2, z: 4, rot: 2 });
+  });
+
   it('el editor lleva al campo que falla, y deshacer vuelve atrás', async () => {
     const { page, reply } = await editor();
     await page.click('.tabs >> text=Ciudad');

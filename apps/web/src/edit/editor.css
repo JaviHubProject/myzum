@@ -685,3 +685,73 @@
   border-radius: 0.4rem;
   background: #fff;
 }
+
+/* El plano de una sala: cada celda es un botón, y los muebles van encima. */
+.floor {
+  display: grid;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 0.6rem;
+  background: #ffffff1f;
+}
+
+.edit-panel .floor button {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0.25rem;
+}
+
+.floor .cell {
+  aspect-ratio: 1;
+  border: 0;
+  background: #ffffff14;
+}
+
+.floor .door {
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.floor .cell:hover,
+.floor .cell:focus-visible {
+  background: #ffffff3d;
+}
+
+.floor .piece {
+  z-index: 1;
+  overflow: hidden;
+  border: 1px solid #ffffff40;
+  color: #14101d;
+  font-size: 0.7rem;
+  line-height: 1.05;
+}
+
+.floor .piece span {
+  display: block;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.floor .flat {
+  z-index: 0;
+  opacity: 0.55;
+}
+
+.floor .work {
+  background: #a9c8ff;
+}
+
+.floor .rest {
+  background: #ffd0a6;
+}
+
+.floor .decor {
+  background: #b4e6bd;
+}
+
+.floor .piece[aria-pressed='true'] {
+  z-index: 2;
+  opacity: 1;
+  background: var(--accent);
+  outline: 2px solid #fff;
+}

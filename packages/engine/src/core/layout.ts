@@ -1,4 +1,5 @@
-import type { AgentLook, AgentRole, LocalizedText, RoomKind } from '@myzum/shared';
+import type { AgentLook, AgentRole, LocalizedText, RoomItem, RoomKind } from '@myzum/shared';
+import { checkItems, entriesOf, stand, walkable } from './furniture.ts';
 import type { CellRect } from './grid.ts';
 import { buildGrid, freeCells, isCommon } from './preset.ts';
 import type { AgentDef, FurnitureDef, PresetDef, RoomDef, SeatDef } from './preset.ts';
@@ -8,6 +9,8 @@ export interface OfficeRoom {
   id: string;
   kind: RoomKind;
   name: LocalizedText;
+  /** Muebles colocados a mano. Si faltan, los de la muestra. */
+  items?: readonly RoomItem[] | undefined;
   agents: readonly {
     id: string;
     name: string;
@@ -155,6 +158,7 @@ function split(
 
 /** Lleva los muebles de la muestra a su sala. Lo que estaba en una esquina sigue en la esquina. */
 function furnish(plan: PresetDef, from: PresetDef, { room, model, rect }: Placed): void {
+  if (room.items) return arrange(plan, room, rect);
   const base = model.rect;
   // En una sala doble, lo del lado derecho es un conjunto (mesa y bancos) y se mueve junto.
   const right = base.w - (base.w > SIDE ? 3 : 1);
@@ -183,6 +187,43 @@ function furnish(plan: PresetDef, from: PresetDef, { room, model, rect }: Placed
   }
   const makesCoffee = from.coffeeSpots.filter((c) => inside(c, base));
   plan.coffeeSpots.push(...makesCoffee.map((c) => move(c)));
+}
+
+/** Los muebles colocados a mano. El que no quepa, con la planta de ahora, no se dibuja. */
+function arrange(plan: PresetDef, room: OfficeRoom, rect: CellRect): void {
+  const items = room.items ?? [];
+  const refused = checkItems(rect, plan.doors, items);
+  let desks = 0;
+  const coffees: { i: number; j: number }[] = [];
+  items.forEach((item, n) => {
+    if (refused[n] !== null) return;
+    const { parts, seat: chair, rest, coffee } = stand(item, rect);
+    for (const { model, fixture, at, size, rot, soft, onTop, offset } of parts) {
+      const common = { room: room.id, at, size, rot };
+      if (model) {
+        const extra = { ...(onTop && { onTop }), ...(offset && { offset }) };
+        plan.furniture.push({ ...common, model, blocks: !soft && !onTop, ...extra });
+      } else if (fixture) {
+        plan.procedural.push({ ...common, kind: fixture, ...(soft && { soft }) });
+      }
+    }
+    if (chair) plan.seats.push({ id: `${room.id}-${++desks}`, room: room.id, ...chair });
+    rest.forEach((s, k) =>
+      plan.lounge.push({ id: `${room.id}-rest-${n}-${k}`, room: room.id, ...s }),
+    );
+    coffees.push(...coffee.filter((c) => inside(c, rect)));
+  });
+  const cells = freeCells(buildGrid(plan), rect);
+  const free = new Set(cells.map((c) => `${c.i},${c.j}`));
+  const solid = new Set<string>();
+  for (let i = rect.x; i < rect.x + rect.w; i++) {
+    for (let j = rect.z; j < rect.z + rect.d; j++)
+      if (!free.has(`${i},${j}`)) solid.add(`${i},${j}`);
+  }
+  const reached = walkable(rect, entriesOf(rect, plan.doors), solid);
+  const isReached = (c: { i: number; j: number }) => reached.has(`${c.i},${c.j}`);
+  (plan.sealed ??= []).push(...cells.filter((c) => !isReached(c)));
+  plan.coffeeSpots.push(...coffees.filter(isReached));
 }
 
 const inside = (c: { i: number; j: number }, r: CellRect) =>

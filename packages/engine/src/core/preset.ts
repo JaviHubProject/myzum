@@ -40,7 +40,19 @@ export interface FurnitureDef {
 export type MachineKind = 'rack' | 'belt' | 'vault' | 'beacon';
 /** Muebles hechos por código: los del comedor y la recepción. */
 export type FixtureKind =
-  'round' | 'table' | 'chair' | 'bench' | 'vending' | 'green' | 'palm' | 'rug' | 'counter';
+  | 'round'
+  | 'table'
+  | 'chair'
+  | 'bench'
+  | 'vending'
+  | 'green'
+  | 'palm'
+  | 'rug'
+  | 'counter'
+  | 'board'
+  | 'arcade'
+  | 'pingpong'
+  | 'aquarium';
 export type ProceduralKind = MachineKind | FixtureKind;
 
 export interface ProceduralDef {
@@ -83,6 +95,8 @@ export interface PresetDef {
   seats: SeatDef[];
   /** Donde se sienta quien no está trabajando: el comedor y la espera de la recepción. */
   lounge: SeatDef[];
+  /** Rincones que han quedado encerrados entre muebles: nadie pasa por ahí. */
+  sealed?: Cell[];
   /** Celdas delante de la cafetera. */
   coffeeSpots: Cell[];
   /** Por dónde entran los visitantes a la recepción. */
@@ -110,6 +124,7 @@ export function buildGrid(preset: PresetDef): Grid {
     if (p.soft) continue;
     grid.blockRect({ x: p.at.i, z: p.at.j, w: p.size.w, d: p.size.d });
   }
+  for (const { i, j } of preset.sealed ?? []) grid.setBlocked(i, j);
   return grid;
 }
 
