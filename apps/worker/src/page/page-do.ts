@@ -1,5 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
+import { CREW_QUIET_MS } from '@myzum/shared';
 import type {
+  CrewBeat,
   CvSheet,
   Invite,
   LiveState,
@@ -12,6 +14,7 @@ import type {
 import type { Env } from '../app.ts';
 import { parseConfigInput, validateConfig } from './config-input.ts';
 import type { ConfigInputError, ConfigIssue } from './config-input.ts';
+import { Crew } from './crew.ts';
 import { CvStore } from './cv-store.ts';
 import { History, SAFE_MAX_MS, SAFE_MIN_MS, SAFE_SPREAD } from './history.ts';
 import { Invites } from './invites.ts';
@@ -46,6 +49,7 @@ export class PageDO extends DurableObject<Env> {
   readonly #cv = new CvStore(this.ctx.storage.sql);
   readonly #invites = new Invites(this.ctx.storage.sql);
   readonly #live = new Live(this.ctx);
+  readonly #crew = new Crew(this.ctx.storage.kv);
 
   /**
    * El esquema se crea en la primera escritura, no al arrancar: una visita a una página
@@ -189,6 +193,27 @@ export class PageDO extends DurableObject<Env> {
     if (alarm === null || alarm > safeAt) await this.ctx.storage.setAlarm(safeAt);
   }
 
+  /** Un agente del equipo de su dueño cuenta qué hace (ADR 0045). Falso si nadie tiene ese puesto. */
+  async hearCrew(projectId: string, beat: CrewBeat): Promise<boolean> {
+    const config = this.readConfig();
+    if (!config || this.retired()) return false;
+    const now = Date.now();
+    const member = this.#crew.hear(config, projectId, beat, now);
+    if (!member) return member !== null;
+    this.#live.tellCrew([member], now);
+    // Diez minutos son diez minutos: si ya no llega nada más, hay que borrarlo (ADR 0045).
+    const gone = now + CREW_QUIET_MS;
+    const alarm = await this.ctx.storage.getAlarm();
+    if (alarm === null) await this.ctx.storage.setAlarm(gone);
+    return true;
+  }
+
+  /** Se ha anulado una llave de ese edificio: lo que contó se va con ella. */
+  forgetCrew(projectId: string): Promise<void> {
+    this.#crew.forget(projectId);
+    return Promise.resolve();
+  }
+
   forgetRepos(ids: readonly number[]): Promise<void> {
     this.#history.forget(ids, Date.now());
     return Promise.resolve();
@@ -202,15 +227,16 @@ export class PageDO extends DurableObject<Env> {
     const now = Date.now();
     this.#live.expire(now);
     this.#invites.purge(now);
+    const crewUntil = this.#crew.purge(now);
     const config = this.readConfig();
     if (config) {
       const since = this.ctx.storage.kv.get<number>(SAFE_SENT) ?? 0;
       this.#live.tell(this.#history.snapshot(config, 'safe', now, since).events, now);
       this.ctx.storage.kv.put(SAFE_SENT, now);
     }
-    if (this.#history.purge(now)) {
-      await this.ctx.storage.setAlarm(this.#history.nextSafe(now) ?? now + DAY_MS);
-    }
+    const next = this.#history.purge(now) ? (this.#history.nextSafe(now) ?? now + DAY_MS) : null;
+    const soonest = Math.min(next ?? Infinity, crewUntil ?? Infinity);
+    if (soonest !== Infinity) await this.ctx.storage.setAlarm(soonest);
   }
 
   /** Crea un código. Aquí solo llega su SHA-256 (ADR 0004). `null` si ya hay demasiados. */
@@ -251,6 +277,7 @@ export class PageDO extends DurableObject<Env> {
     return Promise.resolve({
       until: invite.expiresAt,
       now: this.#history.snapshot(config, invite.mode, now),
+      ...(invite.mode === 'full' && { crew: this.#crew.seen(config, now) }),
     });
   }
 
@@ -262,7 +289,8 @@ export class PageDO extends DurableObject<Env> {
     const invite = this.#invites.find(request.headers.get(HASH_HEADER) ?? '', now);
     if (!invite) return new Response(null, { status: 403 });
     const { events } = this.#history.snapshot(config, invite.mode, now);
-    return this.#live.open(invite, events, now) ?? new Response(null, { status: 429 });
+    const crew = invite.mode === 'full' ? this.#crew.seen(config, now) : [];
+    return this.#live.open(invite, events, crew, now) ?? new Response(null, { status: 429 });
   }
 
   override webSocketMessage(ws: WebSocket): void {

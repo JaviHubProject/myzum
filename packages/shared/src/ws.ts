@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { crewMember } from './crew.ts';
 import { githubLogin } from './ids.ts';
 import { visitorMode } from './modes.ts';
 import type { VisitorMode } from './modes.ts';
@@ -57,6 +58,8 @@ const degrade = z.strictObject({
   retryAfterSec: z.number().int().min(10).max(3600),
 });
 const fullEventMsg = z.strictObject({ type: z.literal('event'), event: fullVisitorEvent });
+/** Un agente de IA de su dueño (ADR 0045). Solo existe en el modo completo: en el seguro delataría la hora. */
+const crewMsg = z.strictObject({ type: z.literal('crew'), member: crewMember });
 const safeEventMsg = z.strictObject({ type: z.literal('event'), event: safeVisitorEvent });
 
 const common = [
@@ -74,7 +77,7 @@ const common = [
  * existe el tipo `event` (ADR 0005).
  */
 export const serverMessageFor = {
-  full: z.discriminatedUnion('type', [...common, fullEventMsg]),
+  full: z.discriminatedUnion('type', [...common, fullEventMsg, crewMsg]),
   safe: z.discriminatedUnion('type', [...common, safeEventMsg]),
   sim: z.discriminatedUnion('type', [...common]),
 } as const satisfies Record<VisitorMode, z.ZodType>;

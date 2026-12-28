@@ -87,6 +87,10 @@ export const agentOverride = z.strictObject({
   look: agentLook.optional(),
   /** Sala donde tiene su puesto. */
   room: localId,
+  /**
+   * Agente de IA de verdad al que representa (ADR 0045): el nombre de su puesto. Solo lo ve su dueño.
+   */
+  crew: localId.optional(),
 });
 
 /**

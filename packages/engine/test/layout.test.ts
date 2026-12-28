@@ -1,5 +1,5 @@
 import type { AgentRole, RoomKind } from '@myzum/shared';
-import { ROOM_KINDS } from '@myzum/shared';
+import { LIMITS, ROOM_KINDS } from '@myzum/shared';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { createAgent, stepAgent } from '../src/core/agent.ts';
@@ -76,13 +76,17 @@ describe('layoutOffice', () => {
     );
     fc.assert(
       fc.property(rooms, (list) => {
-        const all = list.map((r) =>
-          room(
+        // Como mucho, los que admite una oficina: aunque les toque a todos la misma sala, caben.
+        let left: number = LIMITS.agentsPerOffice;
+        const all = list.map((r) => {
+          const length = Math.min(r.staff, left);
+          left -= length;
+          return room(
             r.id,
             r.kind,
-            Array.from({ length: r.staff }, (_, i) => [`${r.id}${i}`, 'data']),
-          ),
-        );
+            Array.from({ length }, (_, i) => [`${r.id}${i}`, 'data']),
+          );
+        });
         const p = layout(all);
         const grid = buildGrid(p);
         expect([p.size.w % 2, p.size.h % 2]).toEqual([0, 0]);
@@ -115,6 +119,22 @@ describe('layoutOffice', () => {
         for (const r of p.rooms) go(freeCells(grid, r.rect)[0]!);
       }),
     );
+  });
+
+  it('la oficina llena cabe en una sola sala, sea del tipo que sea', () => {
+    const all = Array.from({ length: LIMITS.agentsPerOffice }, (_, i): [string, AgentRole] => [
+      `a${i}`,
+      'data',
+    ]);
+    for (const kind of ROOM_KINDS) {
+      for (const p of [
+        layout([room('x', kind, [...all])]),
+        layout([room('x', kind, []), room('z', 'reception', [...all])]),
+      ]) {
+        expect(p.agents, kind).toHaveLength(LIMITS.agentsPerOffice);
+        expect(new Set(p.agents.map((a) => a.seat)).size, kind).toBe(p.agents.length);
+      }
+    }
   });
 
   it('los agentes pasean por una oficina de una sola sala sin atascarse', () => {

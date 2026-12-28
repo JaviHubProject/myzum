@@ -1,6 +1,6 @@
 import type { Vector3 } from 'three';
-import { assign, createAgent, release, stepAgent } from '../core/agent.ts';
-import type { Agent, World } from '../core/agent.ts';
+import { assign, createAgent, PRIORITY, release, stepAgent } from '../core/agent.ts';
+import type { Agent, Task, World } from '../core/agent.ts';
 import type { OfficeLayout } from '../core/layout.ts';
 import { buildGrid, peopleOf } from '../core/preset.ts';
 import { react } from '../core/reactions.ts';
@@ -19,6 +19,11 @@ export interface Theme {
 /** Lo que mide de lado la azotea donde se monta una oficina, en celdas. */
 const DECK_SIDE = 20;
 
+const work = (agent: Agent): Task => ({
+  target: agent.seat.at,
+  activity: { kind: 'sit', seconds: 600 },
+});
+
 /** Una oficina viva: la escena, sus agentes y la simulación que los mueve. */
 export class LiveOffice {
   readonly model: OfficeModel;
@@ -28,6 +33,8 @@ export class LiveOffice {
   readonly #half: { x: number; z: number };
   /** Una planta grande se encoge hasta caber, y una pequeña crece un poco. */
   readonly #scale: number;
+  /** Quien representa a un agente de IA que está trabajando ahora (ADR 0045). */
+  readonly #hired = new Set<string>();
   #time = 0;
 
   constructor(layout: OfficeLayout, kit: Kit, theme: Theme, seed: number) {
@@ -49,6 +56,8 @@ export class LiveOffice {
     for (const effect of effects) this.model.apply(effect);
     let lead: string | null = null;
     for (const order of orders) {
+      // A quien está con un encargo de verdad no se le interrumpe.
+      if (this.#hired.has(order.agentId)) continue;
       const agent = this.agents.find((a) => a.def.id === order.agentId);
       if (agent && assign(agent, order.tasks, order.priority)) lead ??= agent.def.id;
     }
@@ -57,11 +66,27 @@ export class LiveOffice {
 
   /** Vuelve al reposo: sin alarmas, sin builds en marcha y cada uno a su sitio. */
   calm(live: boolean): void {
+    this.#hired.clear();
     for (const agent of this.agents) release(agent);
     this.model.live(live);
     this.model.apply({ type: 'alarm', on: false });
     this.model.apply({ type: 'belt', running: false });
     this.model.apply({ type: 'racks', state: 'ok' });
+  }
+
+  /** Un agente de IA de verdad: mientras trabaja está en su mesa, y al acabar queda libre. */
+  hire(id: string, busy: boolean, glad: boolean): void {
+    const agent = this.agents.find((a) => a.def.id === id);
+    if (!agent) return;
+    const was = this.#hired.has(id);
+    if (busy) {
+      this.#hired.add(id);
+      if (!was) assign(agent, [work(agent)], PRIORITY.urgent);
+    } else if (was) {
+      this.#hired.delete(id);
+      const mood = { kind: 'emote', mood: glad ? 'yes' : 'no', seconds: 2.5 } as const;
+      assign(agent, [{ activity: mood }], PRIORITY.urgent);
+    }
   }
 
   /** Sin animaciones: deja la escena ya en su estado final. */
@@ -73,6 +98,11 @@ export class LiveOffice {
     this.#time += dt;
     for (const a of this.#actors) {
       stepAgent(a.agent, dt, this.#world);
+      const { agent } = a;
+      // Su encargo puede durar más que un turno: sigue en la mesa hasta que se diga otra cosa.
+      if (agent.priority === PRIORITY.routine && this.#hired.has(agent.def.id)) {
+        assign(agent, [work(agent)], PRIORITY.urgent);
+      }
       a.update(dt, this.#time);
     }
     this.model.tick(this.#time, dt);

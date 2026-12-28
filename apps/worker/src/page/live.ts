@@ -7,7 +7,7 @@ import {
   PROTOCOL_VERSION,
   serverMessageFor,
 } from '@myzum/shared';
-import type { Invite, InviteMode, ServerMessage, VisitorEvent } from '@myzum/shared';
+import type { CrewMember, Invite, InviteMode, ServerMessage, VisitorEvent } from '@myzum/shared';
 
 /** Conexiones a la vez por página y por código: un código filtrado no puede dejar fuera al resto. */
 export const MAX_SOCKETS = 60;
@@ -32,7 +32,12 @@ export class Live {
   }
 
   /** `null` si no caben más. */
-  open(invite: Invite, seen: readonly VisitorEvent[], now: number): Response | null {
+  open(
+    invite: Invite,
+    seen: readonly VisitorEvent[],
+    crew: readonly CrewMember[],
+    now: number,
+  ): Response | null {
     this.expire(now);
     // Solo cuentan las abiertas: a quien no contesta al cierre no se le guarda el sitio.
     const count = (tag?: string) =>
@@ -51,6 +56,7 @@ export class Live {
       receptionEnabled: false,
     });
     for (const event of seen) send(server, mode, { type: 'event', event } as ServerMessage);
+    for (const member of crew) send(server, mode, { type: 'crew', member });
     return new Response(null, {
       status: 101,
       webSocket: client,
@@ -72,6 +78,15 @@ export class Live {
           send(ws, seat.mode, { type: 'event', event } as ServerMessage);
         }
       }
+    }
+  }
+
+  /** El equipo de agentes. En el modo seguro no: la hora exacta diría cuándo trabaja su dueño (T10). */
+  tellCrew(members: readonly CrewMember[], now: number): void {
+    for (const ws of this.#ctx.getWebSockets()) {
+      const seat = seatOf(ws);
+      if (seat?.mode !== 'full' || seat.until <= now) continue;
+      for (const member of members) send(ws, 'full', { type: 'crew', member });
     }
   }
 

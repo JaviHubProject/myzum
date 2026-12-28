@@ -3,6 +3,7 @@ import './zod-setup.ts';
 
 export * from './config/migrate.ts';
 export * from './config/v1.ts';
+export * from './crew.ts';
 export * from './cv.ts';
 export * from './events.ts';
 export * from './flat-pdf.ts';

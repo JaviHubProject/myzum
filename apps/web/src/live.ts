@@ -1,4 +1,4 @@
-import type { LiveState, VisitorEvent } from '@myzum/shared';
+import type { CrewMember, LiveState, VisitorEvent } from '@myzum/shared';
 
 /**
  * Copias de `@myzum/shared` (invite.ts), que no se importa para no traerse zod al navegador. Un test
@@ -65,6 +65,8 @@ export interface LiveOptions {
   /** Cuánto detalle da este código. */
   onMode: (mode: LiveState['now']['mode']) => void;
   onEvent: (event: VisitorEvent) => void;
+  /** Un agente de IA de su dueño cuenta qué hace (ADR 0045). */
+  onCrew: (member: CrewMember) => void;
   onState: (state: LinkState) => void;
 }
 
@@ -95,6 +97,7 @@ export class LiveLink {
     this.#until = answer.state.until;
     this.#o.onMode(answer.state.now.mode);
     for (const event of answer.state.now.events) this.#o.onEvent(event);
+    for (const member of answer.state.crew ?? []) this.#o.onCrew(member);
     this.#open();
   }
 
@@ -132,11 +135,16 @@ export class LiveLink {
     socket.addEventListener('message', (e) => {
       this.#heard = true;
       if (typeof e.data !== 'string' || e.data === LIVE.pong) return;
-      const message = JSON.parse(e.data) as { type: string; event?: VisitorEvent };
+      const message = JSON.parse(e.data) as {
+        type: string;
+        event?: VisitorEvent;
+        member?: CrewMember;
+      };
       if (message.type === 'hello') {
         this.#wait = FIRST_WAIT_MS;
         this.#o.onState('live');
       } else if (message.type === 'event' && message.event) this.#o.onEvent(message.event);
+      else if (message.type === 'crew' && message.member) this.#o.onCrew(message.member);
     });
     socket.addEventListener('close', (e) => {
       if (this.#closed || this.#socket !== socket) return;

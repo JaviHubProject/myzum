@@ -1,5 +1,5 @@
 import { CLOSE_NOT_VALID, INVITE_DAYS, inviteCode, LIVE_PROTOCOL, PING, PONG } from '@myzum/shared';
-import type { VisitorEvent } from '@myzum/shared';
+import type { CrewMember, VisitorEvent } from '@myzum/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Activity } from '../src/activity.ts';
 import { DAYS } from '../src/edit/guests.ts';
@@ -122,12 +122,14 @@ describe('la conexión', () => {
   const asked: { url: string; body: string }[] = [];
   const states: LinkState[] = [];
   const events: VisitorEvent[] = [];
+  const crew: CrewMember[] = [];
   const connect = async () => {
     const link = new LiveLink({
       slug: 'ada',
       code: CODE,
       onMode: () => undefined,
       onEvent: (e) => events.push(e),
+      onCrew: (m) => crew.push(m),
       onState: (s) => states.push(s),
     });
     await link.start();

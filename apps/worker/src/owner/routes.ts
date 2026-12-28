@@ -8,6 +8,7 @@ import { githubApp, ownerOf, SESSION_CLEAR, sessionOf } from '../auth/routes.ts'
 import { SESSION_COOKIE } from '../auth/session.ts';
 import type { Session } from '../auth/session.ts';
 import { randomToken, sha256Hex } from '../auth/tokens.ts';
+import { tidyCrewKeys } from '../db/crew.ts';
 import { describePage } from '../db/neighbours.ts';
 import { keptPublicRepos, reposOf } from '../db/repos.ts';
 import {
@@ -190,6 +191,9 @@ async function save(c: Ctx, owner: Session, revision: number, config: Config): P
       });
     // Quien se quita de Explorar tiene que dejar de salir: un fallo suelto de la base no lo impide.
     await copy().catch(copy).catch(copy);
+    const page = await pageOfAccount(c.env.DB, owner.accountId);
+    const projects = config.projects.map((p) => p.id);
+    if (page) await tidyCrewKeys(c.env.DB, page.id, projects).catch(() => undefined);
   }
   return res;
 }

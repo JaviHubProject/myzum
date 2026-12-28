@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import type { Page } from 'playwright-core';
 import { describe, expect, inject, it } from 'vitest';
 import { text, visit } from './browser.ts';
@@ -241,6 +241,62 @@ describe('una persona nueva', () => {
     await grace.click('text=Ver mi ciudad en directo');
     await grace.waitForSelector('.note.real >> text=lo que pasa de verdad');
     expect(new URL(grace.url()).hash).toBe('');
+  });
+
+  it('conecta a su equipo de agentes y se les ve trabajar, solo a quien tiene un código', async () => {
+    const key = randomBytes(32).toString('base64url');
+    const beat = (over: object) =>
+      fetch(`${ORIGIN}/api/equipo`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          ...{
+            page: 'ciudad-grace',
+            post: 'qa',
+            run: 'encargo-0001',
+            doing: 'running',
+            state: 'working',
+          },
+          ...over,
+        }),
+      }).then((r) => r.status);
+    const grace = await signIn(51, 'grace');
+    await grace.click('text=Editar mi ciudad');
+    await grace.click('.buildings .open >> nth=0');
+    await grace.click('.tabs >> text=Oficina');
+    await grace.click('text=Poner a mi equipo en la oficina');
+    await saved(grace);
+    await grace.getByLabel('Huella de tu equipo').fill('no es una huella');
+    await grace.click('.edit-panel >> text="Conectar"');
+    await grace.waitForSelector('.edit-status >> text=no es una huella');
+    const print = createHash('sha256').update(key).digest('hex');
+    await grace.getByLabel('Huella de tu equipo').fill(print);
+    expect(await beat({})).toBe(403);
+    await grace.click('.edit-panel >> text="Conectar"');
+    await grace.waitForSelector('.guests >> text=Equipo conectado');
+    expect(await beat({})).toBe(204);
+
+    // Al entrar ya se ve lo que está haciendo, y lo siguiente llega solo.
+    await grace.click('.edit-panel .back');
+    await grace.click('.tabs >> text=Invitados');
+    await grace.click('text=Ver mi ciudad en directo');
+    await grace.waitForSelector('.city.ready');
+    await grace.click('.enter');
+    await grace.waitForSelector('.office.ready');
+    await grace.waitForSelector('.crew-now >> text=Ejecutando y probando');
+    expect(await beat({ doing: 'writing', state: 'trouble' })).toBe(204);
+    await grace.waitForSelector('.crew-now .is-trouble >> text=Atascado');
+    await grace.waitForSelector('.tag.stuck >> text=Atascado');
+    expect(await beat({ state: 'done' })).toBe(204);
+    await grace.waitForSelector('.crew-now .is-done');
+
+    // Quien no tiene código no se entera ni de que existe.
+    expect(await beat({ doing: 'writing' })).toBe(204);
+    const anyone = await visit(`${ORIGIN}/p/ciudad-grace`);
+    await anyone.waitForSelector('.city.ready');
+    await anyone.click('.enter');
+    await anyone.waitForSelector('.office.ready');
+    expect(await anyone.locator('.crew-now li, .tag.hired, .tag.stuck').count()).toBe(0);
   });
 
   it('sale en Explorar si quiere, se guarda como favorita y se puede denunciar y retirar', async () => {

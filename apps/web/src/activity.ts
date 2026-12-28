@@ -1,6 +1,6 @@
 import { signalFromVisitorEvent } from '@myzum/engine';
 import type { OfficeSignal, SignalCategory, SignalOutcome } from '@myzum/engine';
-import type { MyzumEvent, VisitorEvent } from '@myzum/shared';
+import type { CrewMember, MyzumEvent, VisitorEvent } from '@myzum/shared';
 import { Simulator } from '@myzum/simulator';
 import type { Scenario } from '@myzum/simulator';
 
@@ -15,6 +15,8 @@ export interface Entry {
 /** `null`: ese proyecto empieza de cero y lo que tuviera a medias ya no cuenta. */
 type Listener = (projectId: string, signal: OfficeSignal | null) => void;
 
+/** Copia de `CREW_QUIET_MS` (`@myzum/shared`), que no se importa para no traerse zod. */
+export const CREW_QUIET_MS = 10 * 60 * 1000;
 const KEEP = 12;
 const EVERY_MS = 500;
 
@@ -42,8 +44,10 @@ function detailOf(e: VisitorEvent): string | undefined {
 export class Activity {
   readonly #projects: readonly string[];
   readonly #listeners = new Set<Listener>();
+  readonly #crewListeners = new Set<(member: CrewMember) => void>();
   readonly #log = new Map<string, Entry[]>();
   readonly #open = new Map<string, Set<SignalCategory>>();
+  readonly #crew = new Map<string, CrewMember>();
   #simulator: Simulator | null = null;
   #live = false;
   #timer: ReturnType<typeof setInterval> | undefined;
@@ -81,6 +85,28 @@ export class Activity {
     this.#tell(signal, event.at, detailOf(event));
   }
 
+  /** Un agente de IA de verdad cuenta qué hace. Lo atrasado, que llega al reconectar, no cuenta. */
+  meet(member: CrewMember): void {
+    if (!this.#live) return;
+    const key = `${member.projectId}/${member.agent}`;
+    if (member.at < (this.#crew.get(key)?.at ?? 0)) return;
+    this.#crew.set(key, member);
+    for (const listener of this.#crewListeners) listener(member);
+  }
+
+  /** El equipo de un proyecto, ahora: quien lleva mucho callado ya no está trabajando. */
+  crew(projectId: string, now = Date.now()): CrewMember[] {
+    return [...this.#crew.values()].filter(
+      (m) => m.projectId === projectId && now - m.at < CREW_QUIET_MS,
+    );
+  }
+
+  /** Avisa de cada noticia del equipo. Devuelve cómo dejar de escuchar. */
+  listenCrew(listener: (member: CrewMember) => void): () => void {
+    this.#crewListeners.add(listener);
+    return () => void this.#crewListeners.delete(listener);
+  }
+
   start(): void {
     if (this.#simulator) return;
     if (this.#live) {
@@ -103,6 +129,7 @@ export class Activity {
     this.#live = false;
     this.#log.clear();
     this.#open.clear();
+    this.#crew.clear();
   }
 
   /** Lo que quedase a medias en las oficinas ya no cuenta. */
