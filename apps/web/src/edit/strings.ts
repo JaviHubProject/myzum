@@ -5,6 +5,9 @@ import type {
   InviteMode,
   Locale,
   RoomKind,
+  TowerExtra,
+  TowerFacade,
+  TowerHeight,
   TowerShape,
 } from '@myzum/shared';
 
@@ -78,6 +81,11 @@ export interface EditStrings {
     privacy: string;
     loadFailed: string;
     repo: string;
+    fill: string;
+    fetch: string;
+    filled: string;
+    filledPrivate: string;
+    hidden: string;
     nothing: string;
     lost: string;
     isPrivate: string;
@@ -141,6 +149,13 @@ export interface EditStrings {
   look: {
     shape: string;
     shapes: Record<TowerShape, string>;
+    height: string;
+    heights: Record<TowerHeight | 'usual', string>;
+    facade: string;
+    facades: Record<TowerFacade | 'usual', string>;
+    extras: string;
+    extrasHint: (most: number) => string;
+    extraNames: Record<TowerExtra, string>;
     color: string;
     trim: string;
     reset: string;
@@ -323,6 +338,13 @@ const es: EditStrings = {
     privacy: 'Myzum no puede leer tu código: solo se entera de si algo ha ido bien o mal.',
     loadFailed: 'No se han podido cargar tus repositorios. Recarga la página.',
     repo: 'Repositorio',
+    fill: 'Rellenar con sus datos de GitHub',
+    fetch: 'Traer sus datos de GitHub',
+    filled: 'Rellenado con lo que cuenta GitHub. Cambia lo que quieras.',
+    filledPrivate:
+      'Rellenado. Este repositorio es privado: revisa la descripción y las tecnologías, que las verá cualquiera.',
+    hidden:
+      'El edificio queda oculto, por si aún cuenta algo de ese repositorio privado. Revísalo en Datos.',
     nothing: 'Ninguno',
     lost: 'Falta el permiso en GitHub',
     isPrivate: 'privado',
@@ -410,6 +432,34 @@ const es: EditStrings = {
       terrace: 'Terraza',
       sail: 'Vela',
       pineapple: 'Piña',
+      twist: 'Torsión',
+      drum: 'Tambor',
+      steps: 'Escalones',
+      clock: 'Reloj',
+      helipad: 'Helipuerto',
+      crystal: 'Cristal',
+      greenhouse: 'Invernadero',
+      stack: 'Bloques',
+    },
+    height: 'Altura',
+    heights: { low: 'Baja', usual: 'La de su forma', tall: 'Alta' },
+    facade: 'Ventanas',
+    facades: { usual: 'Las de su forma', grid: 'Cuadrícula', bands: 'Franjas', fins: 'Lamas' },
+    extras: 'Accesorios',
+    extrasHint: (most) => `Combina hasta ${most}. Valen para cualquier forma.`,
+    extraNames: {
+      garden: 'Jardín',
+      fountain: 'Fuente',
+      flags: 'Banderas',
+      cafe: 'Terraza de bar',
+      sign: 'Rótulo de neón',
+      screen: 'Pantalla gigante',
+      vines: 'Enredadera',
+      lights: 'Aristas de luz',
+      rings: 'Aros de luz',
+      solar: 'Placas solares',
+      balloon: 'Globo',
+      beams: 'Focos al cielo',
     },
     color: 'Fachada',
     trim: 'Remates',
@@ -633,6 +683,13 @@ const en: EditStrings = {
     privacy: 'Myzum cannot read your code: it only learns whether something went well or badly.',
     loadFailed: 'Your repositories could not be loaded. Reload the page.',
     repo: 'Repository',
+    fill: 'Fill in with its GitHub details',
+    fetch: 'Get its details from GitHub',
+    filled: 'Filled in with what GitHub says. Change anything you like.',
+    filledPrivate:
+      'Filled in. This repository is private: check the description and technologies, because anyone will see them.',
+    hidden:
+      'The building is now hidden, in case it still says something about that private repository. Check it in Details.',
     nothing: 'None',
     lost: 'One that is no longer connected',
     isPrivate: 'private',
@@ -720,6 +777,34 @@ const en: EditStrings = {
       terrace: 'Terrace',
       sail: 'Sail',
       pineapple: 'Pineapple',
+      twist: 'Twist',
+      drum: 'Drum',
+      steps: 'Steps',
+      clock: 'Clock',
+      helipad: 'Helipad',
+      crystal: 'Crystal',
+      greenhouse: 'Greenhouse',
+      stack: 'Blocks',
+    },
+    height: 'Height',
+    heights: { low: 'Low', usual: 'Its own', tall: 'Tall' },
+    facade: 'Windows',
+    facades: { usual: 'Its own', grid: 'Grid', bands: 'Bands', fins: 'Fins' },
+    extras: 'Extras',
+    extrasHint: (most) => `Mix up to ${most}. They suit any shape.`,
+    extraNames: {
+      garden: 'Garden',
+      fountain: 'Fountain',
+      flags: 'Flags',
+      cafe: 'Street café',
+      sign: 'Neon sign',
+      screen: 'Giant screen',
+      vines: 'Climbing plants',
+      lights: 'Lit edges',
+      rings: 'Rings of light',
+      solar: 'Solar panels',
+      balloon: 'Balloon',
+      beams: 'Searchlights',
     },
     color: 'Facade',
     trim: 'Trim',

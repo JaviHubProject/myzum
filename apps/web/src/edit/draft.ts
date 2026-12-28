@@ -6,8 +6,9 @@ import type {
   Project,
   PublicPage,
   PublicProject,
-  RepoDetails,
+  OwnedRepo,
   RepoFacts,
+  RepoSheet,
   RoomKind,
 } from '@myzum/shared';
 import { officeOf } from '../office.ts';
@@ -117,11 +118,59 @@ export const isBare = (project: Project, repoId: number): boolean =>
   project.summary.es === project.name &&
   project.sources.some((s) => s.connector === 'github' && s.repoId === repoId);
 
-/** Lo que cuenta GitHub de él, sin pisar lo que su dueño haya escrito mientras tanto. */
-export function furnish(project: Project, d: RepoDetails): void {
-  if (d.about && project.summary.es === project.name) project.summary = { es: d.about };
-  if (d.stack) project.stack ??= d.stack;
-  project.links ??= d.links;
+/** Lo que cuenta GitHub de él, sin pisar lo que su dueño haya escrito. `fresh`, el nombre de serie. */
+export function furnish(project: Project, d: RepoSheet, fresh = project.name): void {
+  if (d.about && ['', project.name, fresh].includes(project.summary.es.trim())) {
+    project.summary = { es: d.about };
+  }
+  if (d.stack && !project.stack?.length) project.stack = [...d.stack];
+  if (d.links.length) project.links ??= structuredClone(d.links);
+  if (d.rooms) suggest(project, d.rooms);
+}
+
+/** Lo mismo al asociar un repo a un edificio que ya estaba. Devuelve si ha puesto algo. */
+export function fill(project: Project, repo: OwnedRepo, fresh: string): boolean {
+  if (!repo.facts) return false;
+  const before = JSON.stringify(project);
+  const source = project.sources.find((x) => x.connector === 'github' && x.repoId === repo.id);
+  if (source?.connector === 'github' && repo.private && source.repoVisibility === 'public') {
+    // Era público y ya no: lo que se traiga de él no sale hasta que su dueño lo permita (T16).
+    [source.repoVisibility, source.privateOptIn] = ['private', false];
+  }
+  // El nombre de un repo privado no se enseña: el del edificio lo pone su dueño.
+  if (!repo.private && project.name === fresh) project.name = repo.name.slice(0, 60);
+  furnish(project, repo.facts, fresh);
+  return JSON.stringify(project) !== before;
+}
+
+/**
+ * Al separar un edificio de un repo privado, se va con él lo que se rellenó y nadie ha cambiado. Si no se
+ * sabe qué era, el edificio se oculta. Devuelve si se ha ocultado.
+ */
+export function detach(project: Project, facts: RepoSheet | undefined): boolean {
+  if (!facts) {
+    project.visibility = 'hidden';
+    return true;
+  }
+  if (project.summary.es === facts.about) project.summary = { es: project.name };
+  if (JSON.stringify(project.stack) === JSON.stringify(facts.stack))
+    put(project, 'stack', undefined);
+  return false;
+}
+
+/** Deja solo las salas que tienen sentido, si nadie ha tocado la oficina. */
+function suggest(project: Project, kinds: readonly RoomKind[]): void {
+  const factory = structuredClone(project);
+  delete factory.rooms;
+  delete factory.agents;
+  const usual = own(factory);
+  const same = (now: unknown, was: unknown) =>
+    now === undefined || JSON.stringify(now) === JSON.stringify(was);
+  if (!same(project.rooms, usual.rooms) || !same(project.agents, usual.agents)) return;
+  const rooms = usual.rooms.filter((x) => kinds.includes(x.kind));
+  if (rooms.length === usual.rooms.length || !rooms.some((x) => !isCommon(x.kind))) return;
+  project.rooms = rooms;
+  project.agents = usual.agents.filter((x) => rooms.some((room) => room.id === x.room));
 }
 
 /** Primera ciudad de quien aún no tiene. Sin nombre de proyecto, un solar vacío. */

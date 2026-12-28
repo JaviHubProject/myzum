@@ -41,7 +41,7 @@ const github = ((input: string, init: RequestInit = {}) => {
       : Promise.resolve(Response.json(gh.profile));
   }
   const { pathname } = new URL(input);
-  if (/^\/(?:users|repositories)\//.test(pathname)) {
+  if (/^\/(?:users|repositories|user\/installations)\b/.test(pathname)) {
     const found = gh.api[pathname];
     return Promise.resolve(
       found === undefined || typeof found === 'number'

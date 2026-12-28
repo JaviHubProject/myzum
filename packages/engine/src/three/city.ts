@@ -35,7 +35,8 @@ import { NEUTRAL } from './office.ts';
 import { plinth, Projector } from './projector.ts';
 import { Site } from './site.ts';
 import type { HoloPage } from './projector.ts';
-import { designOf, facadeTextures, flat, shade, shaft, tree } from './towers.ts';
+import { dress } from './extras.ts';
+import { designOf, facadeTextures, flat, growth, shade, shaft, tree } from './towers.ts';
 import type { Facade } from './towers.ts';
 
 /** Cota de la planta en la que está la oficina, y del agua. */
@@ -142,7 +143,7 @@ export interface Tower {
   crown: Group;
   lids: { mesh: Mesh; from: number; to: number }[];
   /** El remate de la azotea: lo último que se pone. */
-  hat: Mesh[];
+  hat: Object3D[];
   /** Portal y marquesina. */
   base: Mesh[];
   /** Mientras está en obras. */
@@ -316,7 +317,7 @@ export class City {
       const [was, now] = [designOf(before, i), designOf(looks, i)];
       const [a, b] = [before[i], looks[i]];
       const same = was.design === now.design && was.lap === now.lap;
-      if (same && a?.color === b?.color && a?.trim === b?.trim) return;
+      if (same && JSON.stringify(a ?? {}) === JSON.stringify(b ?? {})) return;
       // Sus texturas y el material de los adornos son de toda la ciudad: no se tiran.
       this.#clear(old.group);
       this.towers[i] = this.#tower(old.parcel, i, this.#options, createRng(11 + i));
@@ -328,7 +329,7 @@ export class City {
     const look = o.looks[index] ?? {};
     const trim = look.trim ?? o.accent;
     const tint = look.color ?? shade(design.tint, lap * 0.09);
-    const extra = lap === 0 ? 0 : ((lap * 5 + index * 3) % 7) - 3;
+    const extra = growth(design, look, lap, index);
     const sections = design.sections.map((s) => ({
       ...s,
       from: s.from && s.from + extra,
@@ -338,7 +339,7 @@ export class City {
     const last = sections[sections.length - 1];
     if (!first || !last) throw new Error('torre sin plantas');
     const height = last.to;
-    const [map, emissiveMap] = this.#facades[design.facade];
+    const [map, emissiveMap] = this.#facades[look.facade ?? design.facade];
     const cut = new Plane(new Vector3(0, -1, 0), height);
     const glow = new MeshStandardMaterial({
       map,
@@ -381,6 +382,8 @@ export class City {
     const lids = sections.map((s) => {
       const mesh = new Mesh(flat(s.outline), lidMaterial);
       mesh.receiveShadow = true;
+      // Arriba solo se ve la tapa del último tramo; al abrirla, la del tramo que toque.
+      mesh.visible = s === last;
       crown.add(mesh);
       return { mesh, from: s.from, to: s.to };
     });
@@ -397,6 +400,11 @@ export class City {
     const state = new MeshBasicMaterial({ color: LIGHTS.idle });
     const edge = new Mesh(strip, state);
     crown.add(edge);
+    const body = { sections, height, trim, tint, rng, cut, sunny: this.#sunny };
+    const extras = dress(look.extras ?? [], body, this.#solid);
+    for (const part of [extras.ground, extras.wall, extras.neon]) if (part) add(part);
+    if (extras.neon) extras.neon.castShadow = extras.neon.receiveShadow = false;
+    crown.add(extras.sky);
     crown.position.y = height;
     group.add(crown);
     this.group.add(group);
@@ -412,8 +420,8 @@ export class City {
       group,
       crown,
       lids,
-      hat: [roof, edge],
-      base: [portal, marquee],
+      hat: [roof, edge, extras.sky],
+      base: [portal, marquee, ...(extras.ground ? [extras.ground] : [])],
       site: null,
       deck,
       cut,

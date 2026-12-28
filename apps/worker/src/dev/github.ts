@@ -13,6 +13,23 @@ const REPOS = [
   { name: 'faro', description: null, language: 'Go' },
   { name: 'marea', description: 'Avisa de la marea.', language: 'Rust', fork: true },
 ];
+/** A quien se llama así se le encuentra la App ya instalada en un repo privado. */
+const CONNECTED = 'mia';
+function connected(url: string, who: string): unknown {
+  const [, id, login] = WHO.exec(who) ?? [];
+  const mine = login === CONNECTED ? [{ id: 9000, account: { id: Number(id) } }] : [];
+  if (/\/user\/installations\?/.test(url)) return { installations: mine };
+  if (!url.includes('/user/installations/9000/repositories')) return null;
+  const repo = {
+    ...REPOS[0],
+    id: 990_900,
+    name: 'taller-secreto',
+    private: true,
+    description: 'Ordena un taller.',
+    owner: { id: Number(id), login },
+  };
+  return { repositories: [repo] };
+}
 const people = new Map<string, string>();
 function publicRepo(url: string): unknown {
   const repo = (owner: number, login: string, i: number) => ({
@@ -47,7 +64,8 @@ export const devFetch: typeof fetch = async (input, init) => {
     if (id && login) people.set(login, id);
     return Response.json({ id: Number(id), login, type: 'User' });
   }
-  const found = publicRepo(url);
+  const who = headers.get('Authorization')?.split(' ')[1] ?? '';
+  const found = connected(url, who) ?? publicRepo(url);
   if (found) return Response.json(found);
   return new Response(null, { status: 204 });
 };

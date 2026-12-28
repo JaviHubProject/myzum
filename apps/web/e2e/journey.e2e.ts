@@ -4,12 +4,10 @@ import { describe, expect, inject, it } from 'vitest';
 import { text, visit } from './browser.ts';
 import { ORIGIN } from './server.ts';
 
-/** Entra como lo haría una persona: el botón, la vuelta de GitHub y la portada. */
-async function signIn(id: number, login: string): Promise<Page> {
-  const page = await visit(ORIGIN);
+/** GitHub no está: se apunta lo que se le manda y se vuelve con el código de esa persona. */
+async function through(page: Page, id: number, login: string, leave: () => Promise<unknown>) {
   let state = '';
-  // GitHub no está: se apunta lo que se le manda y se vuelve con el código de esa persona.
-  await page.route('**/auth/login', async (route) => {
+  await page.route('**/auth/login*', async (route) => {
     const res = await route.fetch({ maxRedirects: 0 });
     const to = new URL(res.headers()['location'] ?? '');
     state = to.searchParams.get('state') ?? '';
@@ -18,9 +16,15 @@ async function signIn(id: number, login: string): Promise<Page> {
       body: '',
     });
   });
-  await page.click('text=Entrar con GitHub');
+  await leave();
   await expect.poll(() => state).not.toBe('');
   await page.goto(`${ORIGIN}/auth/callback?code=soy-${id}-${login}&state=${state}`);
+}
+
+/** Entra como lo haría una persona: el botón, la vuelta de GitHub y la portada. */
+async function signIn(id: number, login: string): Promise<Page> {
+  const page = await visit(ORIGIN);
+  await through(page, id, login, () => page.click('text=Entrar con GitHub'));
   await page.waitForSelector(`.home >> text=Hola, ${login}`);
   return page;
 }
@@ -327,7 +331,9 @@ describe('una persona nueva', () => {
     });
     // GitHub deja su pestaña en Myzum: no enseña una ciudad vacía, manda a la de siempre.
     const back = await leo.context().newPage();
-    await back.goto(`${ORIGIN}/editar?installation_id=8&setup_action=install`);
+    await through(back, 54, 'leo', () =>
+      back.goto(`${ORIGIN}/editar?installation_id=8&setup_action=install`),
+    );
     await back.waitForSelector('text=GitHub ya está conectado');
     expect(new URL(back.url()).search).toBe('');
     await back.click('text=abrir el editor aquí');
@@ -347,6 +353,28 @@ describe('una persona nueva', () => {
     const page = await visit(`${ORIGIN}/p/ciudad-leo`);
     await page.click('.top .seg >> text=Texto');
     expect(await text(page, 'main')).toContain('Orienta a quien se pierde.');
+  });
+
+  it('asocia un repo privado y el edificio se rellena, sin decir cómo se llama', async () => {
+    const mia = await signIn(55, 'mia');
+    await mia.click('text=Crear mi ciudad');
+    await mia.click('text=Empezar uno vacío');
+    await mia.click('.tabs >> text=GitHub');
+    const repo = mia.getByLabel('Repositorio', { exact: true });
+    await repo.selectOption({ label: 'taller-secreto · privado' });
+    await mia.waitForSelector('.edit-status >> text=Este repositorio es privado');
+    await mia.click('text=Enseñar este edificio');
+    await mia.click('.tabs >> text=Datos');
+    expect(await mia.getByLabel('Qué es').first().inputValue()).toBe('Ordena un taller.');
+    expect(await mia.getByLabel('Tecnologías').inputValue()).toBe('TypeScript, CSS');
+    await mia.getByLabel('Nombre', { exact: true }).fill('Taller');
+    await mia.click('.edit-panel .back');
+    await mia.click('.tabs >> text=Ciudad');
+    await mia.getByLabel('Dirección', { exact: true }).fill('ciudad-mia');
+    await saved(mia);
+    const seen = await (await fetch(`${ORIGIN}/api/p/ciudad-mia`)).text();
+    expect(seen).toContain('Ordena un taller.');
+    expect(seen).not.toContain('secreto');
   });
 
   it('borra su cuenta y no queda nada', async () => {

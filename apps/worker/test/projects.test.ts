@@ -75,6 +75,16 @@ describe('elegir qué construir (ADR 0039)', () => {
           { kind: 'code', url: 'https://github.com/ada/tienda' },
           { kind: 'site', url: 'https://tienda.example/' },
         ],
+        rooms: [
+          'frontend',
+          'backend',
+          'auth',
+          'database',
+          'cicd',
+          'security',
+          'kitchen',
+          'reception',
+        ],
       },
     });
     // Una web que no es https no se enlaza, y sin lenguajes no se inventan.
@@ -240,5 +250,96 @@ describe('la copia que se lee al entrar (ADR 0040)', () => {
     for (const other of ['', '?volver=//evil.test', '?volver=/moderar', '?volver=e']) {
       expect(await to(other), other).toBe('/');
     }
+  });
+});
+
+describe('los datos de los repos conectados (ADR 0042)', () => {
+  const secret = (over: object = {}) =>
+    repo({
+      id: 960,
+      name: 'CANARY-nombre-privado',
+      private: true,
+      description: 'Gestiona equipos.',
+      owner: { id: 42, login: 'bea' },
+      ...over,
+    });
+  const installed = (repos: unknown[], account = 42) => {
+    gh.api['/user/installations'] = {
+      installations: [{ id: 77, account: { id: account } }],
+    };
+    gh.api['/user/installations/77/repositories'] = {
+      total_count: repos.length,
+      repositories: repos,
+    };
+  };
+  type Owned = { repos: { id: number; private: boolean; facts?: object }[] };
+  const mine = async (b: Browser) => ((await (await b.go('/api/my/repos')).json()) as Owned).repos;
+
+  it('de uno privado, su descripción y sus lenguajes, sin enlace que lo nombre', async () => {
+    installed([secret(), secret({ id: 961, owner: { id: 9, login: 'otra' } }), null]);
+    gh.api['/repositories/960/languages'] = { Go: 9000, PLpgSQL: 1000 };
+    const bea = await person(42, 'bea');
+    const found = await mine(bea);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ id: 960, private: true });
+    expect(found[0]!.facts).toEqual({
+      about: 'Gestiona equipos.',
+      stack: ['Go', 'PLpgSQL'],
+      // Ni su web: también suele llevar el nombre.
+      links: [],
+      rooms: ['backend', 'auth', 'database', 'cicd', 'security', 'kitchen', 'reception'],
+    });
+    // Nadie más los ve, ni sirven para construir como si fueran públicos.
+    expect(await mine(ada)).toEqual([]);
+    gh.api = {};
+    expect((await bea.go('/api/my/projects/960')).status).toBe(502);
+    const calls = gh.calls.filter((x) => x.url.includes('/user/installations'));
+    const auth = calls.map((x) => new Headers(x.init.headers).get('Authorization'));
+    expect(new Set(auth)).toEqual(new Set([`Bearer ${GITHUB_TOKEN}`]));
+  });
+
+  it('si cambia de nombre o de visibilidad, lo que se sabía deja de valer', async () => {
+    installed([secret({ private: false, name: 'abierto' })]);
+    const bea = await person(42, 'bea');
+    expect((await mine(bea))[0]?.facts).toMatchObject({
+      links: [{ kind: 'code' }, { kind: 'site' }],
+    });
+    const now = repository(42, { id: 960, name: 'abierto', private: true });
+    const vars = { INVITED_GITHUB_IDS: '41,42' };
+    const privatized = { ...workflowRun({}, { repository: now }), action: 'privatized' };
+    await deliver('repository', privatized, { vars });
+    expect(await mine(bea)).toEqual([{ id: 960, name: 'abierto', private: true }]);
+  });
+
+  it('la instalación de otra cuenta no cuenta, y dar permiso acaba en el aviso solo si sale bien', async () => {
+    await env.DB.prepare('DELETE FROM github_repos').run();
+    installed([secret()], 9);
+    const bea = await person(42, 'bea');
+    expect(await mine(bea)).toEqual([]);
+    const to = async () => (await bea.signIn('?volver=conectado')).headers.get('Location');
+    expect(await to()).toBe('/editar?conectado=1');
+    gh.granted = { error: 'bad' };
+    expect(await to()).toBe('/?entrar=error');
+  });
+
+  it('lo que ya no está conectado se borra al entrar, pero no si GitHub calla o la lista es parcial', async () => {
+    const two = [secret(), secret({ id: 961 })];
+    installed(two);
+    const ids = async (b: Browser) => (await mine(b)).map((r) => r.id).sort();
+    expect(await ids(await person(42, 'bea'))).toEqual([960, 961]);
+    gh.api = {};
+    expect(await ids(await person(42, 'bea'))).toEqual([960, 961]);
+    installed([secret()]);
+    Object.assign(gh.api['/user/installations/77/repositories'] as object, { total_count: 80 });
+    expect(await ids(await person(42, 'bea'))).toEqual([960, 961]);
+    installed([secret()]);
+    expect(await ids(await person(42, 'bea'))).toEqual([960]);
+    gh.api['/user/installations'] = { installations: [] };
+    // Recién dado el permiso puede no salir aún: no se borra nada.
+    const bea = await person(41, 'ada');
+    gh.profile = { id: 42, login: 'bea', type: 'User' };
+    await bea.signIn('?volver=conectado');
+    expect(await ids(bea)).toEqual([960]);
+    expect(await ids(await person(42, 'bea'))).toEqual([]);
   });
 });

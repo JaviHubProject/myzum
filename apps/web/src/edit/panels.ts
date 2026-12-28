@@ -9,6 +9,10 @@ import type {
   Project,
   ProjectLinkKind,
   RoomKind,
+  TowerExtra,
+  TowerFacade,
+  TowerHeight,
+  TowerLook,
   TowerShape,
   VisitorMode,
 } from '@myzum/shared';
@@ -36,6 +40,7 @@ import {
   colorField,
   filePicker,
   selectField,
+  several,
   textField,
   twice,
 } from './fields.ts';
@@ -103,12 +108,18 @@ const FACADES = [
 const TRIMS = ['#ffd24a', '#ff8a5c', '#ff5f7e', '#8ff0ff', '#7ee6a1', '#ffffff'] as const;
 const BACKS = ['#3b1a66', '#123a63', '#0f4a4a', '#5a1f3d', '#2b2b33'] as const;
 const FLOORS = ['#0f0819', '#07121f', '#041a1a', '#1c0812', '#0c0c10'] as const;
-const SHAPES: readonly TowerShape[] = ['spire', 'prow', 'antenna', 'terrace', 'sail', 'pineapple'];
 const LOOKS: readonly AgentLook[] = ['woman-1', 'woman-2', 'man-1', 'man-2', 'worker', 'robot'];
 const PROJECT_KINDS: readonly ProjectLinkKind[] = ['code', 'site', 'docs', 'video'];
 const PAGE_KINDS: readonly PageLinkKind[] = ['github', 'linkedin', 'gitlab', 'web', 'blog', 'cv'];
 /** Los mismos topes que comprueba el servidor (`packages/shared`). */
-const MOST = { projects: 50, agents: 12, rooms: 12, experience: 8, education: 6 } as const;
+const MOST = {
+  extras: 5,
+  projects: 50,
+  agents: 12,
+  rooms: 12,
+  experience: 8,
+  education: 6,
+} as const;
 
 const keysOf = <T extends string>(o: Record<T, unknown>) => Object.keys(o) as T[];
 const list = (text: string): string[] | undefined => {
@@ -487,17 +498,17 @@ function more(d: Desk): HTMLElement[] {
 function look(d: Desk, p: Project, path: string): HTMLElement[] {
   const { s, form } = d;
   /** Un aspecto sin nada elegido es lo mismo que ninguno. */
-  const edit = (key: 'shape' | 'color' | 'trim', value: string | undefined) =>
+  const edit = <K extends keyof TowerLook>(key: K, value: TowerLook[K] | undefined) =>
     d.change(`${p.id}.${key}`, () => {
-      const tower = { ...p.tower, [key]: value } as Record<string, string | undefined>;
-      if (value === undefined) Reflect.deleteProperty(tower, key);
-      put(p, 'tower', Object.keys(tower).length ? (tower as Project['tower']) : undefined);
+      const tower: TowerLook = { ...p.tower };
+      put(tower, key, value);
+      put(p, 'tower', Object.keys(tower).length ? tower : undefined);
     });
   return [
     choices<TowerShape>(
       s.look.shape,
       [
-        ...SHAPES.map((value) => ({
+        ...keysOf(s.look.shapes).map((value) => ({
           value,
           text: s.look.shapes[value],
           picture: d.tower(value),
@@ -525,6 +536,36 @@ function look(d: Desk, p: Project, path: string): HTMLElement[] {
       value: p.tower?.trim,
       onPick: (v) => edit('trim', v),
     }),
+    choices<TowerHeight>(
+      s.look.height,
+      [
+        { value: 'low', text: s.look.heights.low },
+        { value: null, text: s.look.heights.usual },
+        { value: 'tall', text: s.look.heights.tall },
+      ],
+      p.tower?.height ?? null,
+      (v) => edit('height', v ?? undefined),
+    ),
+    choices<TowerFacade>(
+      s.look.facade,
+      [
+        { value: null, text: s.look.facades.usual },
+        ...(['grid', 'bands', 'fins'] as const).map((value) => ({
+          value,
+          text: s.look.facades[value],
+        })),
+      ],
+      p.tower?.facade ?? null,
+      (v) => edit('facade', v ?? undefined),
+    ),
+    several<TowerExtra>(
+      s.look.extras,
+      s.look.extrasHint(MOST.extras),
+      keysOf(s.look.extraNames).map((value) => ({ value, text: s.look.extraNames[value] })),
+      p.tower?.extras ?? [],
+      MOST.extras,
+      (v) => edit('extras', v.length ? v : undefined),
+    ),
     button(s.look.reset, () => d.rebuild(() => put(p, 'tower', undefined))),
   ];
 }

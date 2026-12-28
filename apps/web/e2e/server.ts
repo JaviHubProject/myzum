@@ -47,7 +47,7 @@ export default async function setup(project: TestProject): Promise<() => void> {
     'GITHUB_CLIENT_SECRET:inventado',
     'GITHUB_APP_SLUG:myzum-e2e',
     `GITHUB_WEBHOOK_SECRET:${webhookSecret}`,
-    'INVITED_GITHUB_IDS:51,52,53,54',
+    'INVITED_GITHUB_IDS:51,52,53,54,55',
     'ADMIN_GITHUB_IDS:53',
     'OPERATOR_LOGIN:moderadora',
     'DEV_FAKE_GITHUB:si',

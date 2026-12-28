@@ -405,6 +405,8 @@ export function editorView(o: EditorOptions): LiveView {
     if (o.local || document.visibilityState !== 'visible') return;
     void loadRepos().then((now) => {
       if (closed || !now || JSON.stringify(now) === JSON.stringify(repos)) return;
+      // En otra pestaña se ha entrado con otra cuenta: sus repos no son de esta ciudad.
+      if (repos && now.target !== repos.target) return say(s.fail.signed_out);
       if (repos && now.repos.length > repos.repos.length) say(s.pick.connected);
       repos = now;
       const shown = place.at === 'home' ? place.tab === 'buildings' : place.tab === 'github';

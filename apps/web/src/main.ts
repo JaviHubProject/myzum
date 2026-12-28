@@ -319,9 +319,12 @@ async function home(): Promise<void> {
 
 /** El editor se descarga aparte: quien solo visita no lo paga. */
 async function edit(): Promise<void> {
-  // GitHub vuelve en su propia pestaña. Abrir aquí otro editor enseñaría la ciudad sin lo que aún no se
-  // ha guardado, y parecería que se ha perdido.
-  if (new URLSearchParams(location.search).has('setup_action')) {
+  const query = new URLSearchParams(location.search);
+  // GitHub acaba de dar permiso, en su propia pestaña. Se pasa por la entrada, que no pregunta nada, para
+  // leer los datos de esos repos (ADR 0042).
+  if (query.has('setup_action')) return location.replace('/auth/login?volver=conectado');
+  // Abrir aquí otro editor confundiría: el de verdad está en la otra pestaña.
+  if (query.has('conectado')) {
     history.replaceState(null, '', '/editar');
     app?.classList.add('night');
     return mount(
