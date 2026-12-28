@@ -6,7 +6,7 @@ import type { LiveView } from '../cards-view.ts';
 import { h, proofOf, saveFile } from '../dom.ts';
 import { STRINGS } from '../i18n.ts';
 import { DRAFT_KEY, dropDraft, keepDraft, keptDraft } from '../kept.ts';
-import { saveCode } from '../live.ts';
+import { saveCode, savedCode } from '../live.ts';
 import { applyTheme, palette } from '../theme.ts';
 import {
   addCrewKey,
@@ -138,6 +138,18 @@ export function editorView(o: EditorOptions): LiveView {
   const save = button('', () => void store(), 'save');
   const out = button('', () => void show(), 'publish');
   const see = h('a', { class: 'see', href: '/' });
+  // A su dueño, su ciudad se le abre con lo real: se hace un código para él si no tiene uno.
+  see.addEventListener('click', (e) => {
+    const plain = e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+    if (!plain || o.local || slug === null || savedCode(slug)) return;
+    e.preventDefault();
+    const to = `/p/${slug}`;
+    void guests()
+      .watch()
+      .then((done) => {
+        if (!done) location.assign(to);
+      });
+  });
   const lang = button('', () => {
     locale = o.onLocale();
     s = EDIT[locale];
@@ -316,11 +328,12 @@ export function editorView(o: EditorOptions): LiveView {
         () => say(s.guests.copyFailed),
       ),
     watch: () =>
-      void invite({ label: s.guests.me, mode: 'full', days: 1 }).then((done) => {
-        if (!done || slug === null) return;
+      invite({ label: s.guests.me, mode: 'full', days: 1 }).then((done) => {
+        if (!done || slug === null) return false;
         // Sin pasar por la dirección: el historial la guardaría.
         saveCode(slug, done.code);
         location.assign(`/p/${slug}`);
+        return true;
       }),
   });
 

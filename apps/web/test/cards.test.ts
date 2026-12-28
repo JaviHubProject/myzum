@@ -1,11 +1,11 @@
 import type { PublicPage } from '@myzum/shared';
-import { VISITOR_MODES } from '@myzum/shared';
+import { SHOWS, VISITOR_MODES } from '@myzum/shared';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Activity } from '../src/activity.ts';
 import { cardsView } from '../src/cards-view.ts';
 import { headerView } from '../src/header.ts';
 import type { Header, HeaderOptions } from '../src/header.ts';
-import { looksFor } from '../src/modes.ts';
+import { looksFor, shared } from '../src/modes.ts';
 import { Ring } from '../src/ring.ts';
 import { asFake, fakeDocument } from './fake-dom.ts';
 import type { FakeElement } from './fake-dom.ts';
@@ -43,12 +43,13 @@ const byClass = (el: FakeElement, name: string) =>
   el.all((e) => (e.attrs['class'] ?? '').split(' ').includes(name));
 
 const header = (over: Partial<HeaderOptions> = {}) => {
-  const looks = over.looks ?? looksFor('safe', false);
+  const looks = over.looks ?? looksFor('safe', false).all;
   return headerView({
     locale: 'es',
     view: 'cards',
     looks,
     look: looks[0]!,
+    about: null,
     live: null,
     codes: false,
     onLook: () => undefined,
@@ -63,16 +64,49 @@ const LOOKS = 'Qué actividad quieres ver';
 const note = (h: Header) => byClass(asFake(h.el), 'note')[0]!;
 
 describe('formas de mirar', () => {
-  it('lo real solo se ofrece con un código, y lo inventado siempre (ADR 0035)', () => {
+  it('lo real solo se ofrece con un código, y en calma o simulado se puede siempre (ADR 0035)', () => {
     for (const mode of VISITOR_MODES) {
-      expect(looksFor(mode, false)).not.toContain('live');
-      expect(looksFor(mode, true)).toEqual(['live', 'sim']);
-      expect(looksFor(mode, false).at(-1)).toBe('sim');
+      for (const shows of [undefined, ...SHOWS]) {
+        const without = looksFor(mode, false, shows);
+        expect(without.all, `${mode} ${shows}`).toEqual(['calm', 'sim']);
+        expect(without.first).not.toBe('live');
+        const { first, all } = looksFor(mode, true, shows);
+        expect(all).toContain(first);
+        // Lo que su dueño ha puesto en simulado o en calma no se ofrece como real.
+        expect(all.includes('live')).toBe(shows === undefined || shows === 'real');
+      }
     }
   });
 
+  it('se entra como ha dicho su dueño, primero por edificio y luego por ciudad (ADR 0046)', () => {
+    expect(looksFor('sim', false).first).toBe('sim');
+    expect(looksFor('safe', false).first).toBe('calm');
+    expect(looksFor('sim', true).first).toBe('live');
+    expect(looksFor('safe', true, 'sim').first).toBe('sim');
+    expect(looksFor('sim', true, 'calm').first).toBe('calm');
+    // Quien enseña lo real no quiere que sin código se vea algo inventado en su lugar.
+    expect(looksFor('sim', false, 'real').first).toBe('calm');
+    expect([shared(['sim', 'sim']), shared(['sim', 'live']), shared([])]).toEqual([
+      'sim',
+      null,
+      null,
+    ]);
+  });
+
+  it('con cada edificio a lo suyo no hay ninguna pulsada, y se avisa de que hay cosas inventadas', () => {
+    const h = header({ looks: ['live', 'calm', 'sim'], look: 'mixed' });
+    const buttons = group(asFake(h.el), LOOKS)!.all((e) => e.tag === 'button');
+    expect(buttons.map((b) => b.attrs['aria-pressed'])).toEqual(['false', 'false', 'false']);
+    expect(note(h).attrs['class']).toBe('note invented');
+    h.refresh('mixed', { mode: 'full', state: 'waiting' });
+    expect(note(h).text).toMatch(/simulado lo dice/);
+    expect(note(h).attrs['class']).toContain('broken');
+    const inside = header({ about: 'Tienda' });
+    expect(group(asFake(inside.el), `${LOOKS} en Tienda`)).toBeDefined();
+  });
+
   it('lo inventado se dice, y solo promete que no sale nada real si es verdad', () => {
-    expect(group(asFake(header().el), LOOKS)!.text).toBe('En calma Simulación');
+    expect(group(asFake(header().el), LOOKS)!.text).toBe('En calma Simulado');
     const sim = header({ looks: ['sim'] });
     expect(group(asFake(sim.el), LOOKS)).toBeUndefined();
     expect(note(sim).text).toContain('ningún dato real');

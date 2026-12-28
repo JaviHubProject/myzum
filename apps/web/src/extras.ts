@@ -69,13 +69,12 @@ export function paintHealth(
   locale: Locale,
 ): void {
   if (!el) return;
-  const health = activity.on ? activity.health(projectId) : null;
-  const text = health
-    ? STRINGS[locale].sim.health[health]
-    : activity.on
-      ? STRINGS[locale].live.quiet
-      : '';
-  if (el.textContent === text) return;
+  const on = activity.on(projectId);
+  const invented = on && !activity.live(projectId);
+  const health = on ? activity.health(projectId) : null;
+  const text = health ? STRINGS[locale].sim.health[health] : on ? STRINGS[locale].live.quiet : '';
+  const whole = invented ? `${text} · ${STRINGS[locale].sim.made}` : text;
+  if (el.textContent === whole) return;
   el.className = health ? `state is-${health}` : 'state';
-  el.replaceChildren(text);
+  el.replaceChildren(whole);
 }

@@ -42,34 +42,38 @@ it('saca el código de lo que se pega, y de nada más', () => {
 });
 
 describe('la actividad real', () => {
+  const [LIVE, SIM] = [
+    new Map([['tienda', 'live'] as const]),
+    new Map([['tienda', 'sim'] as const]),
+  ];
   it('no se mezcla con la inventada ni inventa un "en verde"', () => {
     vi.useFakeTimers();
     vi.stubGlobal('document', { hidden: false });
     const activity = new Activity(['tienda']);
-    activity.start();
+    activity.watch(SIM);
     activity.play('tienda', 'broken');
     vi.advanceTimersByTime(3000);
     expect(activity.log('tienda').length).toBeGreaterThan(0);
-    activity.startLive();
-    expect([activity.live, activity.log('tienda'), activity.health('tienda')]).toEqual([
+    activity.watch(LIVE);
+    expect([activity.live('tienda'), activity.log('tienda'), activity.health('tienda')]).toEqual([
       true,
       [],
       null,
     ]);
     vi.advanceTimersByTime(60_000);
     expect(activity.log('tienda')).toEqual([]);
-    activity.start();
+    activity.watch(SIM);
     activity.receive(build('failure', T));
-    expect(activity.live).toBe(false);
+    expect(activity.live('tienda')).toBe(false);
     expect(activity.log('tienda')).toEqual([]);
-    activity.stop();
+    activity.watch(new Map());
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
   it('lo repetido y lo atrasado, que llegan al reconectar, no cuentan', () => {
     const activity = new Activity(['tienda']);
-    activity.startLive();
+    activity.watch(LIVE);
     const heard = vi.fn();
     activity.listen(heard);
     activity.receive(build('in_progress', T));
@@ -84,7 +88,7 @@ describe('la actividad real', () => {
 
   it('enseña los detalles que hayan llegado, y ninguno más', () => {
     const activity = new Activity(['tienda']);
-    activity.startLive();
+    activity.watch(LIVE);
     activity.receive(build('success', T, { ref: 'main', message: 'fix', actor: 'ada' }));
     expect(activity.log('tienda')[0]?.detail).toBe('main · «fix» · @ada');
     activity.receive(build('success', T + 1));

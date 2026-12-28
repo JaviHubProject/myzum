@@ -256,6 +256,28 @@ describe('el directo', () => {
     expect(full.events()).toHaveLength(2);
   });
 
+  it('lo real de un edificio simulado o en calma no sale para nadie, y se olvida (ADR 0046)', async () => {
+    for (const shows of ['sim', 'calm']) {
+      await save(ada, following('ciudad-ada', { display: ALL }));
+      await deliver('workflow_run', workflowRun());
+      const quiet = following('ciudad-ada', { display: ALL, project: { shows } });
+      await save(ada, quiet);
+      const [full, safe] = [(await invite(ada)).code, (await invite(ada, 'safe')).code];
+      const guests = [await watch('ciudad-ada', full), await watch('ciudad-ada', safe)];
+      await deliver('workflow_run', workflowRun());
+      await deliver('code_scanning_alert', codeAlert());
+      await settle();
+      for (const guest of guests) expect(guest.events(), shows).toEqual([]);
+      // Al volver a lo real se empieza de cero.
+      await save(ada, following('ciudad-ada', { display: ALL, project: { shows: 'real' } }));
+      expect((await watch('ciudad-ada', full)).events()).toEqual([]);
+      await deliver('workflow_run', workflowRun());
+      expect((await watch('ciudad-ada', full)).events()).toHaveLength(1);
+      const page = await (await new Browser().go('/api/p/ciudad-ada')).json();
+      expect(page).toMatchObject({ projects: [{ shows: 'real' }] });
+    }
+  });
+
   it('quien entra tarde ve cómo está todo', async () => {
     await deliver('workflow_run', workflowRun());
     const guest = await watch('ciudad-ada', (await invite(ada)).code);

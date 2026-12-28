@@ -17,7 +17,7 @@ import { homeView } from './home-view.ts';
 import type { Header, HeaderOptions, View } from './header.ts';
 import { initialLocale, saveLocale, STRINGS, textIn } from './i18n.ts';
 import { codeIn, LiveLink, saveCode, savedCode } from './live.ts';
-import { looksFor } from './modes.ts';
+import { looksFor, shared } from './modes.ts';
 import type { Look } from './modes.ts';
 import { planOf } from './office.ts';
 import { officeView } from './office-view.ts';
@@ -32,7 +32,9 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 let locale: Locale = initialLocale();
 let page: PublicPage | null = null;
-let look: Look = 'calm';
+/** Cómo se mira cada edificio, y lo que ha elegido quien mira (ADR 0046). */
+let looks: ReadonlyMap<string, Look> = new Map();
+const picked = new Map<string, Look>();
 /** Código de invitado de esta visita, si lo hay (ADR 0035). */
 let code: string | null = null;
 /** El que ha llegado en el enlace. */
@@ -83,34 +85,69 @@ function mount(title: string, next: LiveView | null, ...content: HTMLElement[]):
 
 const goTo = (hash: string) => history.pushState(null, '', hash || location.pathname);
 
-/** Cambia la forma de mirar sin volver a montar nada. */
-function watch(next: Look): void {
-  look = next;
-  link?.stop();
-  link = null;
-  if (next === 'live' && page && code !== null) {
-    onAir = { mode: 'safe', state: 'connecting' };
-    activity.startLive();
-    link = new LiveLink({
-      slug: page.page.slug,
-      code,
-      onMode: (mode) => {
-        if (onAir) onAir = { ...onAir, mode };
-      },
-      onEvent: (event) => activity.receive(event),
-      onCrew: (member) => activity.meet(member),
-      onState: (state) => {
-        if (state === 'refused') return refuse();
-        if (onAir) onAir = { ...onAir, state };
-        header?.refresh(look, onAir);
-      },
-    });
-    void link.start();
-  } else if (next === 'sim') activity.start();
-  else activity.stop();
-  header?.refresh(look, onAir);
+const optionsFor = (data: PublicPage, project: PublicProject) =>
+  looksFor(data.mode, code !== null, project.shows);
+
+/** Lo que dice la cabecera: de un edificio, si se está dentro; si no, de toda la ciudad. */
+function lookOn(data: PublicPage, screen: Screen): Pick<HeaderOptions, 'looks' | 'look'> {
+  if (screen.kind === 'office') {
+    const { all, first } = optionsFor(data, screen.project);
+    return { looks: all, look: looks.get(screen.project.id) ?? first };
+  }
+  const all = data.projects.flatMap((p) => optionsFor(data, p).all);
+  return {
+    looks: (['live', 'calm', 'sim'] as const).filter((l) => all.includes(l)),
+    look: data.projects.length ? (shared(looks.values()) ?? 'mixed') : 'calm',
+  };
+}
+
+function refreshHeader(): void {
+  if (page) header?.refresh(lookOn(page, screenOf(page)).look, onAir);
+}
+
+/** Pone cada edificio en lo suyo sin volver a montar nada. */
+function tune(): void {
+  const data = page;
+  if (!data) return;
+  const next = new Map(
+    data.projects.map((p) => {
+      const { first, all } = optionsFor(data, p);
+      const mine = picked.get(p.id);
+      return [p.id, mine && all.includes(mine) ? mine : first] as const;
+    }),
+  );
+  // Al volver a lo real hay que preguntar otra vez cómo está todo.
+  const again = [...next].some(([id, l]) => l === 'live' && looks.get(id) !== 'live');
+  looks = next;
+  activity.watch(next);
+  const real = [...next.values()].includes('live');
+  if (again || !real) {
+    link?.stop();
+    link = null;
+  }
+  if (again && code !== null) connect(data.page.slug, code);
+  refreshHeader();
   host?.paint();
   live?.refresh?.();
+}
+
+function connect(slug: string, secret: string): void {
+  onAir = { mode: 'safe', state: 'connecting' };
+  link = new LiveLink({
+    slug,
+    code: secret,
+    onMode: (mode) => {
+      if (onAir) onAir = { ...onAir, mode };
+    },
+    onEvent: (event) => activity.receive(event),
+    onCrew: (member) => activity.meet(member),
+    onState: (state) => {
+      if (state === 'refused') return refuse();
+      if (onAir) onAir = { ...onAir, state };
+      refreshHeader();
+    },
+  });
+  void link.start();
 }
 
 /** El código no vale o lo han anulado: se vuelve a lo que ve cualquiera, y se dice. */
@@ -119,7 +156,7 @@ function refuse(): void {
   saveCode(page.page.slug, null);
   code = null;
   onAir = { mode: 'safe', state: 'refused' };
-  watch(looksFor(page.mode, false)[0] ?? 'calm');
+  tune();
   render();
 }
 
@@ -127,7 +164,9 @@ function useCode(next: string): void {
   if (!page?.live) return;
   code = next;
   saveCode(page.page.slug, next);
-  watch('live');
+  // Quien trae un código quiere ver lo real, haya mirado antes lo que haya mirado.
+  picked.clear();
+  tune();
   render();
 }
 
@@ -191,11 +230,15 @@ function render(): void {
   header = headerView({
     locale,
     view: screen.kind === 'text' ? 'text' : inCity ? 'city' : 'cards',
-    looks: looksFor(data.mode, code !== null),
-    look,
+    ...lookOn(data, screen),
+    about: screen.kind === 'office' ? screen.project.name : null,
     live: onAir,
     codes: data.live === true,
-    onLook: watch,
+    onLook: (next) => {
+      const those = screen.kind === 'office' ? [screen.project] : data.projects;
+      for (const p of those) picked.set(p.id, next);
+      tune();
+    },
     onCode: () => {
       const box = codeDialog({ locale, slug: data.page.slug, onCode: useCode });
       app?.append(box);
@@ -399,7 +442,7 @@ async function start(): Promise<void> {
     if (arrived) saveCode(page.page.slug, arrived);
     arrived = null;
   }
-  watch(looksFor(page.mode, code !== null)[0] ?? 'calm');
+  tune();
   applyTheme(root.style, palette(page.page.theme));
   render();
 }

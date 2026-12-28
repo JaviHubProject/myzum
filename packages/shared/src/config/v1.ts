@@ -3,7 +3,7 @@ import { githubLogin, localId, pageSlug } from '../ids.ts';
 import { cv } from '../cv.ts';
 import { roomItems } from '../furniture.ts';
 import { pageLinks, projectLinks, stack } from '../links.ts';
-import { visitorMode } from '../modes.ts';
+import { projectShows, visitorMode } from '../modes.ts';
 import { agentRole, presetId, roomKind } from '../presets.ts';
 import { agentLook, cityTime, towerLook } from '../looks.ts';
 import { hexColor, localizedText, safeText } from '../text.ts';
@@ -111,6 +111,8 @@ const project = z.strictObject({
   order: z.number().int().min(0).max(10_000),
   visibility: z.enum(['public', 'hidden']).default('public'),
   preset: presetId,
+  /** Qué se ve dentro (ADR 0046). Si falta, lo que diga la ciudad. */
+  shows: projectShows.optional(),
   /** Personalización sobre el preset: si falta, se usa la del preset. */
   rooms: z.array(roomOverride).max(LIMITS.roomsPerOffice).optional(),
   agents: z.array(agentOverride).max(LIMITS.agentsPerOffice).optional(),

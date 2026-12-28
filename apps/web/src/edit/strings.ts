@@ -11,6 +11,7 @@ import type {
   TowerFacade,
   TowerHeight,
   TowerShape,
+  ProjectShows,
 } from '@myzum/shared';
 
 import type { PdfProblem } from './pdf.ts';
@@ -161,6 +162,11 @@ export interface EditStrings {
     color: string;
     trim: string;
     reset: string;
+  };
+  shows: {
+    title: string;
+    city: [string, string];
+    options: Record<ProjectShows, [string, string]>;
   };
   people: {
     hint: string;
@@ -508,6 +514,21 @@ const es: EditStrings = {
     color: 'Fachada',
     trim: 'Remates',
     reset: 'Volver al aspecto de serie',
+  },
+  shows: {
+    title: 'Qué se ve dentro',
+    city: ['Como la ciudad', 'Lo real con un código tuyo; sin él, lo que elijas en Ciudad.'],
+    options: {
+      real: ['Real', 'Lo que pasa de verdad, a quien tenga un código tuyo. A los demás, en calma.'],
+      sim: [
+        'Simulado',
+        'Actividad inventada, y la web lo dice. Nada real de este edificio sale, y se borra lo que hubiera guardado.',
+      ],
+      calm: [
+        'En calma',
+        'Sin actividad. Tampoco sale nada real, y se borra lo que hubiera guardado.',
+      ],
+    },
   },
   people: {
     hint: 'Pon las salas que quieras y elige de qué tipo es cada una. Quien no tiene trabajo se mueve por donde quiere; en el comedor y la recepción no trabaja nadie.',
@@ -945,6 +966,24 @@ const en: EditStrings = {
     color: 'Facade',
     trim: 'Trim',
     reset: 'Back to the default look',
+  },
+  shows: {
+    title: 'What people see inside',
+    city: [
+      'Same as the city',
+      'Real activity with a code from you; without it, what you choose in City.',
+    ],
+    options: {
+      real: [
+        'Real',
+        'What really happens, for people with a code from you. Quiet for everyone else.',
+      ],
+      sim: [
+        'Simulated',
+        'Made-up activity, and the site says so. Nothing real from this building leaves, and what was kept is erased.',
+      ],
+      calm: ['Quiet', 'No activity. Nothing real leaves either, and what was kept is erased.'],
+    },
   },
   people: {
     hint: 'Have the rooms you want and choose what each one is. Anyone without work goes wherever they like; nobody works in the canteen or the reception.',

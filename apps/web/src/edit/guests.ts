@@ -18,7 +18,8 @@ export interface Guests {
   /** Se copia lo que se ve, y se dice. */
   copy: (text: string) => void;
   /** Entra en la ciudad como la ve un invitado. */
-  watch: () => void;
+  /** Falso si no se ha podido hacer el código. */
+  watch: () => Promise<boolean>;
 }
 
 /** Copia de `INVITE_DAYS` (`@myzum/shared`), que no se importa por su peso. La compara un test. */
@@ -38,7 +39,7 @@ export function guestsPanel(d: Desk): HTMLElement[] {
   const link = made && linkOf(slug, made.code);
   return [
     h('p', { class: 'hint' }, g.hint),
-    button(g.watch, guests.watch),
+    button(g.watch, () => void guests.watch()),
     made && link
       ? h(
           'section',

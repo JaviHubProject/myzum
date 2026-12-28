@@ -1,6 +1,6 @@
 import type { Agent } from '../core/agent.ts';
 import type { OfficeLayout } from '../core/layout.ts';
-import type { OfficeSignal } from '../core/reactions.ts';
+import type { OfficeSignal } from '../core/signal.ts';
 import type { LiveOffice, Theme } from './room.ts';
 import type { Insets, ScreenPoint, Stage } from './stage.ts';
 

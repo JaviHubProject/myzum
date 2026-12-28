@@ -4,7 +4,7 @@ import type { Agent, Task, World } from '../core/agent.ts';
 import type { OfficeLayout } from '../core/layout.ts';
 import { buildGrid, peopleOf } from '../core/preset.ts';
 import { react } from '../core/reactions.ts';
-import type { OfficeSignal } from '../core/reactions.ts';
+import type { OfficeSignal } from '../core/signal.ts';
 import { createRng } from '../core/rng.ts';
 import { Actor } from './actor.ts';
 import type { Kit } from './kit.ts';

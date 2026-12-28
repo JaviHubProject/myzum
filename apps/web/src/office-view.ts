@@ -191,7 +191,7 @@ export function officeView(
 
   /** Pinta la actividad de este proyecto, o la quita si no hay simulación. */
   function refresh(): void {
-    const { on, live } = o.activity;
+    const [on, live] = [o.activity.on(project.id), o.activity.live(project.id)];
     el.classList.toggle('simulated', on);
     el.classList.toggle('real', live);
     badge.replaceChildren(live ? s.live.badge : s.sim.badge);
@@ -323,7 +323,7 @@ export function officeView(
     paintCrew();
     // Se entra con el proyecto como esté: en marcha o con algo roto.
     const [last] = o.activity.log(project.id);
-    if (o.activity.on && last) {
+    if (o.activity.on(project.id) && last) {
       onSignal(project.id, {
         projectId: project.id,
         category: last.category,

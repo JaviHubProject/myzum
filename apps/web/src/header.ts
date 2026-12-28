@@ -12,7 +12,7 @@ export type View = (typeof VIEWS)[number];
 function segmented<T extends string>(
   label: string,
   options: readonly { value: T; text: string }[],
-  current: T,
+  current: T | null,
   onPick: (value: T) => void,
 ): HTMLElement {
   const buttons = options.map(({ value, text }) => {
@@ -31,7 +31,10 @@ export interface HeaderOptions {
   view: View;
   /** Formas de mirar que hay en esta visita. */
   looks: readonly Look[];
-  look: Look;
+  /** `mixed`: cada edificio va a lo suyo. */
+  look: Look | 'mixed';
+  /** El edificio en el que se está: la elección es solo suya. */
+  about: string | null;
   /** Qué se enseña en directo y cómo va la conexión; `null` si no hay código. */
   live: { mode: 'full' | 'safe'; state: LinkState } | null;
   /** Aquí se puede usar un código de invitado. */
@@ -45,12 +48,16 @@ export interface HeaderOptions {
 export interface Header {
   el: HTMLElement;
   /** Pone al día el aviso sin volver a montar nada: la conexión cambia mientras se mira. */
-  refresh: (look: Look, live: HeaderOptions['live']) => void;
+  refresh: (look: HeaderOptions['look'], live: HeaderOptions['live']) => void;
 }
 
 export function headerView(o: HeaderOptions): Header {
   const s = STRINGS[o.locale];
-  const explain = (look: Look, live: HeaderOptions['live']) => {
+  const explain = (look: HeaderOptions['look'], live: HeaderOptions['live']) => {
+    if (look === 'mixed') {
+      const cut = live && live.state !== 'live' ? `${s.live[live.state]} ` : '';
+      return `${cut}${s.mode.mixed}`;
+    }
     if (look === 'live' && live) return s.live[live.state === 'live' ? live.mode : live.state];
     if (live?.state === 'refused')
       return `${s.live.refused} ${s.mode[look === 'sim' ? 'sim' : 'calm']}`;
@@ -59,10 +66,10 @@ export function headerView(o: HeaderOptions): Header {
   };
   // En simulación el aviso no se esconde nunca, ni en pantallas pequeñas: `styles.css`.
   // Tampoco que el directo se ha cortado: lo último recibido seguiría pareciendo de ahora.
-  const noteClass = (look: Look, live: HeaderOptions['live']) =>
+  const noteClass = (look: HeaderOptions['look'], live: HeaderOptions['live']) =>
     [
       'note',
-      look === 'sim' ? 'invented' : look === 'live' ? 'real' : '',
+      look === 'sim' || look === 'mixed' ? 'invented' : look === 'live' ? 'real' : '',
       live && live.state !== 'live' ? 'broken' : '',
     ]
       .filter(Boolean)
@@ -105,9 +112,9 @@ export function headerView(o: HeaderOptions): Header {
         { class: 'how' },
         o.looks.length > 1
           ? segmented(
-              s.visitMode,
+              o.about === null ? s.visitMode : s.visitModeOf(o.about),
               o.looks.map((value) => ({ value, text: s.lookName[value] })),
-              o.look,
+              o.look === 'mixed' ? null : o.look,
               o.onLook,
             )
           : null,

@@ -1,6 +1,6 @@
 import { crewMember, CREW_QUIET_MS } from '@myzum/shared';
 import type { CrewBeat, CrewMember, PageConfig } from '@myzum/shared';
-import { isPublished } from './public-page.ts';
+import { tellsReal } from './public-page.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Avisos al día de una página: cada uno escribe una vez, y la cuota gratuita es de todas (ADR 0037). */
@@ -43,7 +43,7 @@ export class Crew {
   ): CrewMember | false | null {
     const project = config.projects.find((p) => p.id === projectId);
     const posts = (project?.agents ?? []).filter((a) => a.crew === beat.post);
-    if (!project || !isPublished(project) || !posts.length) return null;
+    if (!project || !tellsReal(project) || !posts.length) return null;
     const kept = this.#read(now);
     if (kept.count >= DAILY_BEATS) return false;
     const busy = (agent: string) =>
@@ -90,7 +90,7 @@ export class Crew {
       const m = crewMember.parse({ projectId, agent, doing, state, at, ...(title && { title }) });
       const project = config.projects.find((p) => p.id === m.projectId);
       const still =
-        project && isPublished(project) && project.agents?.some((a) => a.id === m.agent && a.crew);
+        project && tellsReal(project) && project.agents?.some((a) => a.id === m.agent && a.crew);
       return still ? [m] : [];
     });
   }

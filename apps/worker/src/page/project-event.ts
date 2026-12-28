@@ -11,20 +11,20 @@ import type {
   SafeVisitorEvent,
   Source,
 } from '@myzum/shared';
-import { isPublished } from './public-page.ts';
+import { tellsReal } from './public-page.ts';
 
 type Project = PageConfig['projects'][number];
 type GithubSource = Extract<Source, { connector: 'github' }>;
 
 /**
- * Orígenes de los que un proyecto puede contar algo: el proyecto se publica y, si el repo es privado
+ * Orígenes de los que un proyecto puede contar algo: el proyecto se publica, enseña lo real y, si el repo es privado
  * de verdad, su dueño lo ha permitido a propósito (T16).
  */
 export function sourceOf(
   project: Project,
   repo: Pick<RepoFacts, 'id' | 'private'>,
 ): GithubSource | null {
-  if (!isPublished(project)) return null;
+  if (!tellsReal(project)) return null;
   const source = project.sources.find(
     (s): s is GithubSource => s.connector === 'github' && s.repoId === repo.id,
   );

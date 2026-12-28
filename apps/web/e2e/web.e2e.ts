@@ -100,7 +100,7 @@ describe('visita', () => {
     await page.waitForSelector('.visit button');
     expect(await page.locator('.visit button').allInnerTexts()).toEqual([
       'En calma',
-      'Simulación',
+      'Simulado',
       'Tengo un código',
     ]);
   });
@@ -111,11 +111,11 @@ describe('visita', () => {
     await page.click('.enter');
     await page.waitForSelector('.office.ready');
     expect(await page.locator('.sim').isVisible()).toBe(false);
-    await page.click('.visit >> text=Simulación');
+    await page.click('.visit >> text=Simulado');
     expect(await text(page, '.sim .badge')).toBe('Inventada');
     await page.click('.actions >> text=Lanzar una alerta');
     await page.waitForSelector('.feed >> text=Alerta de seguridad');
-    expect(await text(page, '.panel .state')).toBe('Con problemas');
+    expect(await text(page, '.panel .state')).toBe('Con problemas · simulado');
     await page.waitForSelector('.bubble >> text=Dependencia vulnerable');
     // Al salir de la simulación no queda nada.
     await page.click('.visit >> text=En calma');
@@ -123,7 +123,7 @@ describe('visita', () => {
     expect(await page.locator('.panel .state').innerText()).toBe('');
   });
 
-  it('lo inventado se dice siempre, también en un móvil apaisado y sin selector de modo', async () => {
+  it('lo inventado se dice siempre, también en un móvil apaisado y elegido por su dueño', async () => {
     const page = await visit(DEMO, { viewport: { width: 667, height: 375 } });
     await page.waitForSelector('.city.ready');
     expect(await page.locator('.note').isVisible()).toBe(false);
@@ -136,7 +136,10 @@ describe('visita', () => {
     });
     await page.reload();
     await page.waitForSelector('.city.ready');
-    expect(await page.locator('.visit .seg').count()).toBe(0);
+    // Quien mira también puede ponerla en calma.
+    expect(await page.locator('.visit .seg button[aria-pressed="true"]').innerText()).toBe(
+      'Simulado',
+    );
     expect(await text(page, '.note')).toContain('inventada');
     expect(await page.locator('.note').isVisible()).toBe(true);
     await page.click('.enter');
