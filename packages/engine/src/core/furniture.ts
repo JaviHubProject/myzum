@@ -35,6 +35,39 @@ const made = (fixture: ProceduralKind, w = 1, d = 1): Furniture => ({
   d,
   pieces: [{ fixture, size: { w, d } }],
 });
+const wide = (model: string, w: number, d = 1): Furniture => ({
+  w,
+  d,
+  pieces: [{ model, size: { w, d } }],
+});
+/** Un mueble bajo con algo encima. */
+const on = (base: string, top: string, w = 1): Furniture => ({
+  w,
+  d: 1,
+  pieces: [
+    { model: base, size: { w, d: 1 } },
+    { model: top, onTop: true, ...(w > 1 && { offset: { x: (w - 1) / 2, z: 0 } }) },
+  ],
+});
+/** Un asiento de una casilla por persona: se puede pasar por él, como por una silla. */
+const seats = (model: string, w: number, d: number, places: readonly Cell[]): Furniture => ({
+  w,
+  d,
+  pieces: [{ model, size: { w, d }, soft: true }],
+  rest: places.map((at) => ({ at, facing: 0 })),
+});
+const chair = (model: string): Furniture => seats(model, 1, 1, [{ i: 0, j: 0 }]);
+const PAIR = [
+  { i: 0, j: 0 },
+  { i: 1, j: 0 },
+];
+/** Una mesa larga con dos sillas a cada lado. */
+const MEETING = [
+  { at: { i: 0, j: 0 }, facing: 0 },
+  { at: { i: 1, j: 0 }, facing: 0 },
+  { at: { i: 0, j: 2 }, facing: 2 },
+  { at: { i: 1, j: 2 }, facing: 2 },
+] as const;
 const desk = (screen: string): Furniture => ({
   w: 2,
   d: 2,
@@ -120,7 +153,7 @@ export const CATALOG: Record<FurnitureKind, Furniture> = {
     ],
     pieces: [{ fixture: 'bench', size: { w: 2, d: 1 }, soft: true }],
   },
-  sofa: { w: 2, d: 1, pieces: [{ model: 'loungeSofa', size: { w: 2, d: 1 } }] },
+  sofa: seats('loungeSofa', 2, 1, PAIR),
   'low-table': { w: 2, d: 1, pieces: [{ model: 'tableCoffee', size: { w: 2, d: 1 } }] },
   coffee: {
     w: 1,
@@ -145,6 +178,143 @@ export const CATALOG: Record<FurnitureKind, Furniture> = {
   rug: rug({ model: 'rugRectangle' }, 3, 2),
   'rug-round': rug({ model: 'rugRound' }, 3, 3),
   'rug-red': rug({ fixture: 'rug' }, 4, 2),
+  dual: {
+    w: 2,
+    d: 2,
+    seat: { i: 0, j: 1 },
+    pieces: [
+      { model: 'desk', size: { w: 2, d: 1 }, offset: { x: -0.5, z: 0 } },
+      { model: 'computerScreen', onTop: true, offset: { x: -0.36, z: -0.16 } },
+      { model: 'laptop', onTop: true, offset: { x: 0.36, z: 0 } },
+      { model: 'chairDesk', at: { i: 0, j: 1 }, rot: 2, soft: true },
+    ],
+  },
+  corner: {
+    w: 2,
+    d: 2,
+    seat: { i: 1, j: 1 },
+    pieces: [
+      { model: 'deskCorner', size: { w: 2, d: 1 }, offset: { x: 0, z: 0.5 } },
+      { model: 'computerScreen', onTop: true, at: { i: 1, j: 0 }, offset: { x: 0, z: -0.16 } },
+      { model: 'computerKeyboard', onTop: true, at: { i: 1, j: 0 }, offset: { x: 0, z: 0.2 } },
+      { model: 'chairDesk', at: { i: 1, j: 1 }, rot: 2, soft: true },
+    ],
+  },
+  standing: {
+    w: 2,
+    d: 2,
+    seat: { i: 0, j: 1 },
+    pieces: [{ fixture: 'standing', size: { w: 2, d: 1 } }],
+  },
+  meeting: {
+    w: 2,
+    d: 3,
+    rest: MEETING,
+    pieces: [
+      { model: 'tableCross', at: { i: 0, j: 1 }, size: { w: 2, d: 1 } },
+      ...MEETING.map(({ at, facing }): Piece => ({
+        model: 'chairModernCushion',
+        at,
+        rot: facing,
+        soft: true,
+      })),
+    ],
+  },
+  printer: made('printer'),
+  podium: made('podium'),
+  mainframe: made('mainframe', 3, 1),
+  holo: made('holo', 2, 2),
+  dish: made('dish', 2, 2),
+  arm: made('arm'),
+  maker: made('maker'),
+  drone: made('drone'),
+  'video-wall': made('videowall', 3, 1),
+  vintage: on('sideTable', 'televisionVintage', 2),
+  radio: on('bookcaseOpenLow', 'radio'),
+  'speaker-small': one('speakerSmall'),
+  table: wide('table', 2),
+  'table-cloth': wide('tableCloth', 2),
+  'table-cross': wide('tableCross', 2),
+  'table-glass': wide('tableGlass', 2),
+  'low-square': one('tableCoffeeSquare'),
+  'glass-low': wide('tableCoffeeGlass', 2),
+  'glass-square': one('tableCoffeeGlassSquare'),
+  side: wide('sideTable', 2),
+  'side-drawers': wide('sideTableDrawers', 2),
+  chair: chair('chair'),
+  'chair-soft': chair('chairCushion'),
+  'chair-modern': chair('chairModernFrameCushion'),
+  'chair-round': chair('chairRounded'),
+  stool: one('stoolBar'),
+  'stool-square': one('stoolBarSquare'),
+  park: chair('benchCushion'),
+  'sofa-long': seats('loungeSofaLong', 2, 2, PAIR),
+  'sofa-corner': seats('loungeSofaCorner', 2, 2, PAIR),
+  'design-sofa': seats('loungeDesignSofa', 2, 1, PAIR),
+  'design-corner': seats('loungeDesignSofaCorner', 3, 3, PAIR),
+  armchair: chair('loungeChair'),
+  recliner: seats('loungeChairRelax', 1, 2, [{ i: 0, j: 0 }]),
+  'design-chair': seats('loungeDesignChair', 2, 1, []),
+  ottoman: one('loungeSofaOttoman'),
+  beanbag: made('beanbag'),
+  drawers: one('kitchenCabinetDrawer'),
+  sink: one('kitchenSink'),
+  stove: one('kitchenStove'),
+  hob: one('kitchenStoveElectric'),
+  microwave: on('kitchenCabinet', 'kitchenMicrowave'),
+  toaster: on('kitchenCabinetDrawer', 'toaster'),
+  blender: on('kitchenCabinet', 'kitchenBlender'),
+  'fridge-tall': one('kitchenFridge'),
+  'fridge-wide': one('kitchenFridgeLarge'),
+  bar: one('kitchenBar'),
+  water: made('water'),
+  foosball: made('foosball', 2, 1),
+  pool: made('pool', 4, 2),
+  treadmill: made('treadmill', 1, 2),
+  bike: made('bike', 1, 2),
+  telescope: made('telescope'),
+  bed: wide('bedSingle', 1, 2),
+  bunk: wide('bedBunk', 1, 2),
+  'double-bed': wide('bedDouble', 2, 2),
+  succulent: one('plantSmall2'),
+  fern: one('plantSmall3'),
+  hedge: made('hedge', 2, 1),
+  tree: made('tree', 2, 2),
+  flowers: made('flowers', 2, 1),
+  bonsai: made('bonsai'),
+  bamboo: made('bamboo'),
+  'lamp-round': one('lampRoundFloor'),
+  'lamp-table': on('tableCoffeeSquare', 'lampSquareTable'),
+  'lamp-ball': on('tableCoffeeGlassSquare', 'lampRoundTable'),
+  neon: made('neon', 2, 1),
+  shelves: one('bookcaseOpenLow'),
+  'bookcase-full': one('bookcaseClosed'),
+  'bookcase-doors': one('bookcaseClosedDoors'),
+  lockers: made('lockers', 2, 1),
+  'box-open': one('cardboardBoxOpen'),
+  'box-stack': on('cardboardBoxClosed', 'cardboardBoxClosed'),
+  partition: made('partition', 2, 1),
+  bear: made('teddy'),
+  dragonfly: made('dragonfly'),
+  trophy: made('trophy'),
+  globe: made('globe'),
+  clock: made('clock'),
+  flag: made('flag'),
+  fountain: made('fountain', 2, 2),
+  sculpture: made('sculpture'),
+  'rug-soft': rug({ model: 'rugRounded' }, 3, 2),
+  'rug-square': rug({ model: 'rugSquare' }, 2, 2),
+  doormat: rug({ model: 'rugDoormat' }, 1, 1),
+  toilet: one('toilet'),
+  'toilet-square': one('toiletSquare'),
+  basin: one('bathroomSink'),
+  'basin-square': one('bathroomSinkSquare'),
+  shower: one('shower'),
+  'shower-round': one('showerRound'),
+  bathtub: wide('bathtub', 2),
+  washer: one('washer'),
+  dryer: one('dryer'),
+  'tower-wash': one('washerDryerStacked'),
 };
 
 /** Cómo viene cada sala de serie, para empezar a cambiarla desde ahí. */
@@ -284,8 +454,9 @@ export function checkItems(
     const { w, d } = footprint(it);
     if (it.x + w > room.w || it.z + d > room.d) return 'outside';
     if (CATALOG[it.kind].flat) return null;
-    const mine: { cell: string; hard: boolean }[] = stand(it, room)
-      .parts.filter((p) => !p.onTop)
+    const { parts, seat } = stand(it, room);
+    const mine: { cell: string; hard: boolean }[] = parts
+      .filter((p) => !p.onTop)
       .flatMap((p) => {
         const cells: { cell: string; hard: boolean }[] = [];
         for (let i = 0; i < p.size.w; i++) {
@@ -295,6 +466,9 @@ export function checkItems(
         }
         return cells;
       });
+    // Quien trabaja de pie no tiene silla, pero su sitio tampoco lo puede ocupar nadie.
+    const place = seat && keyOf(seat.at.i, seat.at.j);
+    if (place && !mine.some((c) => c.cell === place)) mine.push({ cell: place, hard: false });
     if (mine.some(({ cell }) => solid.has(cell) || soft.has(cell))) return 'taken';
     const hard = mine.filter((c) => c.hard).map((c) => c.cell);
     const chairs = [...soft, ...mine.filter((c) => !c.hard).map((c) => c.cell)];

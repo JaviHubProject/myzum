@@ -2,31 +2,16 @@ import { CATALOG, checkItems, footprint, USUAL_ITEMS } from '@myzum/engine';
 import type { FurnitureKind, Project, RoomItem } from '@myzum/shared';
 import { h } from '../dom.ts';
 import { textIn } from '../i18n.ts';
-import { planOf } from '../office.ts';
+import { planOf } from '../plan.ts';
+import { nameOf, search, SHELF_IDS, shelfName, toneOf } from './catalogue.ts';
+import type { Entry, ShelfId } from './catalogue.ts';
 import { put } from './draft.ts';
 import type { Room } from './draft.ts';
 import { button } from './fields.ts';
 import type { Desk } from './panels.ts';
 
 /** El mismo tope que comprueba el servidor (`packages/shared`): importarlo de allí traería zod entero. */
-const MAX_ITEMS = 24;
-
-const GROUPS: Record<'work' | 'rest' | 'decor', readonly FurnitureKind[]> = {
-  work: [
-    ...(['desk', 'laptop', 'rack', 'belt', 'vault', 'beacon'] as const),
-    ...(['board', 'screen', 'tv', 'bookcase', 'library', 'boxes'] as const),
-  ],
-  rest: [
-    ...(['round', 'booth', 'bench', 'sofa', 'low-table', 'coffee'] as const),
-    ...(['cabinet', 'fridge', 'vending', 'arcade', 'ping-pong'] as const),
-  ],
-  decor: [
-    ...(['counter', 'plant', 'cactus', 'palm', 'green', 'aquarium'] as const),
-    ...(['lamp', 'speaker', 'coats', 'bin', 'rug', 'rug-round', 'rug-red'] as const),
-  ],
-};
-const groupOf = (kind: FurnitureKind) =>
-  GROUPS.work.includes(kind) ? 'work' : GROUPS.rest.includes(kind) ? 'rest' : 'decor';
+export const MAX_ITEMS = 36;
 
 /**
  * El plano de una sala (ADR 0044): se elige un mueble y se pulsa dónde va; se pulsa uno puesto para
@@ -34,6 +19,7 @@ const groupOf = (kind: FurnitureKind) =>
  */
 export function furnishPanel(d: Desk, p: Project, room: Room): HTMLElement[] {
   const t = d.s.furnish;
+  const named = (kind: FurnitureKind) => nameOf(kind, d.locale);
   const plan = planOf(p)?.preset;
   const rect = plan?.rooms.find((r) => r.id === room.id)?.rect;
   const back = button(t.back, () => d.go({ at: 'project', id: p.id, tab: 'people' }), 'back');
@@ -117,12 +103,12 @@ export function furnishPanel(d: Desk, p: Project, room: Room): HTMLElement[] {
       const flat = CATALOG[it.kind].flat ? ' flat' : '';
       const b = h(
         'button',
-        { type: 'button', class: `piece ${groupOf(it.kind)}${flat}` },
+        { type: 'button', class: `piece ${toneOf(it.kind)}${flat}` },
         // En una sala ancha las celdas son pequeñas: basta el principio del nombre.
-        h('span', {}, rect.w > 8 && size.w === 1 ? t.names[it.kind].slice(0, 3) : t.names[it.kind]),
+        h('span', {}, rect.w > 8 && size.w === 1 ? named(it.kind).slice(0, 3) : named(it.kind)),
       );
-      b.title = t.names[it.kind];
-      b.setAttribute('aria-label', t.pieceAt(t.names[it.kind], it.x + 1, it.z + 1));
+      b.title = named(it.kind);
+      b.setAttribute('aria-label', t.pieceAt(named(it.kind), it.x + 1, it.z + 1));
       b.setAttribute('aria-pressed', String(i === chosen));
       b.style.gridArea = `${it.z + 1} / ${it.x + 1} / span ${size.d} / span ${size.w}`;
       b.addEventListener('click', () => {
@@ -139,48 +125,83 @@ export function furnishPanel(d: Desk, p: Project, room: Room): HTMLElement[] {
     tools.replaceChildren(
       ...(it
         ? [
-            h('strong', {}, t.names[it.kind]),
+            h('strong', {}, named(it.kind)),
             ...(CATALOG[it.kind].fixed ? [] : [button(t.turn, turn)]),
+            button(t.copy, () => {
+              [brush, chosen] = [it.kind, null];
+              paint();
+            }),
             button(t.drop, drop, 'danger'),
           ]
-        : [h('span', { class: 'hint' }, brush === null ? t.hint : t.place(t.names[brush]))]),
+        : [h('span', { class: 'hint' }, brush === null ? t.hint : t.place(named(brush)))]),
     );
   }
 
-  const shelf = (group: keyof typeof GROUPS) =>
-    h(
-      'div',
-      { class: 'choices', role: 'group', 'aria-label': t.groups[group] },
-      h('p', { class: 'label' }, t.groups[group]),
-      h(
-        'div',
-        { class: 'options' },
-        ...GROUPS[group].map((kind) => {
-          const b = h('button', { type: 'button', class: 'choice' }, t.names[kind]);
-          b.addEventListener('click', () => {
-            brush = brush === kind ? null : kind;
-            chosen = null;
-            paint();
-            floor.scrollIntoView({ block: 'nearest' });
-          });
-          chips.set(kind, b);
-          return b;
-        }),
-      ),
+  /** Una pieza del catálogo, con su dibujo. */
+  const chip = ({ kind }: Entry) => {
+    const b = h(
+      'button',
+      { type: 'button', class: 'choice', 'aria-pressed': String(kind === brush) },
+      d.piece(kind),
+      h('span', {}, named(kind)),
     );
+    b.addEventListener('click', () => {
+      brush = brush === kind ? null : kind;
+      chosen = null;
+      paint();
+      floor.scrollIntoView({ block: 'nearest' });
+    });
+    chips.set(kind, b);
+    return b;
+  };
+  const shown = h('div', { class: 'options' });
+  const count = h('p', { class: 'hint', role: 'status' });
+  const tabs = SHELF_IDS.map((id) => {
+    const b = button(shelfName(id, d.locale), () => {
+      field.value = '';
+      open(id);
+    });
+    return [id, b] as const;
+  });
+  /** Enseña una categoría o, si se busca algo, lo que haya en todas. */
+  function open(id: ShelfId | null): void {
+    shelf = id ?? shelf;
+    const found = search(field.value);
+    const list = field.value.trim() ? found : found.filter((e) => e.shelf === shelf);
+    chips.clear();
+    shown.replaceChildren(...list.map(chip));
+    count.replaceChildren(field.value.trim() ? t.found(list.length) : '');
+    for (const [key, b] of tabs) {
+      b.setAttribute('aria-pressed', String(!field.value.trim() && key === shelf));
+    }
+  }
+  const field = h('input', { type: 'search', 'aria-label': t.search });
+  field.placeholder = t.search;
+  field.addEventListener('input', () => open(null));
+  let shelf: ShelfId = SHELF_IDS[0] ?? 'work';
+
   const all = [
     back,
     h('h3', {}, t.title(textIn(room.name, d.locale))),
     floor,
     note,
     tools,
-    ...(['work', 'rest', 'decor'] as const).map(shelf),
+    h('h3', {}, t.shelves),
+    h('div', { class: 'field' }, field),
+    h(
+      'div',
+      { class: 'shelves', role: 'group', 'aria-label': t.shelves },
+      ...tabs.map(([, b]) => b),
+    ),
+    count,
+    h('div', { class: 'choices pictures' }, shown),
     button(t.reset, () => {
       chosen = null;
       d.change('', () => put(room, 'items', undefined));
       paint();
     }),
   ];
+  open(null);
   paint();
   return all;
 }

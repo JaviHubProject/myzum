@@ -1,9 +1,9 @@
-import type { CityView, OfficeView, ScreenPoint } from '@myzum/engine/three';
-import type { AgentLook, Locale, PublicPage, TowerShape } from '@myzum/shared';
+import type { CityView, OfficeView, ScreenPoint, PieceShots } from '@myzum/engine/three';
+import type { AgentLook, Locale, PublicPage, TowerShape, FurnitureKind } from '@myzum/shared';
 import { holoPages } from '../cv.ts';
 import { h } from '../dom.ts';
 import { moveScene } from '../gestures.ts';
-import { planOf } from '../office.ts';
+import { planOf } from '../plan.ts';
 import { ASSETS } from '../office-view.ts';
 import { palette } from '../theme.ts';
 import { officeKey } from './draft.ts';
@@ -221,11 +221,18 @@ type Shots = {
   people: Map<AgentLook, HTMLCanvasElement>;
 };
 
-/** Las fotos de las torres y los personajes para elegir. Se hacen una vez, al necesitarlas. */
+/** Lado de la foto de un mueble. */
+const PIECE = 168;
+
+/** Las fotos de las torres, los personajes y los muebles para elegir. Se hacen una vez, al necesitarlas. */
 export class Album {
   readonly #accent: string;
   #towers: Promise<Shots['towers']> | null = null;
   #people: Promise<Shots['people']> | null = null;
+  #studio: Promise<PieceShots> | null = null;
+  readonly #pieces = new Map<FurnitureKind, HTMLCanvasElement>();
+  #queue: Promise<unknown> = Promise.resolve();
+  #closed = false;
 
   constructor(accent: string) {
     this.#accent = accent;
@@ -254,6 +261,38 @@ export class Album {
   tower(shape: TowerShape): HTMLCanvasElement {
     this.#towers ??= import('@myzum/engine/three').then((e) => e.towerShots(this.#accent));
     return this.#slot(this.#towers, shape, 132, 200);
+  }
+
+  /** Un mueble. Se van haciendo de una en una, entre fotograma y fotograma, y se guardan. */
+  piece(kind: FurnitureKind): HTMLCanvasElement {
+    const canvas = h('canvas', { 'aria-hidden': 'true' });
+    [canvas.width, canvas.height] = [PIECE, PIECE];
+    this.#queue = this.#queue.then(() => this.#draw(kind, canvas)).catch(() => undefined);
+    return canvas;
+  }
+
+  /** Sin 3D no hay dibujo, y el nombre está escrito debajo. */
+  async #draw(kind: FurnitureKind, canvas: HTMLCanvasElement): Promise<void> {
+    let shot = this.#pieces.get(kind);
+    if (!shot) {
+      // Si ya se está mirando otra categoría, esta no corre prisa.
+      if (!canvas.isConnected || this.#closed) return;
+      this.#studio ??= import('@myzum/engine/three').then((e) => e.pieceShots(ASSETS));
+      const studio = await this.#studio;
+      if (this.#closed) return;
+      shot = studio.shoot(kind);
+      this.#pieces.set(kind, shot);
+      await new Promise((next) => setTimeout(next));
+    }
+    canvas.getContext('2d')?.drawImage(shot, 0, 0, PIECE, PIECE);
+  }
+
+  stop(): void {
+    this.#closed = true;
+    void this.#studio?.then(
+      (s) => s.dispose(),
+      () => undefined,
+    );
   }
 
   person(look: AgentLook): HTMLCanvasElement {

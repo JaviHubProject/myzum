@@ -755,3 +755,25 @@
   background: var(--accent);
   outline: 2px solid #fff;
 }
+
+/* El catálogo de muebles (ADR 0047): categorías en fila y una foto por pieza. */
+.shelves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.shelves button {
+  min-height: 2.75rem;
+  padding: 0 0.8rem;
+  font-size: 0.88rem;
+}
+
+.shelves button[aria-pressed='true'] {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.pictures .choice canvas {
+  border-radius: 0.5rem;
+}

@@ -111,11 +111,17 @@ describe('web compilada', () => {
     const editing = later.filter((f) => f.name.includes('/editor-'));
     expect(editing).toHaveLength(1);
     expect(weight(editing)).toBeLessThan(30_000);
+    // El catálogo de muebles, solo al abrir una sala (ADR 0047).
+    const catalogue = later.filter((f) => f.name.includes('/furnish-'));
+    expect(catalogue).toHaveLength(1);
+    expect(weight(catalogue)).toBeLessThan(10_000);
     // El validador solo lo pide el editor: ningún otro trozo lo nombra.
     const checking = later.filter((f) => /^assets\/app\/src-[\w-]+\.js$/.test(f.name));
     expect(checking).toHaveLength(1);
     expect(weight(checking)).toBeLessThan(32_000);
-    const visiting = later.filter((f) => ![...editing, ...checking].includes(f) && !isPdf(f.name));
+    const visiting = later.filter(
+      (f) => ![...editing, ...catalogue, ...checking].includes(f) && !isPdf(f.name),
+    );
     for (const f of visiting) expect(f.bytes.toString(), f.name).not.toContain('/src-');
     expect(weight(visiting)).toBeLessThan(215_000);
     // Solo se descarga al elegir un PDF en el editor.
@@ -123,7 +129,10 @@ describe('web compilada', () => {
     expect(reader).toHaveLength(1);
     expect(weight(reader)).toBeLessThan(550_000);
     // Los modelos solo están si se han compilado (`pnpm assets:build`): en la CI, no.
-    const models = text(/^assets\/kenney\/.*\.glb$/).reduce((n, f) => n + f.bytes.length, 0);
-    expect(models).toBeLessThan(1_500_000);
+    // Cada uno por separado: nadie se los descarga todos.
+    for (const { name, bytes } of text(/^assets\/kenney\/.*\.glb$/)) {
+      const most = name.endsWith('catalogue.glb') ? 400_000 : 200_000;
+      expect(bytes.length, name).toBeLessThan(name.includes('/characters/') ? 110_000 : most);
+    }
   });
 });

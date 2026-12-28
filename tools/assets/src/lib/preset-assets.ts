@@ -7,6 +7,7 @@ export const SAFE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 export interface PresetAssets {
   preset: string;
   furniture: { pack: string; models: string[] };
+  catalogue?: { pack: string; models: string[] };
   characters: { pack: string; models: string[]; accessories: string[]; animations: string[] };
 }
 
@@ -15,6 +16,7 @@ export function parsePresetAssets(raw: unknown, source: string): PresetAssets {
   const ids = [
     p?.preset,
     ...(p?.furniture?.models ?? []),
+    ...(p?.catalogue?.models ?? []),
     ...(p?.characters?.models ?? []),
     ...(p?.characters?.accessories ?? []),
   ];

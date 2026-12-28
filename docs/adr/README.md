@@ -47,3 +47,4 @@ sustituidas por la nueva.
 | [0044](0044-muebles-a-mano.md)                                   | Los muebles de cada sala se colocan a mano                                              |
 | [0045](0045-equipo-de-agentes-en-directo.md)                     | El equipo de agentes de IA, en directo en la oficina                                    |
 | [0046](0046-real-simulado-o-en-calma-por-edificio.md)            | Real, simulado o en calma, edificio a edificio                                          |
+| [0047](0047-catalogo-grande-de-muebles.md)                       | Catálogo grande de muebles y personajes                                                 |

@@ -37,8 +37,8 @@ Cada preset declara los modelos que necesita en
 
 1. Extrae del zip **solo** esas entradas, con ids validados para no permitir path
    traversal.
-2. Mobiliario: une todos los modelos en **un `furniture.glb`** por preset, con un nodo raíz
-   por modelo con su id.
+2. Mobiliario: une los modelos de serie en **un `furniture.glb`** por preset, con un nodo raíz
+   por modelo con su id, y el resto del catálogo en `catalogue.glb` (ADR 0047).
 3. Personajes: un GLB por personaje, conservando **solo** las animaciones declaradas
    (`idle`, `walk`, `sprint`, `sit`, `interact-right`, `emote-yes`, `emote-no` y
    `static`).
@@ -51,7 +51,8 @@ Resultado actual del preset `web-app`:
 | Archivo                      | Tamaño     | Original                    |
 | ---------------------------- | ---------- | --------------------------- |
 | `furniture.glb` (39 modelos) | 150 KB     | ~1,9 MB en 140 GLB del pack |
-| `characters/*.glb` (6)       | ~85 KB c/u | ~239 KB c/u                 |
+| `catalogue.glb` (56 modelos) | 313 KB     |                             |
+| `characters/*.glb` (18)      | ~85 KB c/u | ~239 KB c/u                 |
 | `accessories/*.glb` (2)      | 6–7 KB     |                             |
 
 La salida va a `apps/web/public/assets/kenney/` (ignorada por git) y se carga **de forma

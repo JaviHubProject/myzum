@@ -319,20 +319,32 @@ describe('visita', () => {
     await page.click('.edit-panel .row >> text=Quitar');
     expect(await page.locator('.piece', { hasText: /^Alfombra$/ }).count()).toBe(0);
     // Delante de una puerta no se puede.
+    await page.click('.shelves >> text=Plantas');
     await page.locator('.choice', { hasText: /^Planta$/ }).click();
     await cell(1, 3);
     expect(await text(page, '.edit-panel .wrong')).toContain('cerraría el paso');
+    // Se encuentra por su nombre, esté en la categoría que esté.
+    await page.getByLabel('Buscar un mueble').fill('acuár');
+    expect(await page.locator('.shelves ~ .choices .choice').count()).toBe(1);
     await page.click('.options >> text=Acuario');
     await cell(1, 5);
     await cell(3, 5);
     await page.click('.edit-panel .row >> text=Girar');
     await page.click('.edit-panel .row >> text=Girar');
+    // Uno de los que van en el otro archivo de modelos: la oficina se sigue pudiendo dibujar.
+    await page.getByLabel('Buscar un mueble').fill('reclinable');
+    await page.click('.options >> text=Sillón reclinable');
+    await cell(6, 1);
+    await page.waitForTimeout(2500);
+    expect(await text(page, '.edit-status')).not.toContain('no puede mostrar');
     await page.click('.edit-top .save');
     await page.waitForSelector('.edit-status >> text=Todo guardado');
     const sent = parsePageConfig(saved[0]?.body);
     const room = sent.data?.projects[0]?.rooms?.find((r) => r.kind === 'backend');
-    expect(room?.items?.map((i) => i.kind)).toEqual(['desk', 'laptop', 'plant', 'aquarium']);
-    expect(room?.items?.at(-1)).toEqual({ kind: 'aquarium', x: 2, z: 4, rot: 2 });
+    expect(room?.items?.map((i) => i.kind)).toEqual([
+      ...['desk', 'laptop', 'plant', 'aquarium', 'recliner'],
+    ]);
+    expect(room?.items?.at(-2)).toEqual({ kind: 'aquarium', x: 2, z: 4, rot: 2 });
   });
 
   it('el editor lleva al campo que falla, y deshacer vuelve atrás', async () => {

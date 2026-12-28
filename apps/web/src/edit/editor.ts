@@ -278,6 +278,7 @@ export function editorView(o: EditorOptions): LiveView {
     say,
     tower: (shape) => album.tower(shape),
     person: (look) => album.person(look),
+    piece: (kind) => album.piece(kind),
     sendCv: (file) => void uploadCv(file),
     download: () => saveFile(`${draft.page.slug}.myzum.json`, JSON.stringify(draft, null, 2)),
     upload: (file) => void restore(file),
@@ -745,6 +746,7 @@ export function editorView(o: EditorOptions): LiveView {
       closed = true;
       clearTimeout(waiting);
       watch.disconnect();
+      album.stop();
       removeEventListener('beforeunload', guard);
       removeEventListener('storage', onStorage);
       removeEventListener('keydown', onKey);

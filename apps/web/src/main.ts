@@ -1,4 +1,3 @@
-import type { OfficeLayout } from '@myzum/engine';
 import type { Locale, PublicPage, PublicProject } from '@myzum/shared';
 import { loadMe, signOut } from './account.ts';
 import type { Me } from './account.ts';
@@ -19,8 +18,8 @@ import { initialLocale, saveLocale, STRINGS, textIn } from './i18n.ts';
 import { LiveLink, codeIn, dropCodes, saveCode, savedCode } from './live.ts';
 import { looksFor, shared } from './modes.ts';
 import type { Look } from './modes.ts';
-import { planOf } from './office.ts';
-import { officeView } from './office-view.ts';
+import type * as Inside from './inside.ts';
+import { hasOffice } from './office.ts';
 import { savedView, saveView } from './prefs.ts';
 import { dropDraft, purgeDraft } from './kept.ts';
 import { anchorOf, connectedView, noticeView, textView } from './text-view.ts';
@@ -48,6 +47,8 @@ let activity = new Activity([]);
 let front = 0;
 /** Proyecto que se ha pedido ver en texto desde su oficina, sin cambiar la vista elegida. */
 let plain: string | null = null;
+/** Las oficinas por dentro: se descargan al entrar en la primera. */
+let inside: typeof Inside | null = null;
 let live: LiveView | null = null;
 /** La ciudad, mientras sea la vista elegida: sigue viva al entrar y salir de una torre. */
 let host: CityHost | null = null;
@@ -60,7 +61,7 @@ type Screen =
   | { kind: 'city' }
   | { kind: 'cards' }
   | { kind: 'text'; project: PublicProject | undefined }
-  | { kind: 'office'; project: PublicProject; plan: OfficeLayout };
+  | { kind: 'office'; project: PublicProject };
 
 /** Qué toca enseñar según la dirección (`#proyecto-<id>`) y la vista elegida. */
 function screenOf(data: PublicPage): Screen {
@@ -68,8 +69,8 @@ function screenOf(data: PublicPage): Screen {
   if (view === 'text' || (location.hash && !project)) return { kind: 'text', project };
   const hub = view === 'city' && !flat ? 'city' : 'cards';
   if (!project) return { kind: hub };
-  const plan = plain === project.id ? null : planOf(project, STRINGS[locale].office.you);
-  return plan ? { kind: 'office', project, plan } : { kind: 'text', project };
+  const kind = plain !== project.id && hasOffice(project) ? 'office' : 'text';
+  return { kind, project };
 }
 const keyOf = (screen: Screen) =>
   screen.kind === 'office' ? `office ${screen.project.id}` : screen.kind;
@@ -216,6 +217,20 @@ function render(): void {
   const data = page;
   if (!data) return;
   const screen = screenOf(data);
+  if (screen.kind === 'office' && !inside) {
+    // Mientras tanto se queda lo que hubiera. Si no se puede descargar, queda el texto.
+    void import('./inside.ts').then(
+      (m) => {
+        inside = m;
+        render();
+      },
+      () => {
+        plain = screen.project.id;
+        render();
+      },
+    );
+    return;
+  }
   current = keyOf(screen);
   const inCity = view === 'city' && !flat;
   const { accent, tint, night } = palette(data.page.theme);
@@ -277,12 +292,16 @@ function render(): void {
     else scrollTo(0, 0);
     return;
   }
-  if (screen.kind === 'office') {
-    const { project, plan } = screen;
+  const plan =
+    screen.kind === 'office'
+      ? (inside?.planOf(screen.project, STRINGS[locale].office.you) ?? null)
+      : null;
+  if (screen.kind === 'office' && inside && plan) {
+    const { project } = screen;
     const city = host;
     const index = data.projects.indexOf(project);
     front = index;
-    const next = officeView(project, plan, {
+    const next = inside.officeView(project, plan, {
       locale,
       calm: calm.matches,
       activity,

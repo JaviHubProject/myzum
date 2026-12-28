@@ -1,4 +1,4 @@
-import type { AgentLook, TowerShape } from '@myzum/shared';
+import type { AgentLook, FurnitureKind, TowerShape } from '@myzum/shared';
 import {
   AnimationMixer,
   Box3,
@@ -12,8 +12,11 @@ import {
 } from 'three';
 import type { Object3D } from 'three';
 import { layoutDistrict } from '../core/district.ts';
+import { CATALOG } from '../core/furniture.ts';
+import { showcase } from '../core/layout.ts';
 import { City, DAYLIGHT } from './city.ts';
 import { CHARACTERS, loadKit } from './kit.ts';
+import { buildOffice, CELL } from './office.ts';
 import { disposeTree } from './stage.ts';
 import { SHAPES } from './towers.ts';
 
@@ -63,12 +66,20 @@ class Photographer {
   }
 }
 
+/** Lado de la foto de un mueble, en píxeles. */
+const SHOT = 168;
+export interface PieceShots {
+  shoot: (kind: FurnitureKind) => HTMLCanvasElement;
+  dispose: () => void;
+}
+
 /** Una foto de cada personaje. */
 export async function portraits(assets: string): Promise<Map<AgentLook, HTMLCanvasElement>> {
   const looks = Object.keys(CHARACTERS) as AgentLook[];
   const kit = await loadKit(
     assets,
     looks.map((look) => ({ role: 'backend', look })),
+    [],
   );
   const camera = new Photographer(160, 160);
   try {
@@ -90,6 +101,38 @@ export async function portraits(assets: string): Promise<Map<AgentLook, HTMLCanv
   } finally {
     camera.dispose();
   }
+}
+
+/** Fotos de los muebles, según se vayan pidiendo: los modelos se descargan una vez. */
+export async function pieceShots(assets: string): Promise<PieceShots> {
+  const loaded = await loadKit(
+    assets,
+    [],
+    Object.values(CATALOG).flatMap((f) => f.pieces.flatMap((p) => p.model ?? [])),
+  );
+  // Sin paredes: solo el mueble y el suelo que pisa.
+  const furniture = new Map([...loaded.furniture].filter(([id]) => !id.startsWith('wall')));
+  const camera = new Photographer(SHOT, SHOT);
+  return {
+    shoot: (kind) => {
+      const preset = showcase(kind, '#6d5a99');
+      const theme = { accent: '#ffd24a', base: '#4a3b70' };
+      const { group, inside } = buildOffice({ preset }, { ...loaded, furniture }, theme);
+      // La losa y su filo no hacen falta.
+      for (const child of group.children) child.visible = child === inside;
+      camera.scene.add(group);
+      const { w, h } = preset.size;
+      const half = { x: ((w - 1) * CELL) / 2, z: ((h - 1) * CELL) / 2 };
+      // Entero, también si es más alto que ancho.
+      const top = Math.max(0.45, new Box3().setFromObject(group).max.y);
+      const box = new Box3(new Vector3(-half.x, 0, -half.z), new Vector3(half.x, top, half.z));
+      const shot = camera.shoot(box, 0.55, 0.5, top > 0.8 ? 1.24 : 1.04);
+      camera.scene.remove(group);
+      disposeTree(group);
+      return shot;
+    },
+    dispose: () => camera.dispose(),
+  };
 }
 
 /** Una foto de cada forma de torre, con los colores que trae. */

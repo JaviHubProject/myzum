@@ -1,5 +1,12 @@
-import type { AgentLook, AgentRole, LocalizedText, RoomItem, RoomKind } from '@myzum/shared';
-import { checkItems, entriesOf, stand, walkable } from './furniture.ts';
+import type {
+  AgentLook,
+  AgentRole,
+  FurnitureKind,
+  LocalizedText,
+  RoomItem,
+  RoomKind,
+} from '@myzum/shared';
+import { checkItems, entriesOf, footprint, stand, walkable } from './furniture.ts';
 import type { CellRect } from './grid.ts';
 import { buildGrid, freeCells, isCommon } from './preset.ts';
 import type { AgentDef, FurnitureDef, PresetDef, RoomDef, SeatDef } from './preset.ts';
@@ -189,6 +196,22 @@ function furnish(plan: PresetDef, from: PresetDef, { room, model, rect }: Placed
   plan.coffeeSpots.push(...makesCoffee.map((c) => move(c)));
 }
 
+/** Un mueble solo, sobre un trozo de suelo: para hacerle la foto del catálogo. */
+export function showcase(kind: FurnitureKind, color: string): PresetDef {
+  const { w, d } = footprint({ kind, rot: 0 });
+  const rect = { x: 0, z: 0, w: w + 2, d: d + 2 };
+  const name = { es: kind };
+  const plan: PresetDef = {
+    ...{ id: 'web-app', size: { w: rect.w, h: rect.d }, partitions: [], doors: [] },
+    ...{ furniture: [], procedural: [], seats: [], lounge: [], coffeeSpots: [], agents: [] },
+    rooms: [{ id: kind, kind: 'backend', name, rect, color }],
+    entrance: { i: 0, j: 0 },
+  };
+  const items = [{ kind, x: 1, z: 1, rot: 0 }];
+  arrange(plan, { id: kind, kind: 'backend', name, items, agents: [] }, rect);
+  return plan;
+}
+
 /** Los muebles colocados a mano. El que no quepa, con la planta de ahora, no se dibuja. */
 function arrange(plan: PresetDef, room: OfficeRoom, rect: CellRect): void {
   const items = room.items ?? [];
@@ -264,20 +287,26 @@ function seat(plan: PresetDef, { room, rect }: Placed): void {
   );
 }
 
-/** Sitios libres para más sillas, dejando paso: primero salteados y, si no llega, todos. */
+/**
+ * Sitios libres para más sillas, del mejor al peor: salteados y dejando paso, el resto de la sala y, si
+ * está llena de muebles, donde se pueda. Nadie se queda fuera de la oficina por falta de silla.
+ */
 function chairs(plan: PresetDef, id: string, rect: CellRect, own: readonly SeatDef[]): SeatDef[] {
-  const nextToDoor = (c: { i: number; j: number }) =>
+  const near = (c: { i: number; j: number }) =>
     plan.doors.some((d) => Math.abs(d.i - c.i) + Math.abs(d.j - c.j) === 1);
-  const free = freeCells(buildGrid(plan), rect).filter(
-    (c) =>
-      c.j >= rect.z + 2 && !nextToDoor(c) && !own.some((s) => s.at.i === c.i && s.at.j === c.j),
-  );
+  const grid = buildGrid(plan);
+  const taken = new Set([...plan.seats, ...own].map((s) => `${s.at.i},${s.at.j}`));
+  const freeIn = (r: CellRect) => freeCells(grid, r).filter((c) => !taken.has(`${c.i},${c.j}`));
+  const here = freeIn(rect);
   const apart = (c: { i: number; j: number }) =>
     (c.i - rect.x) % 2 === 1 && (c.j - rect.z) % 2 === 0;
-  return [...free.filter(apart), ...free.filter((c) => !apart(c))].map((at, k) => ({
-    id: `${id}-${own.length + k + 1}`,
-    room: id,
-    at,
-    facing: 0,
-  }));
+  const roomy = here.filter((c) => c.j >= rect.z + 2 && !near(c));
+  const elsewhere = plan.rooms.filter((r) => r.id !== id).flatMap((r) => freeIn(r.rect));
+  const all = [
+    ...roomy.filter(apart),
+    ...roomy.filter((c) => !apart(c)),
+    ...here.filter((c) => !roomy.includes(c)),
+    ...elsewhere,
+  ];
+  return all.map((at, k) => ({ id: `${id}-${own.length + k + 1}`, room: id, at, facing: 0 }));
 }

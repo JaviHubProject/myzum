@@ -67,5 +67,9 @@ export const towerLook = z.strictObject({
 export type TowerLook = z.infer<typeof towerLook>;
 
 /** Personajes que puede ser un agente. Si falta, el de su papel. */
-export const agentLook = z.enum(['woman-1', 'woman-2', 'man-1', 'man-2', 'worker', 'robot']);
+export const agentLook = z.enum([
+  ...(['woman-1', 'woman-2', 'woman-3', 'woman-4', 'woman-5', 'woman-6'] as const),
+  ...(['man-1', 'man-2', 'man-3', 'man-4', 'man-5', 'man-6', 'man-7'] as const),
+  ...(['worker', 'robot', 'alien', 'knight', 'zombie'] as const),
+]);
 export type AgentLook = z.infer<typeof agentLook>;

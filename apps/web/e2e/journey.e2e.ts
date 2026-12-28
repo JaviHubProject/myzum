@@ -387,9 +387,17 @@ describe('una persona nueva', () => {
     await leo.waitForSelector('.edit-status >> text=Añade al menos un proyecto');
     await leo.click('.repos >> text=brujula');
     await leo.click('.repos >> text=faro');
+    // Las obras duran unos segundos: se apunta lo que va diciendo, que en una máquina lenta se escapa.
+    const told = await leo.evaluateHandle(() => {
+      const said: string[] = [];
+      const status = document.querySelector('.edit-status');
+      const note = () => said.push(status?.textContent ?? '');
+      if (status) new MutationObserver(note).observe(status, { childList: true });
+      return said;
+    });
     await leo.click('text=Construir 2 edificios');
-    await leo.waitForSelector('.tag >> text=Construyendo brujula');
     await leo.waitForSelector('.edit-status >> text=Tu ciudad está lista');
+    expect((await told.jsonValue()).join('\n')).toMatch(/2 edificios en obras/);
     await leo.click('.buildings .open >> text=brujula');
     await leo.click('.tabs >> text=Datos');
     expect(await leo.getByLabel('Qué es').first().inputValue()).toBe('Orienta a quien se pierde.');
