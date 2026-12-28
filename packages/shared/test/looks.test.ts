@@ -19,6 +19,11 @@ describe('aspecto (ADR 0029)', () => {
     { color: 'url(https://evil.test)' },
     { trim: '#ffffff; background: url(x)' },
     { model: 'https://evil.test/x.glb' },
+    { facade: 'glass' },
+    { height: 900 },
+    { extras: ['garden', 'casino'] },
+    { extras: 'garden' },
+    { extras: Array(6).fill('garden') },
   ])('una torre no admite %j', (look) => {
     expect(towerLook.safeParse(look).success).toBe(false);
   });

@@ -12,16 +12,17 @@ import {
   ShapeGeometry,
   SphereGeometry,
   SRGBColorSpace,
+  TorusGeometry,
   Vector2,
 } from 'three';
-import type { TowerLook, TowerShape } from '@myzum/shared';
+import type { TowerFacade, TowerLook, TowerShape } from '@myzum/shared';
 import type { Rng } from '../core/rng.ts';
 import type { Builder } from './builder.ts';
 
 /** Alto de una planta en la fachada. */
 const FLOOR = 1.6;
 type Outline = [number, number][];
-export type Facade = 'grid' | 'bands' | 'fins';
+export type Facade = TowerFacade;
 
 export interface Section {
   outline: Outline;
@@ -118,7 +119,17 @@ export function shaft(sections: readonly Section[]): BufferGeometry {
 const HULL = 10; // lado de la planta de una oficina
 const LEAVES = ['#5fbf6d', '#3f9d55', '#8ad07a'];
 
-/** Seis edificios distintos. Con más proyectos se repiten, con otra altura y otro tono. */
+/** Círculo o polígono regular. Con pocos lados, con una cara mirando al frente. */
+function regular(r: number, sides: number): Outline {
+  return Array.from({ length: sides }, (_, i) => {
+    const a = ((i + 0.5) / sides) * Math.PI * 2 - Math.PI / 2;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  });
+}
+const turned = (outline: Outline, a: number): Outline =>
+  outline.map(([x, z]) => [x * Math.cos(a) - z * Math.sin(a), z * Math.cos(a) + x * Math.sin(a)]);
+
+/** Un edificio distinto por forma. Con más proyectos se repiten, con otra altura y otro tono. */
 const DESIGNS: Record<TowerShape, Design> = {
   spire: {
     // Aguja: retranqueo y pirámide.
@@ -229,6 +240,175 @@ const DESIGNS: Record<TowerShape, Design> = {
       }
     },
   },
+  twist: {
+    // Torsión: por encima de la oficina, cada tramo gira un poco más.
+    sections: [
+      { outline: rect(HULL + 3, HULL + 3, 0.6), from: 0, to: 18 },
+      ...Array.from({ length: 9 }, (_, i) => ({
+        outline: turned(rect(HULL + 1.6 - i * 0.35, HULL + 1.6 - i * 0.35, 0.6), (i + 1) * 0.13),
+        from: 18 + i * 2,
+        to: 20 + i * 2,
+      })),
+    ],
+    facade: 'bands',
+    tint: '#a8b8f8',
+    crown: (b, accent) => {
+      const at = new BoxGeometry(HULL - 3, 1.2, HULL - 3).rotateY(-1.25);
+      b.geometry(at, '#eef0ff', 0, 0.6, 0);
+      b.geometry(new ConeGeometry(2.6, 6.5, 4), accent, 0, 4.4, 0);
+    },
+  },
+  drum: {
+    // Tambor: redonda, con un anillo y una cúpula.
+    sections: [{ outline: regular(7.3, 28), from: 0, to: 27 }],
+    facade: 'bands',
+    tint: '#8fd4d9',
+    crown: (b, accent) => {
+      b.geometry(new CylinderGeometry(7.5, 7.5, 0.7, 28), accent, 0, 0.35, 0);
+      b.geometry(new CylinderGeometry(5.6, 6.2, 1.4, 28), '#eef7f8', 0, 1.3, 0);
+      const dome = new SphereGeometry(5, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.72, 1);
+      b.geometry(dome, '#c9eef2', 0, 2, 0);
+      for (let i = 0; i < 8; i++) {
+        const rib = new BoxGeometry(0.16, 0.3, 5).translate(0, 0, 0);
+        b.geometry(rib, accent, 0, 5.55, 0, (i / 8) * Math.PI);
+      }
+      b.box(0.2, 3, 0.2, '#ffffff', 0, 7, 0);
+    },
+  },
+  steps: {
+    // Escalones: como los rascacielos de los años treinta.
+    sections: [
+      { outline: rect(HULL + 4.6, HULL + 4.2), from: 0, to: 18 },
+      { outline: rect(HULL + 1.6, HULL + 1.2), from: 18, to: 27 },
+      { outline: rect(HULL - 1.6, HULL - 2), from: 27, to: 35 },
+      { outline: rect(HULL - 4.6, HULL - 5), from: 35, to: 41 },
+    ],
+    facade: 'fins',
+    tint: '#e8cf9f',
+    crown: (b, accent) => {
+      b.box(4.4, 1, 4, accent, 0, 0.5, 0);
+      b.box(3, 1.4, 2.6, '#f7ecd4', 0, 1.7, 0);
+      b.geometry(new ConeGeometry(1, 5.6, 8), accent, 0, 5.2, 0);
+      b.box(0.14, 3, 0.14, '#fff8e8', 0, 9, 0);
+    },
+  },
+  clock: {
+    // Reloj: una esfera en cada cara y tejado a cuatro aguas.
+    sections: [
+      { outline: rect(HULL + 3, HULL + 3, 0.7), from: 0, to: 22 },
+      { outline: rect(HULL - 1.4, HULL - 1.4, 0.4), from: 22, to: 31 },
+    ],
+    facade: 'grid',
+    tint: '#d9a08a',
+    crown: (b, accent) => {
+      const k = (HULL - 1.4) / 2;
+      b.box(k * 2 + 0.8, 0.8, k * 2 + 0.8, '#f6e6da', 0, 0.4, 0);
+      b.box(k * 2, 6.4, k * 2, '#c98f78', 0, 4, 0);
+      for (let i = 0; i < 4; i++) {
+        const turn = (i * Math.PI) / 2;
+        const [x, z] = [Math.sin(turn), Math.cos(turn)];
+        const face = (g: BufferGeometry, color: string, out: number) =>
+          b.geometry(g, color, x * (k + out), 4.1, z * (k + out), turn);
+        face(new CylinderGeometry(2.6, 2.6, 0.2, 28).rotateX(Math.PI / 2), accent, 0.08);
+        face(new CylinderGeometry(2.25, 2.25, 0.2, 28).rotateX(Math.PI / 2), '#fffaf0', 0.16);
+        face(new BoxGeometry(0.2, 1.7, 0.1).translate(0, 0.75, 0), '#3a3350', 0.32);
+        face(new BoxGeometry(1.25, 0.2, 0.1).translate(0.5, 0, 0), '#3a3350', 0.32);
+      }
+      const roof = new ConeGeometry(1, 1, 4, 1).rotateY(Math.PI / 4).scale(6.6, 5.2, 6.6);
+      b.geometry(roof, accent, 0, 9.8, 0);
+    },
+  },
+  helipad: {
+    // Helipuerto: la plataforma sobresale y tiene su helicóptero.
+    sections: [{ outline: rect(HULL + 2.6, HULL + 3.4, 2), from: 0, to: 29 }],
+    facade: 'grid',
+    tint: '#b4bfcf',
+    crown: (b, accent) => {
+      b.geometry(new CylinderGeometry(3, 4.2, 1.6, 12), '#8d97a8', 0, 0.8, 0);
+      b.geometry(new CylinderGeometry(6.7, 6.3, 0.6, 28), '#4a5366', 0, 1.9, 0);
+      b.geometry(new CylinderGeometry(5.6, 5.6, 0.05, 28), accent, 0, 2.23, 0);
+      b.geometry(new CylinderGeometry(5.1, 5.1, 0.06, 28), '#4a5366', 0, 2.25, 0);
+      for (const x of [-1.5, 1.5]) b.box(0.7, 0.07, 4.4, '#ffffff', x, 2.29, 0);
+      b.box(2.6, 0.07, 0.7, '#ffffff', 0, 2.3, 0);
+      const body = new SphereGeometry(1.15, 14, 10).scale(0.85, 0.9, 1.35);
+      b.geometry(body, accent, 0, 3.9, 0.4);
+      b.box(0.34, 0.34, 3.2, accent, 0, 4.1, -2.2);
+      b.box(0.12, 1.3, 0.7, '#ffffff', 0, 4.6, -3.7);
+      b.box(0.14, 0.7, 0.14, '#2f3646', 0, 5.1, 0.3);
+      for (const turn of [0.5, 0.5 + Math.PI / 2]) {
+        b.geometry(new BoxGeometry(7, 0.06, 0.3), '#2f3646', 0, 5.45, 0.3, turn);
+      }
+      for (const x of [-0.8, 0.8]) b.box(0.12, 0.12, 2.6, '#2f3646', x, 2.6, 0.4);
+    },
+  },
+  crystal: {
+    // Cristal: planta de seis lados y punta tallada.
+    sections: [
+      { outline: regular(7.9, 6), from: 0, to: 21 },
+      { outline: regular(6.9, 6), from: 21, to: 34 },
+    ],
+    facade: 'fins',
+    tint: '#c3a6f5',
+    crown: (b, accent) => {
+      b.geometry(new CylinderGeometry(4.6, 6.9, 3.4, 6), '#dccbff', 0, 1.7, 0);
+      b.geometry(new ConeGeometry(4.6, 9.5, 6), accent, 0, 8.1, 0);
+      for (const [x, z, h] of [
+        [-4.2, 3, 5],
+        [4.4, -2.6, 6.2],
+        [3.4, 4, 3.6],
+      ] as const) {
+        b.geometry(new ConeGeometry(1.1, h, 5), '#eadfff', x, h / 2, z);
+      }
+    },
+  },
+  greenhouse: {
+    // Invernadero: un jardín cubierto en lo alto.
+    sections: [{ outline: rect(HULL + 3.6, HULL + 3.6, 1.2), from: 0, to: 22 }],
+    facade: 'grid',
+    tint: '#b9e3a4',
+    crown: (b, accent, rng) => {
+      const w = HULL + 1;
+      b.box(w, 0.6, w, '#7b5b43', 0, 0.3, 0);
+      for (let i = 0; i < 20; i++) {
+        const leaf = new IcosahedronGeometry(0.8 + rng.next() * 0.9, 0);
+        const at = () => (rng.next() - 0.5) * (w - 2.4);
+        b.geometry(leaf, rng.pick(LEAVES), at(), 1.2 + rng.next() * 1.8, at());
+      }
+      // La estructura: arcos y correas. Sin cristal, que taparía las plantas.
+      for (let i = 0; i <= 5; i++) {
+        const z = (i / 5 - 0.5) * w;
+        const arc = new TorusGeometry(w / 2, 0.13, 5, 18, Math.PI).scale(1, 0.86, 1);
+        b.geometry(arc, i % 5 ? '#f4fff0' : accent, 0, 0.5, z);
+      }
+      for (const a of [0.12, 0.31, 0.5, 0.69, 0.88]) {
+        const [x, y] = [Math.cos(a * Math.PI) * (w / 2), Math.sin(a * Math.PI) * (w / 2) * 0.86];
+        b.box(0.14, 0.14, w, '#f4fff0', x, y + 0.5, 0);
+      }
+    },
+  },
+  stack: {
+    // Bloques: tres cajas apiladas que no encajan del todo.
+    sections: [
+      { outline: rect(HULL + 3.4, HULL + 3.4), from: 0, to: 19 },
+      { outline: rect(HULL, HULL + 1.6).map(([x, z]) => [x + 1.6, z - 0.8]), from: 19, to: 27 },
+      { outline: rect(HULL + 1, HULL - 1.4).map(([x, z]) => [x - 1, z + 1.2]), from: 27, to: 35 },
+    ],
+    facade: 'grid',
+    tint: '#f6b26b',
+    crown: (b, accent) => {
+      const [x, z] = [-1, 1.2];
+      b.box(HULL + 1.4, 0.5, HULL - 1, accent, x, 0.25, z);
+      b.box(3.4, 1.8, 3, '#fff1df', x - 2.4, 1.4, z - 1.2);
+      b.geometry(new CylinderGeometry(1.3, 1.3, 2.6, 16), '#c9803e', x + 3, 1.8, z + 1);
+      b.geometry(new ConeGeometry(1.5, 1, 16), accent, x + 3, 3.6, z + 1);
+      for (const [dx, dz] of [
+        [-0.8, -0.8],
+        [0.8, 0.8],
+      ] as const) {
+        b.box(0.14, 1, 0.14, '#6b4a3a', x + 3 + dx, 0.6, z + 1 + dz);
+      }
+    },
+  },
 };
 
 /** El orden en que se reparten entre los proyectos que no eligen. */
@@ -305,3 +485,13 @@ export const tree = (b: Builder, x: number, z: number, rng: Rng): void => {
   const crown = new IcosahedronGeometry(0.75 + rng.next() * 0.45, 0);
   b.geometry(crown, rng.pick(['#4fa268', '#3c8a59', '#6cbb74']), x, 1.5, z);
 };
+
+/** Planta en la que se abre la oficina, más lo que necesita la primera sección para taparla. */
+const LEAST = 17;
+/** Cuánto crece o mengua una torre. Las repetidas cambian un poco; la altura elegida, bastante más. */
+export function growth(design: Design, look: TowerLook, lap: number, index: number): number {
+  const varied = lap === 0 ? 0 : ((lap * 5 + index * 3) % 7) - 3;
+  const chosen = look.height === 'tall' ? 10 : look.height === 'low' ? -8 : varied;
+  const first = design.sections[0]?.to ?? LEAST;
+  return Math.max(chosen, LEAST - first);
+}

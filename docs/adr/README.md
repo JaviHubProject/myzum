@@ -43,3 +43,4 @@ sustituidas por la nueva.
 | [0040](0040-lista-de-repos-al-entrar.md)                         | La lista de repos se lee al entrar, y lo que editas no se pierde                        |
 | [0041](0041-oficina-a-medida.md)                                 | La oficina se monta con las salas de cada proyecto                                      |
 | [0042](0042-datos-de-los-repos-conectados.md)                    | Rellenar un edificio con los datos de su repo                                           |
+| [0043](0043-mas-edificios-y-accesorios.md)                       | Más formas de edificio y accesorios que se combinan                                     |
