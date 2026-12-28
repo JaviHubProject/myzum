@@ -98,6 +98,7 @@ export class PageDO extends DurableObject<Env> {
       )
       .one();
     this.#history.tidy(input.config, Date.now());
+    this.#crew.tidy(input.config);
     return Promise.resolve({
       ok: true,
       schemaVersion: input.config.version,

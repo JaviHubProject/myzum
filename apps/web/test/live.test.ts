@@ -3,7 +3,7 @@ import type { CrewMember, VisitorEvent } from '@myzum/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Activity } from '../src/activity.ts';
 import { DAYS } from '../src/edit/guests.ts';
-import { codeIn, LIVE, LiveLink } from '../src/live.ts';
+import { codeIn, dropCodes, LIVE, LiveLink, saveCode, savedCode } from '../src/live.ts';
 import type { LinkState } from '../src/live.ts';
 
 const CODE = 'aB3-_'.repeat(8) + 'xyz';
@@ -39,6 +39,23 @@ it('saca el código de lo que se pega, y de nada más', () => {
   for (const bad of ['', 'x', `${CODE}a`, CODE.slice(1), `#proyecto-${CODE}`, `?k=${CODE}`]) {
     expect(codeIn(bad), bad).toBeNull();
   }
+});
+
+it('al salir de la cuenta no queda ningún código en la pestaña', () => {
+  const kept: Record<string, string> = { 'myzum:draft': 'x' };
+  const store = Object.defineProperties(kept, {
+    setItem: { value: (k: string, v: string) => void (kept[k] = v) },
+    getItem: { value: (k: string) => kept[k] ?? null },
+    removeItem: { value: (k: string) => Reflect.deleteProperty(kept, k) },
+  });
+  vi.stubGlobal('sessionStorage', store);
+  saveCode('ada', CODE);
+  saveCode('bea', CODE);
+  expect(savedCode('ada')).toBe(CODE);
+  dropCodes();
+  expect([savedCode('ada'), savedCode('bea')]).toEqual([null, null]);
+  expect(Object.keys(kept)).toEqual(['myzum:draft']);
+  vi.unstubAllGlobals();
 });
 
 describe('la actividad real', () => {

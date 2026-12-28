@@ -255,6 +255,8 @@ export function officeView(
     refresh();
     if (!signal) {
       office?.calm(true);
+      // Lo que decía el bocadillo puede ser de otra forma de mirar.
+      hush();
       return paintCrew();
     }
     const lead = office?.signal(signal) ?? null;

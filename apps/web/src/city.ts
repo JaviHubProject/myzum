@@ -105,6 +105,7 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
 
   const tags = projects.map((p, i) => {
     const el = h('button', { type: 'button', class: 'tag', tabindex: '-1' }, p.name);
+    el.setAttribute('data-made', s.sim.made);
     el.addEventListener('click', () => o.onEnter(p));
     el.addEventListener('pointerenter', () => glow(i));
     return el;
@@ -194,6 +195,10 @@ export function cityView(data: PublicPage, host: CityHost, o: CityViewOptions): 
   /** Estado del proyecto elegido. Los filos de las torres los pinta `host`. */
   let unlisten: () => void = () => undefined;
   function refresh(): void {
+    // Con edificios reales y simulados a la vez, el filo de una torre no basta: su nombre lo dice.
+    const made = projects.map((p) => o.activity.on(p.id) && !o.activity.live(p.id));
+    const mixed = made.includes(true) && made.includes(false);
+    tags.forEach((t, i) => t.classList.toggle('made', mixed && made[i] === true));
     paintHealth(state, projects[chosen]?.id ?? '', o.activity, o.locale);
   }
 

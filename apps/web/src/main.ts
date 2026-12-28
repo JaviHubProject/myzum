@@ -16,7 +16,7 @@ import { headerView } from './header.ts';
 import { homeView } from './home-view.ts';
 import type { Header, HeaderOptions, View } from './header.ts';
 import { initialLocale, saveLocale, STRINGS, textIn } from './i18n.ts';
-import { codeIn, LiveLink, saveCode, savedCode } from './live.ts';
+import { LiveLink, codeIn, dropCodes, saveCode, savedCode } from './live.ts';
 import { looksFor, shared } from './modes.ts';
 import type { Look } from './modes.ts';
 import { planOf } from './office.ts';
@@ -125,6 +125,8 @@ function tune(): void {
     link?.stop();
     link = null;
   }
+  // Sin nada real a la vista no hay conexión de la que avisar; que el código valía, sí se sabe.
+  if (!real && onAir && onAir.state !== 'refused') onAir = { ...onAir, state: 'live' };
   if (again && code !== null) connect(data.page.slug, code);
   refreshHeader();
   host?.paint();
@@ -166,6 +168,9 @@ function useCode(next: string): void {
   saveCode(page.page.slug, next);
   // Quien trae un código quiere ver lo real, haya mirado antes lo que haya mirado.
   picked.clear();
+  // Puede que ya se mirase lo real con otro código: se empieza de cero con este.
+  looks = new Map();
+  activity.watch(looks);
   tune();
   render();
 }
@@ -350,6 +355,7 @@ async function home(): Promise<void> {
         if (done) {
           // En un equipo compartido, lo que no se guardó no se queda.
           dropDraft();
+          dropCodes();
           show({ ...state, user: null }, null);
           document.querySelector<HTMLElement>('h1')?.focus();
         }

@@ -212,6 +212,8 @@ describe('el equipo de agentes en directo (ADR 0045)', () => {
       expect((await tell(key, beat())).status).toBe(409);
     }
     expect(await save(ada, staffed('ciudad-ada'), await revision())).toBe(200);
+    // Al volver a lo real no reaparece lo que se contó antes.
+    expect((await look('ciudad-ada', full)).crew).toEqual([]);
     expect((await tell(key, beat())).status).toBe(204);
   });
 

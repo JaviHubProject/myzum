@@ -76,6 +76,19 @@ export class Crew {
     return kept.now.length ? Math.min(...kept.now.map((m) => m.at)) + CREW_QUIET_MS : null;
   }
 
+  /** Tras guardar: lo de edificios que ya no enseñan lo real, o de personajes que ya no son de nadie. */
+  tidy(config: PageConfig): void {
+    const kept = this.#kv.get<Kept>(KEY);
+    if (!kept?.now.length) return;
+    const now = kept.now.filter((m) => {
+      const project = config.projects.find((p) => p.id === m.projectId);
+      return (
+        project && tellsReal(project) && project.agents?.some((a) => a.id === m.agent && a.crew)
+      );
+    });
+    if (now.length !== kept.now.length) this.#kv.put(KEY, { ...kept, now });
+  }
+
   forget(projectId: string): void {
     const kept = this.#kv.get<Kept>(KEY);
     if (!kept) return;

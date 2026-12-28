@@ -101,6 +101,11 @@ describe('formas de mirar', () => {
     h.refresh('mixed', { mode: 'full', state: 'waiting' });
     expect(note(h).text).toMatch(/simulado lo dice/);
     expect(note(h).attrs['class']).toContain('broken');
+    // Tras pulsar una que no todos tienen, tampoco queda pulsada.
+    h.refresh('live', { mode: 'full', state: 'live' });
+    expect(buttons.map((b) => b.attrs['aria-pressed'])).toEqual(['true', 'false', 'false']);
+    h.refresh('mixed', { mode: 'full', state: 'live' });
+    expect(buttons.map((b) => b.attrs['aria-pressed'])).toEqual(['false', 'false', 'false']);
     const inside = header({ about: 'Tienda' });
     expect(group(asFake(inside.el), `${LOOKS} en Tienda`)).toBeDefined();
   });

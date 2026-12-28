@@ -138,15 +138,19 @@ export function editorView(o: EditorOptions): LiveView {
   const save = button('', () => void store(), 'save');
   const out = button('', () => void show(), 'publish');
   const see = h('a', { class: 'see', href: '/' });
+  let opening = false;
   // A su dueño, su ciudad se le abre con lo real: se hace un código para él si no tiene uno.
   see.addEventListener('click', (e) => {
     const plain = e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey;
     if (!plain || o.local || slug === null || savedCode(slug)) return;
     e.preventDefault();
+    if (opening) return;
+    opening = true;
     const to = `/p/${slug}`;
     void guests()
       .watch()
       .then((done) => {
+        opening = false;
         if (!done) location.assign(to);
       });
   });
@@ -327,14 +331,20 @@ export function editorView(o: EditorOptions): LiveView {
         () => say(s.guests.copied),
         () => say(s.guests.copyFailed),
       ),
-    watch: () =>
-      invite({ label: s.guests.me, mode: 'full', days: 1 }).then((done) => {
+    watch: async () => {
+      // Los suyos no se acumulan: ocupan el sitio de los de sus invitados.
+      const own = (invites ?? []).filter((i) => i.label === s.guests.me);
+      for (const { id } of own.slice(2)) {
+        if (await removeInvite(o.user, id)) invites = invites?.filter((i) => i.id !== id) ?? null;
+      }
+      return invite({ label: s.guests.me, mode: 'full', days: 1 }).then((done) => {
         if (!done || slug === null) return false;
         // Sin pasar por la dirección: el historial la guardaría.
         saveCode(slug, done.code);
         location.assign(`/p/${slug}`);
         return true;
-      }),
+      });
+    },
   });
 
   /** Crea un código. Null si no se ha podido, y ya se ha dicho por qué. */

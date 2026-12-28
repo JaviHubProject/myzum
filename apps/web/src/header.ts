@@ -14,16 +14,19 @@ function segmented<T extends string>(
   options: readonly { value: T; text: string }[],
   current: T | null,
   onPick: (value: T) => void,
-): HTMLElement {
+): { el: HTMLElement; press: (value: T | null) => void } {
   const buttons = options.map(({ value, text }) => {
     const b = h('button', { type: 'button', 'aria-pressed': String(value === current) }, text);
     b.addEventListener('click', () => {
-      buttons.forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      press(value);
       onPick(value);
     });
     return b;
   });
-  return h('div', { class: 'seg', role: 'group', 'aria-label': label }, ...buttons);
+  const press = (value: T | null) =>
+    options.forEach((o, i) => buttons[i]?.setAttribute('aria-pressed', String(o.value === value)));
+  const el = h('div', { class: 'seg', role: 'group', 'aria-label': label }, ...buttons);
+  return { el, press };
 }
 
 export interface HeaderOptions {
@@ -75,7 +78,18 @@ export function headerView(o: HeaderOptions): Header {
       .filter(Boolean)
       .join(' ');
   const note = h('p', { 'aria-live': 'polite' });
+  const modes =
+    o.looks.length > 1
+      ? segmented(
+          o.about === null ? s.visitMode : s.visitModeOf(o.about),
+          o.looks.map((value) => ({ value, text: s.lookName[value] })),
+          null,
+          o.onLook,
+        )
+      : null;
   const refresh: Header['refresh'] = (look, live) => {
+    // Puede no ser lo que se ha pulsado: en la ciudad, algún edificio puede no enseñar lo real.
+    modes?.press(look === 'mixed' ? null : look);
     note.setAttribute('class', noteClass(look, live));
     note.replaceChildren(explain(look, live));
   };
@@ -102,7 +116,7 @@ export function headerView(o: HeaderOptions): Header {
       VIEWS.map((value) => ({ value, text: s.views[value] })),
       o.view,
       o.onView,
-    ),
+    ).el,
     lang,
     h(
       'div',
@@ -110,14 +124,7 @@ export function headerView(o: HeaderOptions): Header {
       h(
         'div',
         { class: 'how' },
-        o.looks.length > 1
-          ? segmented(
-              o.about === null ? s.visitMode : s.visitModeOf(o.about),
-              o.looks.map((value) => ({ value, text: s.lookName[value] })),
-              o.look === 'mixed' ? null : o.look,
-              o.onLook,
-            )
-          : null,
+        modes?.el ?? null,
         o.codes && (!o.live || o.live.state === 'refused') ? code : null,
       ),
       note,
