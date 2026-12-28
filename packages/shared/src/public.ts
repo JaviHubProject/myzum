@@ -4,7 +4,7 @@ import { cv, cvFile } from './cv.ts';
 import { pageSlug } from './ids.ts';
 import { pageLinks, projectLinks, stack } from './links.ts';
 import { towerLook } from './looks.ts';
-import { visitorMode } from './modes.ts';
+import { projectShows, visitorMode } from './modes.ts';
 import { presetId } from './presets.ts';
 import { localizedText, safeText } from './text.ts';
 
@@ -21,6 +21,7 @@ export const publicProject = z.strictObject({
   stack: stack.optional(),
   tower: towerLook.optional(),
   preset: presetId,
+  shows: projectShows.optional(),
   rooms: z.array(roomOverride).max(LIMITS.roomsPerOffice).optional(),
   agents: z
     .array(agentOverride.omit({ crew: true }))

@@ -15,6 +15,7 @@ import type {
   TowerLook,
   TowerShape,
   VisitorMode,
+  ProjectShows,
 } from '@myzum/shared';
 import { h } from '../dom.ts';
 import { STRINGS, textIn } from '../i18n.ts';
@@ -656,6 +657,23 @@ const roomName = (kind: RoomKind): LocalizedText => ({
 });
 
 /** La oficina, sala a sala: de qué tipo es cada una y quién trabaja en ella. */
+/** Real, simulado o en calma: lo decide el dueño para cada edificio (ADR 0046). */
+function showsField(d: Desk, p: Project): HTMLElement {
+  const { title, city, options } = d.s.shows;
+  // En un sitio personal no hay nada real que enseñar.
+  const real = keysOf(options).filter((v) => v !== 'real' || !d.local);
+  return choices<ProjectShows | 'city'>(
+    title,
+    [
+      { value: 'city', text: city[0], note: city[1] },
+      ...real.map((value) => ({ value, text: options[value][0], note: options[value][1] })),
+    ],
+    p.shows ?? 'city',
+    (v) => d.change(`${p.id}.shows`, () => put(p, 'shows', v === 'city' || !v ? undefined : v)),
+    'tall',
+  );
+}
+
 function people(
   d: Desk,
   p: Project,
@@ -746,6 +764,7 @@ function people(
     (r) => r.id === current?.room,
   );
   return [
+    showsField(d, p),
     h('p', { class: 'hint' }, t.hint),
     current ? person(d, p, current, `${path}.agents.${at}`, card) : null,
     h('h3', {}, t.rooms(rooms.length, MOST.rooms)),

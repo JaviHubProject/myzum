@@ -12,18 +12,21 @@ export type View = (typeof VIEWS)[number];
 function segmented<T extends string>(
   label: string,
   options: readonly { value: T; text: string }[],
-  current: T,
+  current: T | null,
   onPick: (value: T) => void,
-): HTMLElement {
+): { el: HTMLElement; press: (value: T | null) => void } {
   const buttons = options.map(({ value, text }) => {
     const b = h('button', { type: 'button', 'aria-pressed': String(value === current) }, text);
     b.addEventListener('click', () => {
-      buttons.forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      press(value);
       onPick(value);
     });
     return b;
   });
-  return h('div', { class: 'seg', role: 'group', 'aria-label': label }, ...buttons);
+  const press = (value: T | null) =>
+    options.forEach((o, i) => buttons[i]?.setAttribute('aria-pressed', String(o.value === value)));
+  const el = h('div', { class: 'seg', role: 'group', 'aria-label': label }, ...buttons);
+  return { el, press };
 }
 
 export interface HeaderOptions {
@@ -31,7 +34,10 @@ export interface HeaderOptions {
   view: View;
   /** Formas de mirar que hay en esta visita. */
   looks: readonly Look[];
-  look: Look;
+  /** `mixed`: cada edificio va a lo suyo. */
+  look: Look | 'mixed';
+  /** El edificio en el que se está: la elección es solo suya. */
+  about: string | null;
   /** Qué se enseña en directo y cómo va la conexión; `null` si no hay código. */
   live: { mode: 'full' | 'safe'; state: LinkState } | null;
   /** Aquí se puede usar un código de invitado. */
@@ -45,12 +51,16 @@ export interface HeaderOptions {
 export interface Header {
   el: HTMLElement;
   /** Pone al día el aviso sin volver a montar nada: la conexión cambia mientras se mira. */
-  refresh: (look: Look, live: HeaderOptions['live']) => void;
+  refresh: (look: HeaderOptions['look'], live: HeaderOptions['live']) => void;
 }
 
 export function headerView(o: HeaderOptions): Header {
   const s = STRINGS[o.locale];
-  const explain = (look: Look, live: HeaderOptions['live']) => {
+  const explain = (look: HeaderOptions['look'], live: HeaderOptions['live']) => {
+    if (look === 'mixed') {
+      const cut = live && live.state !== 'live' ? `${s.live[live.state]} ` : '';
+      return `${cut}${s.mode.mixed}`;
+    }
     if (look === 'live' && live) return s.live[live.state === 'live' ? live.mode : live.state];
     if (live?.state === 'refused')
       return `${s.live.refused} ${s.mode[look === 'sim' ? 'sim' : 'calm']}`;
@@ -59,16 +69,27 @@ export function headerView(o: HeaderOptions): Header {
   };
   // En simulación el aviso no se esconde nunca, ni en pantallas pequeñas: `styles.css`.
   // Tampoco que el directo se ha cortado: lo último recibido seguiría pareciendo de ahora.
-  const noteClass = (look: Look, live: HeaderOptions['live']) =>
+  const noteClass = (look: HeaderOptions['look'], live: HeaderOptions['live']) =>
     [
       'note',
-      look === 'sim' ? 'invented' : look === 'live' ? 'real' : '',
+      look === 'sim' || look === 'mixed' ? 'invented' : look === 'live' ? 'real' : '',
       live && live.state !== 'live' ? 'broken' : '',
     ]
       .filter(Boolean)
       .join(' ');
   const note = h('p', { 'aria-live': 'polite' });
+  const modes =
+    o.looks.length > 1
+      ? segmented(
+          o.about === null ? s.visitMode : s.visitModeOf(o.about),
+          o.looks.map((value) => ({ value, text: s.lookName[value] })),
+          null,
+          o.onLook,
+        )
+      : null;
   const refresh: Header['refresh'] = (look, live) => {
+    // Puede no ser lo que se ha pulsado: en la ciudad, algún edificio puede no enseñar lo real.
+    modes?.press(look === 'mixed' ? null : look);
     note.setAttribute('class', noteClass(look, live));
     note.replaceChildren(explain(look, live));
   };
@@ -95,7 +116,7 @@ export function headerView(o: HeaderOptions): Header {
       VIEWS.map((value) => ({ value, text: s.views[value] })),
       o.view,
       o.onView,
-    ),
+    ).el,
     lang,
     h(
       'div',
@@ -103,14 +124,7 @@ export function headerView(o: HeaderOptions): Header {
       h(
         'div',
         { class: 'how' },
-        o.looks.length > 1
-          ? segmented(
-              s.visitMode,
-              o.looks.map((value) => ({ value, text: s.lookName[value] })),
-              o.look,
-              o.onLook,
-            )
-          : null,
+        modes?.el ?? null,
         o.codes && (!o.live || o.live.state === 'refused') ? code : null,
       ),
       note,

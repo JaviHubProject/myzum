@@ -22,6 +22,16 @@ export function savedCode(slug: string): string | null {
     return null;
   }
 }
+/** Al salir de la cuenta: en un ordenador compartido no queda con qué mirar ninguna ciudad. */
+export function dropCodes(): void {
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith(keyOf(''))) sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Sin almacenamiento no hay nada que borrar.
+  }
+}
 export function saveCode(slug: string, code: string | null): void {
   try {
     if (code === null) sessionStorage.removeItem(keyOf(slug));

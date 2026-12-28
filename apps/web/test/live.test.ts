@@ -3,7 +3,7 @@ import type { CrewMember, VisitorEvent } from '@myzum/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Activity } from '../src/activity.ts';
 import { DAYS } from '../src/edit/guests.ts';
-import { codeIn, LIVE, LiveLink } from '../src/live.ts';
+import { codeIn, dropCodes, LIVE, LiveLink, saveCode, savedCode } from '../src/live.ts';
 import type { LinkState } from '../src/live.ts';
 
 const CODE = 'aB3-_'.repeat(8) + 'xyz';
@@ -41,35 +41,56 @@ it('saca el código de lo que se pega, y de nada más', () => {
   }
 });
 
+it('al salir de la cuenta no queda ningún código en la pestaña', () => {
+  const kept: Record<string, string> = { 'myzum:draft': 'x' };
+  const store = Object.defineProperties(kept, {
+    setItem: { value: (k: string, v: string) => void (kept[k] = v) },
+    getItem: { value: (k: string) => kept[k] ?? null },
+    removeItem: { value: (k: string) => Reflect.deleteProperty(kept, k) },
+  });
+  vi.stubGlobal('sessionStorage', store);
+  saveCode('ada', CODE);
+  saveCode('bea', CODE);
+  expect(savedCode('ada')).toBe(CODE);
+  dropCodes();
+  expect([savedCode('ada'), savedCode('bea')]).toEqual([null, null]);
+  expect(Object.keys(kept)).toEqual(['myzum:draft']);
+  vi.unstubAllGlobals();
+});
+
 describe('la actividad real', () => {
+  const [LIVE, SIM] = [
+    new Map([['tienda', 'live'] as const]),
+    new Map([['tienda', 'sim'] as const]),
+  ];
   it('no se mezcla con la inventada ni inventa un "en verde"', () => {
     vi.useFakeTimers();
     vi.stubGlobal('document', { hidden: false });
     const activity = new Activity(['tienda']);
-    activity.start();
+    activity.watch(SIM);
     activity.play('tienda', 'broken');
     vi.advanceTimersByTime(3000);
     expect(activity.log('tienda').length).toBeGreaterThan(0);
-    activity.startLive();
-    expect([activity.live, activity.log('tienda'), activity.health('tienda')]).toEqual([
+    activity.watch(LIVE);
+    expect([activity.live('tienda'), activity.log('tienda'), activity.health('tienda')]).toEqual([
       true,
       [],
       null,
     ]);
     vi.advanceTimersByTime(60_000);
     expect(activity.log('tienda')).toEqual([]);
-    activity.start();
+    activity.watch(SIM);
     activity.receive(build('failure', T));
-    expect(activity.live).toBe(false);
+    expect(activity.live('tienda')).toBe(false);
     expect(activity.log('tienda')).toEqual([]);
-    activity.stop();
+    activity.watch(new Map());
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
   it('lo repetido y lo atrasado, que llegan al reconectar, no cuentan', () => {
     const activity = new Activity(['tienda']);
-    activity.startLive();
+    activity.watch(LIVE);
     const heard = vi.fn();
     activity.listen(heard);
     activity.receive(build('in_progress', T));
@@ -84,7 +105,7 @@ describe('la actividad real', () => {
 
   it('enseña los detalles que hayan llegado, y ninguno más', () => {
     const activity = new Activity(['tienda']);
-    activity.startLive();
+    activity.watch(LIVE);
     activity.receive(build('success', T, { ref: 'main', message: 'fix', actor: 'ada' }));
     expect(activity.log('tienda')[0]?.detail).toBe('main · «fix» · @ada');
     activity.receive(build('success', T + 1));

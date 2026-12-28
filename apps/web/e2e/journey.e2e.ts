@@ -299,6 +299,28 @@ describe('una persona nueva', () => {
     expect(await anyone.locator('.crew-now li, .tag.hired, .tag.stuck').count()).toBe(0);
   });
 
+  it('pone un edificio en simulado: lo real deja de verse, y dentro cada cual elige', async () => {
+    const grace = await signIn(51, 'grace');
+    await grace.click('text=Editar mi ciudad');
+    await grace.click('.buildings .open >> nth=0');
+    await grace.click('.tabs >> text=Oficina');
+    await grace.click('.choices >> text=Simulado');
+    await saved(grace);
+    // A su dueña, su ciudad se le abre con código sin pedir nada.
+    await grace.click('.see');
+    await grace.waitForSelector('.city.ready');
+    await grace.click('.enter');
+    await grace.waitForSelector('.office.ready');
+    const modes = grace.locator('.visit .seg button');
+    expect(await modes.allInnerTexts()).toEqual(['En calma', 'Simulado']);
+    expect(await text(grace, '.sim .badge')).toBe('Inventada');
+    await grace.click('.visit >> text=En calma');
+    expect(await grace.locator('.sim').isVisible()).toBe(false);
+    await grace.click('.visit >> text=Simulado');
+    await grace.click('.actions >> text=Lanzar una alerta');
+    await grace.waitForSelector('.panel .state >> text=simulado');
+  });
+
   it('sale en Explorar si quiere, se guarda como favorita y se puede denunciar y retirar', async () => {
     const grace = await signIn(51, 'grace');
     await grace.click('text=Explorar ciudades');

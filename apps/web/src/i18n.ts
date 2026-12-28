@@ -31,9 +31,10 @@ interface Strings {
   view: string;
   views: Record<View, string>;
   visitMode: string;
+  visitModeOf: (building: string) => string;
   lookName: Record<Look, string>;
   /** Qué se ve sin código. */
-  mode: Record<Exclude<Look, 'live'>, string>;
+  mode: Record<Exclude<Look, 'live'> | 'mixed', string>;
   /** Simulación elegida por quien mira y que podría ver lo real. */
   simView: string;
   /** Eventos reales, con un código (ADR 0035). */
@@ -68,6 +69,8 @@ interface Strings {
   sim: {
     title: string;
     badge: string;
+    /** Detrás de cómo va un edificio, cuando lo que cuenta es inventado. */
+    made: string;
     empty: string;
     provoke: string;
     actions: Record<Exclude<Scenario, 'flaky'>, string>;
@@ -160,7 +163,8 @@ export const STRINGS: Record<Locale, Strings> = {
     view: 'Vista',
     views: { city: 'Ciudad', cards: 'Tarjetas', text: 'Texto' },
     visitMode: 'Qué actividad quieres ver',
-    lookName: { live: 'En directo', calm: 'En calma', sim: 'Simulación' },
+    visitModeOf: (building) => `Qué actividad quieres ver en ${building}`,
+    lookName: { live: 'Real', calm: 'En calma', sim: 'Simulado' },
     size: (rooms, agents) =>
       `${rooms} ${rooms === 1 ? 'sala' : 'salas'}, ${agents} ${agents === 1 ? 'agente' : 'agentes'}`,
     tip: 'Arrastra para girar o inclinar. Pulsa la tarjeta de delante para abrirla.',
@@ -177,6 +181,7 @@ export const STRINGS: Record<Locale, Strings> = {
     sim: {
       title: 'Actividad',
       badge: 'Inventada',
+      made: 'simulado',
       empty: 'Todo tranquilo por ahora.',
       provoke: 'Provoca algo',
       actions: {
@@ -236,6 +241,7 @@ export const STRINGS: Record<Locale, Strings> = {
     mode: {
       calm: 'Ciudad en calma: aquí no se enseña actividad.',
       sim: 'Modo simulación: la actividad es inventada y no sale ningún dato real.',
+      mixed: 'Cada edificio va a su modo. Lo simulado lo dice siempre.',
     },
     simView: 'Modo simulación: la actividad que ves es inventada.',
     crew: {
@@ -363,8 +369,9 @@ export const STRINGS: Record<Locale, Strings> = {
     stack: 'Technologies',
     view: 'View',
     views: { city: 'City', cards: 'Cards', text: 'Text' },
-    visitMode: 'How much detail you want to see',
-    lookName: { live: 'Live', calm: 'Quiet', sim: 'Simulation' },
+    visitMode: 'What activity you want to see',
+    visitModeOf: (building) => `What activity you want to see in ${building}`,
+    lookName: { live: 'Real', calm: 'Quiet', sim: 'Simulated' },
     size: (rooms, agents) =>
       `${rooms} ${rooms === 1 ? 'room' : 'rooms'}, ${agents} ${agents === 1 ? 'agent' : 'agents'}`,
     tip: 'Drag to spin or tilt. Press the front card to open it.',
@@ -381,6 +388,7 @@ export const STRINGS: Record<Locale, Strings> = {
     sim: {
       title: 'Activity',
       badge: 'Made up',
+      made: 'simulated',
       empty: 'All quiet for now.',
       provoke: 'Make something happen',
       actions: {
@@ -439,6 +447,7 @@ export const STRINGS: Record<Locale, Strings> = {
     mode: {
       calm: 'Quiet city: no activity is shown here.',
       sim: 'Simulation mode: the activity is made up and no real data is sent.',
+      mixed: 'Each building has its own mode. Simulated ones always say so.',
     },
     simView: 'Simulation mode: the activity you see is made up.',
     crew: {

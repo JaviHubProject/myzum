@@ -39,6 +39,10 @@ export const isPublished = (p: PageConfig['projects'][number]): boolean =>
     (s) => s.connector === 'manual' || s.repoVisibility === 'public' || s.privateOptIn,
   );
 
+/** Puede contar algo real: se publica y su dueño no ha elegido otra cosa para él (ADR 0046). */
+export const tellsReal = (p: PageConfig['projects'][number]): boolean =>
+  isPublished(p) && (p.shows ?? 'real') === 'real';
+
 /**
  * Proyección pública de una página (ADR 0015): construye un objeto NUEVO solo con los
  * campos de la lista blanca y lo valida con el esquema estricto. Si no pasa, null.
@@ -66,6 +70,7 @@ export function projectPublicPage(cfg: PageConfig): PublicPage | null {
         },
       }),
       preset: p.preset,
+      ...(p.shows && { shows: p.shows }),
       ...(p.rooms && {
         rooms: p.rooms.map((r) => ({
           id: r.id,

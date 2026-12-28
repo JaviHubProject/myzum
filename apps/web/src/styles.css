@@ -1873,3 +1873,10 @@ main#proyectos {
 .crew-now :is(.is-trouble, .is-waiting) {
   border-color: #ff5f7e;
 }
+
+/* En una ciudad con edificios reales y simulados, el nombre de los simulados lo dice (ADR 0046). */
+.tag.made::after {
+  content: ' · ' attr(data-made);
+  font-weight: 500;
+  opacity: 0.8;
+}

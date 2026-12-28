@@ -111,8 +111,13 @@ describe('web compilada', () => {
     const editing = later.filter((f) => f.name.includes('/editor-'));
     expect(editing).toHaveLength(1);
     expect(weight(editing)).toBeLessThan(30_000);
-    const visiting = later.filter((f) => !isPdf(f.name) && !editing.includes(f));
-    expect(weight(visiting)).toBeLessThan(235_000);
+    // El validador solo lo pide el editor: ningún otro trozo lo nombra.
+    const checking = later.filter((f) => /^assets\/app\/src-[\w-]+\.js$/.test(f.name));
+    expect(checking).toHaveLength(1);
+    expect(weight(checking)).toBeLessThan(32_000);
+    const visiting = later.filter((f) => ![...editing, ...checking].includes(f) && !isPdf(f.name));
+    for (const f of visiting) expect(f.bytes.toString(), f.name).not.toContain('/src-');
+    expect(weight(visiting)).toBeLessThan(215_000);
     // Solo se descarga al elegir un PDF en el editor.
     const reader = later.filter((f) => isPdf(f.name));
     expect(reader).toHaveLength(1);

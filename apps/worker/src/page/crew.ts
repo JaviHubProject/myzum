@@ -1,6 +1,6 @@
 import { crewMember, CREW_QUIET_MS } from '@myzum/shared';
 import type { CrewBeat, CrewMember, PageConfig } from '@myzum/shared';
-import { isPublished } from './public-page.ts';
+import { tellsReal } from './public-page.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Avisos al día de una página: cada uno escribe una vez, y la cuota gratuita es de todas (ADR 0037). */
@@ -43,7 +43,7 @@ export class Crew {
   ): CrewMember | false | null {
     const project = config.projects.find((p) => p.id === projectId);
     const posts = (project?.agents ?? []).filter((a) => a.crew === beat.post);
-    if (!project || !isPublished(project) || !posts.length) return null;
+    if (!project || !tellsReal(project) || !posts.length) return null;
     const kept = this.#read(now);
     if (kept.count >= DAILY_BEATS) return false;
     const busy = (agent: string) =>
@@ -76,6 +76,19 @@ export class Crew {
     return kept.now.length ? Math.min(...kept.now.map((m) => m.at)) + CREW_QUIET_MS : null;
   }
 
+  /** Tras guardar: lo de edificios que ya no enseñan lo real, o de personajes que ya no son de nadie. */
+  tidy(config: PageConfig): void {
+    const kept = this.#kv.get<Kept>(KEY);
+    if (!kept?.now.length) return;
+    const now = kept.now.filter((m) => {
+      const project = config.projects.find((p) => p.id === m.projectId);
+      return (
+        project && tellsReal(project) && project.agents?.some((a) => a.id === m.agent && a.crew)
+      );
+    });
+    if (now.length !== kept.now.length) this.#kv.put(KEY, { ...kept, now });
+  }
+
   forget(projectId: string): void {
     const kept = this.#kv.get<Kept>(KEY);
     if (!kept) return;
@@ -90,7 +103,7 @@ export class Crew {
       const m = crewMember.parse({ projectId, agent, doing, state, at, ...(title && { title }) });
       const project = config.projects.find((p) => p.id === m.projectId);
       const still =
-        project && isPublished(project) && project.agents?.some((a) => a.id === m.agent && a.crew);
+        project && tellsReal(project) && project.agents?.some((a) => a.id === m.agent && a.crew);
       return still ? [m] : [];
     });
   }

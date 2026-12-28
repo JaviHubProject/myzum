@@ -69,6 +69,9 @@ const look = async (slug: string, code: string) => {
   return (await res.json()) as LiveState;
 };
 
+const revision = async () =>
+  ((await (await ada.go('/api/my/page')).json()) as { revision: number }).revision;
+
 let key: string;
 let full: string;
 beforeAll(async () => {
@@ -200,6 +203,20 @@ describe('el equipo de agentes en directo (ADR 0045)', () => {
     expect((await new Browser().go('/api/my/crew')).status).toBe(401);
   });
 
+  it('en un edificio simulado o en calma tampoco sale el equipo (ADR 0046)', async () => {
+    await tell(key, beat());
+    for (const shows of ['sim', 'calm']) {
+      const quiet = staffed('ciudad-ada', { shows });
+      expect(await save(ada, quiet, await revision())).toBe(200);
+      expect((await look('ciudad-ada', full)).crew).toEqual([]);
+      expect((await tell(key, beat())).status).toBe(409);
+    }
+    expect(await save(ada, staffed('ciudad-ada'), await revision())).toBe(200);
+    // Al volver a lo real no reaparece lo que se contó antes.
+    expect((await look('ciudad-ada', full)).crew).toEqual([]);
+    expect((await tell(key, beat())).status).toBe(204);
+  });
+
   it('una huella copiada en otra página no recibe los avisos', async () => {
     const copied = randomToken();
     expect((await connect(bea, copied)).status).toBe(201);
@@ -264,7 +281,9 @@ describe('el equipo de agentes en directo (ADR 0045)', () => {
     await patch((k) => (k.count = 0));
     await tell(key, beat());
     expect((await look('ciudad-ada', full)).crew).toHaveLength(1);
-    expect(await save(ada, staffed('ciudad-ada', { visibility: 'hidden' }), 1)).toBe(200);
+    expect(await save(ada, staffed('ciudad-ada', { visibility: 'hidden' }), await revision())).toBe(
+      200,
+    );
     expect((await look('ciudad-ada', full)).crew).toEqual([]);
     expect((await tell(key, beat())).status).toBe(409);
   });
