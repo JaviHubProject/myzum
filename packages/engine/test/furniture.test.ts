@@ -20,8 +20,15 @@ const put = (kind: RoomItem['kind'], x: number, z: number, rot = 0): RoomItem =>
 
 describe('muebles (ADR 0044)', () => {
   it('solo usan modelos que el pipeline compila', () => {
-    const models = Object.values(CATALOG).flatMap((f) => f.pieces.flatMap((p) => p.model ?? []));
-    expect(models.filter((m) => !assets.furniture.models.includes(m))).toEqual([]);
+    const modelsOf = (kinds: readonly RoomItem['kind'][]) =>
+      kinds.flatMap((k) => CATALOG[k].pieces.flatMap((p) => p.model ?? []));
+    const [usual, more] = [assets.furniture.models, assets.catalogue.models];
+    const all = modelsOf(FURNITURE);
+    expect(all.filter((m) => ![...usual, ...more].includes(m))).toEqual([]);
+    // En el archivo aparte solo está lo que hace falta, y nada de una sala de serie está en él.
+    expect(more.filter((m) => usual.includes(m) || !all.includes(m))).toEqual([]);
+    const standard = Object.values(USUAL_ITEMS).flatMap((items) => items.map((i) => i.kind));
+    expect(modelsOf(standard).filter((m) => !usual.includes(m))).toEqual([]);
   });
 
   it('girados siguen dentro de su huella, y cuatro giros los dejan como estaban', () => {
@@ -76,7 +83,7 @@ describe('muebles (ADR 0044)', () => {
     // Encerrar una esquina vacía no molesta; encerrar una silla, sí.
     const corner = [put('plant', 0, 1), put('plant', 1, 0)];
     expect(checkItems(HERE, [], corner)).toEqual([null, null]);
-    const chair = [put('bench', 0, 0), put('plant', 2, 0), put('sofa', 0, 1)];
+    const chair = [put('bench', 0, 0), put('plant', 2, 0), put('aquarium', 0, 1)];
     expect(checkItems(HERE, [], chair)).toEqual([null, null, 'blocks']);
   });
 

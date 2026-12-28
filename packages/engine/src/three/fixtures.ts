@@ -1,6 +1,7 @@
 import { ConeGeometry, CylinderGeometry, SphereGeometry } from 'three';
 import type { FixtureKind } from '../core/preset.ts';
 import type { Builder } from './builder.ts';
+import { GADGETS } from './gadgets.ts';
 
 /** Colores del comedor y de la recepción: roble, cuero, hoja, y salvia sobre blanco. */
 const OAK = '#d9a56c';
@@ -29,6 +30,7 @@ const wobble = (k: number) => {
 
 /** Muebles hechos por código, que no se mueven ni se encienden. */
 export const FIXTURES: Record<FixtureKind, (b: Builder, s: Spot) => void> = {
+  ...GADGETS,
   round: (b, { x, z, w }) => {
     const r = w * 0.62;
     b.geometry(new CylinderGeometry(r, r, 0.035, 28), OAK, x, 0.4, z);

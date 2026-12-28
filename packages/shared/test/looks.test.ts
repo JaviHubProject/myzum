@@ -49,6 +49,6 @@ describe('aspecto (ADR 0029)', () => {
     ]) {
       expect(roomItems.safeParse([bad]).success, JSON.stringify(bad)).toBe(false);
     }
-    expect(roomItems.safeParse(Array(25).fill(desk)).success).toBe(false);
+    expect(roomItems.safeParse(Array(37).fill(desk)).success).toBe(false);
   });
 });

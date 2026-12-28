@@ -16,10 +16,11 @@ import type {
   TowerShape,
   VisitorMode,
   ProjectShows,
+  FurnitureKind,
 } from '@myzum/shared';
 import { h } from '../dom.ts';
 import { STRINGS, textIn } from '../i18n.ts';
-import { planOf } from '../office.ts';
+import { planOf } from '../plan.ts';
 import type { CvInfo, Repos } from './api.ts';
 import {
   dropRoom,
@@ -48,9 +49,9 @@ import {
 import type { Form } from './fields.ts';
 import { githubPanel, guestsPanel } from './guests.ts';
 import type { Guests } from './guests.ts';
+import type * as Furnishing from './furnish.ts';
 import { crewPanel } from './crew.ts';
 import type { CrewDesk } from './crew.ts';
-import { furnishPanel } from './furnish.ts';
 import { connectNote, pickPanel } from './pick.ts';
 import type { Picker } from './pick.ts';
 import { EDIT } from './strings.ts';
@@ -95,6 +96,8 @@ export interface Desk {
   say: (text: string) => void;
   tower: (shape: TowerShape) => Node;
   person: (look: AgentLook) => Node;
+  /** El dibujo de un mueble. */
+  piece: (kind: FurnitureKind) => Node;
   sendCv: (file: File | null) => void;
   download: () => void;
   upload: (file: File) => void;
@@ -114,7 +117,6 @@ const FACADES = [
 const TRIMS = ['#ffd24a', '#ff8a5c', '#ff5f7e', '#8ff0ff', '#7ee6a1', '#ffffff'] as const;
 const BACKS = ['#3b1a66', '#123a63', '#0f4a4a', '#5a1f3d', '#2b2b33'] as const;
 const FLOORS = ['#0f0819', '#07121f', '#041a1a', '#1c0812', '#0c0c10'] as const;
-const LOOKS: readonly AgentLook[] = ['woman-1', 'woman-2', 'man-1', 'man-2', 'worker', 'robot'];
 const PROJECT_KINDS: readonly ProjectLinkKind[] = ['code', 'site', 'docs', 'video'];
 const PAGE_KINDS: readonly PageLinkKind[] = ['github', 'linkedin', 'gitlab', 'web', 'blog', 'cv'];
 /** Los mismos topes que comprueba el servidor (`packages/shared`). */
@@ -602,7 +604,11 @@ function person(
     choices<AgentLook>(
       t.look,
       [
-        ...LOOKS.map((value) => ({ value, text: t.looks[value], picture: d.person(value) })),
+        ...keysOf(t.looks).map((value) => ({
+          value,
+          text: t.looks[value],
+          picture: d.person(value),
+        })),
         { value: null, text: t.byRole },
       ],
       a.look ?? null,
@@ -657,6 +663,9 @@ const roomName = (kind: RoomKind): LocalizedText => ({
 });
 
 /** La oficina, sala a sala: de qué tipo es cada una y quién trabaja en ella. */
+/** El plano y el catálogo de muebles: se descargan al abrir la primera sala. */
+let furnishing: typeof Furnishing | null = null;
+
 /** Real, simulado o en calma: lo decide el dueño para cada edificio (ADR 0046). */
 function showsField(d: Desk, p: Project): HTMLElement {
   const { title, city, options } = d.s.shows;
@@ -716,7 +725,18 @@ function people(
     );
   };
   const inside = rooms.find((r) => r.id === room);
-  if (inside) return furnishPanel(d, p, inside);
+  if (inside && furnishing) return furnishing.furnishPanel(d, p, inside);
+  if (inside) {
+    const again = () => d.go({ at: 'project', id: p.id, tab: 'people', room: inside.id });
+    void import('./furnish.ts').then(
+      (m) => {
+        furnishing = m;
+        again();
+      },
+      () => d.say(s.furnish.loading),
+    );
+    return [h('p', { class: 'hint' }, s.furnish.loading)];
+  }
   const list = folds(
     rooms,
     (r) => {

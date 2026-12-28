@@ -37,7 +37,12 @@ const RED = '#ff3650';
 /** Modelos que Kenney hizo para una mesa y aquí van en el suelo. */
 /** Altura a la que cuelga lo que va en la pared. */
 const HUNG = 0.62;
-const BIGGER: Record<string, number> = { bear: 1.4, plantSmall1: 3.2, plantSmall2: 3.2 };
+const BIGGER: Record<string, number> = {
+  bear: 1.4,
+  plantSmall1: 3.2,
+  plantSmall2: 3.2,
+  plantSmall3: 3.2,
+};
 
 export interface OfficeModel {
   group: Group;

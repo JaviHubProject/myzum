@@ -4,7 +4,8 @@
  *   (dedup, prune, weld, texturas WebP sin pérdida, meshopt) → GLB por preset + manifiesto.
  *
  * Salida (ignorada por git): apps/web/public/assets/kenney/<preset>/
- *   furniture.glb               todos los muebles del preset; cada uno es un nodo raíz con su id
+ *   furniture.glb               los muebles de serie; cada uno es un nodo raíz con su id
+ *   catalogue.glb               los demás del catálogo: solo se piden si alguien los coloca
  *   characters/<id>.glb         personaje con solo las animaciones del preset
  *   accessories/<id>.glb        accesorios (placeholders de oso y libélula, ADR futuro)
  *   manifest.json               ids, bounding boxes (para centrar el pivote) y SHA-256 de cada archivo
@@ -125,33 +126,41 @@ for (const preset of loadPresetAssets(PRESETS_DIR)) {
   const files: FileRecord[] = [];
   const models: Record<string, ReturnType<typeof boundsOf>> = {};
 
-  // --- Mobiliario: un único GLB con un nodo raíz por modelo -------------------------------
+  // --- Mobiliario: un GLB con los de serie y otro con el resto del catálogo -----------------
   const fPack = packOf(preset.furniture.pack);
-  const fEntries = preset.furniture.models.map((id) => `${fPack.modelsDir}${id}.glb`);
-  await extract(fPack, fEntries);
-
-  const furniture = new Document();
-  furniture.createScene('furniture');
-  for (const id of preset.furniture.models) {
-    const src = await io.read(join(EXTRACT_DIR, fPack.id, `${fPack.modelsDir}${id}.glb`));
-    const scene = sceneOf(src, id);
-    models[id] = boundsOf(scene);
-    // Agrupa los hijos bajo un nodo con el id, para localizarlo por nombre en el cliente.
-    const root = src.createNode(id);
-    for (const child of scene.listChildren()) root.addChild(child);
-    scene.addChild(root);
-    mergeDocuments(furniture, src);
+  for (const [name, group] of [
+    ['furniture', preset.furniture],
+    ['catalogue', preset.catalogue],
+  ] as const) {
+    if (!group?.models.length) continue;
+    const pack = packOf(group.pack);
+    await extract(
+      pack,
+      group.models.map((id) => `${pack.modelsDir}${id}.glb`),
+    );
+    const all = new Document();
+    all.createScene(name);
+    for (const id of group.models) {
+      const src = await io.read(join(EXTRACT_DIR, pack.id, `${pack.modelsDir}${id}.glb`));
+      const scene = sceneOf(src, id);
+      models[id] = boundsOf(scene);
+      // Agrupa los hijos bajo un nodo con el id, para localizarlo por nombre en el cliente.
+      const root = src.createNode(id);
+      for (const child of scene.listChildren()) root.addChild(child);
+      scene.addChild(root);
+      mergeDocuments(all, src);
+    }
+    // mergeDocuments añade una escena por documento: se juntan todas en la primera.
+    const [main, ...rest] = all.getRoot().listScenes();
+    if (!main) throw new Error(`${preset.preset}: sin muebles`);
+    for (const scene of rest) {
+      for (const child of scene.listChildren()) main.addChild(child as GltfNode);
+      scene.dispose();
+    }
+    all.getRoot().setDefaultScene(main);
+    await optimize(all, false);
+    await writeGlb(all, join(outDir, `${name}.glb`), files, outDir);
   }
-  // mergeDocuments añade una escena por documento: se juntan todas en la primera.
-  const [main, ...rest] = furniture.getRoot().listScenes();
-  if (!main) throw new Error(`${preset.preset}: sin muebles`);
-  for (const scene of rest) {
-    for (const child of scene.listChildren()) main.addChild(child as GltfNode);
-    scene.dispose();
-  }
-  furniture.getRoot().setDefaultScene(main);
-  await optimize(furniture, false);
-  await writeGlb(furniture, join(outDir, 'furniture.glb'), files, outDir);
 
   // --- Personajes y accesorios: un GLB cada uno ------------------------------------------
   const cPack = packOf(preset.characters.pack);

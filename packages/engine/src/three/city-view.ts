@@ -4,8 +4,7 @@ import { layoutDistrict } from '../core/district.ts';
 import { City, DAYLIGHT, DECK, LIGHTS } from './city.ts';
 import { controls } from './controls.ts';
 import type { OfficeOptions, OfficeView } from './controls.ts';
-import { peopleOf } from '../core/preset.ts';
-import { loadKit } from './kit.ts';
+import { kitFor } from './kit.ts';
 import { HOME, OFFICE_LIMITS, Orbit } from './orbit.ts';
 import type { Limits, Pose } from './orbit.ts';
 import type { HoloPage } from './projector.ts';
@@ -307,7 +306,7 @@ export function openCity(options: CityOptions): CityView {
       // Dentro no hay obras: se entra con todo terminado.
       for (const i of [...works.keys()]) finish(i);
       const { preset } = options.layout;
-      const kit = await loadKit(options.assets, peopleOf(preset));
+      const kit = await kitFor(options.assets, preset);
       const again = main === index && goal === 1;
       if (again && office) {
         scene.remove(office.model.group);

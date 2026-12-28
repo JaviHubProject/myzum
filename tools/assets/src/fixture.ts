@@ -73,15 +73,20 @@ export async function writeFixtures(out: string): Promise<void> {
   const pixels = { width: 4, height: 4, channels: 3, background: '#5b7fe0' } as const;
   const png = await sharp({ create: pixels }).png().toBuffer();
 
-  for (const { preset, furniture, characters } of loadPresetAssets(PRESETS_DIR)) {
-    const all = new Document();
-    const scene = all.createScene('furniture');
-    const wood = all.createMaterial('wood').setBaseColorFactor([0.9, 0.6, 0.4, 1]);
-    for (const id of furniture.models) {
-      const size: Vec3 = id.startsWith('wall') ? [1, 1.29, 0.05] : [0.4, 0.4, 0.4];
-      scene.addChild(all.createNode(id).setMesh(box(all, wood, size)));
+  for (const { preset, furniture, catalogue, characters } of loadPresetAssets(PRESETS_DIR)) {
+    for (const [name, models] of [
+      ['furniture', furniture.models],
+      ['catalogue', catalogue?.models ?? []],
+    ] as const) {
+      const all = new Document();
+      const scene = all.createScene(name);
+      const wood = all.createMaterial('wood').setBaseColorFactor([0.9, 0.6, 0.4, 1]);
+      for (const id of models) {
+        const size: Vec3 = id.startsWith('wall') ? [1, 1.29, 0.05] : [0.4, 0.4, 0.4];
+        scene.addChild(all.createNode(id).setMesh(box(all, wood, size)));
+      }
+      await save(all, `${preset}/${name}.glb`);
     }
-    await save(all, `${preset}/furniture.glb`);
 
     const people = characters.models.map((id) => [id, `characters/${id}`] as const);
     const extras = characters.accessories.map((id) => [id, `accessories/${id}`] as const);

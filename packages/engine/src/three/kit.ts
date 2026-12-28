@@ -3,6 +3,8 @@ import type { AnimationClip, Object3D } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { AgentLook, AgentRole } from '@myzum/shared';
+import { peopleOf } from '../core/preset.ts';
+import type { PresetDef } from '../core/preset.ts';
 
 /** Personaje de cada rol y, si lo lleva, su accesorio (docs/assets.md, "Huecos reservados"). */
 export const LOOKS: Record<AgentRole, { character: string; accessory?: 'glasses' | 'shield' }> = {
@@ -18,10 +20,22 @@ export const LOOKS: Record<AgentRole, { character: string; accessory?: 'glasses'
 export const CHARACTERS: Record<AgentLook, string> = {
   'woman-1': 'character-female-a',
   'woman-2': 'character-female-d',
+  'woman-3': 'character-female-b',
+  'woman-4': 'character-female-c',
+  'woman-5': 'character-female-e',
+  'woman-6': 'character-female-f',
   'man-1': 'character-male-a',
   'man-2': 'character-male-c',
+  'man-3': 'character-male-b',
+  'man-4': 'character-male-d',
+  'man-5': 'character-male-e',
+  'man-6': 'character-male-f',
+  'man-7': 'character-male-g',
   worker: 'character-worker',
   robot: 'character-robot',
+  alien: 'character-alien',
+  knight: 'character-knight',
+  zombie: 'character-zombie',
 };
 
 type Dressed = { role: AgentRole; look?: AgentLook | undefined };
@@ -46,6 +60,14 @@ export interface Kit {
   characters: ReadonlyMap<string, { scene: Object3D; clips: AnimationClip[] }>;
   accessories: ReadonlyMap<string, Object3D>;
 }
+
+/** Lo que hay que descargar para una planta. */
+export const kitFor = (base: string, preset: PresetDef): Promise<Kit> =>
+  loadKit(
+    base,
+    peopleOf(preset),
+    preset.furniture.map((f) => f.model),
+  );
 
 /** Aplana un nodo: geometría en coordenadas del modelo, sin índices ni cuantización. */
 export function flatten(node: Object3D): Model {
@@ -98,8 +120,15 @@ function gltfLoader(base: string): GLTFLoader {
   return loader;
 }
 
-/** Descarga los modelos de un preset: los muebles y solo los personajes que hacen falta. */
-export async function loadKit(base: string, agents: readonly Dressed[]): Promise<Kit> {
+/**
+ * Descarga los modelos de un preset: los muebles de serie y solo los personajes que hacen falta. El resto
+ * del catálogo va en otro archivo, que solo se pide si alguna sala lo usa (ADR 0047).
+ */
+export async function loadKit(
+  base: string,
+  agents: readonly Dressed[],
+  models: readonly string[],
+): Promise<Kit> {
   const loader = gltfLoader(base);
   const characterIds = [...new Set(agents.map(characterOf))];
   const accessoryIds = [...new Set(agents.flatMap(({ role }) => LOOKS[role].accessory ?? []))];
@@ -125,8 +154,13 @@ export async function loadKit(base: string, agents: readonly Dressed[]): Promise
     const original: unknown = o.userData['name'];
     return typeof original === 'string' ? original : o.name;
   };
+  const pieces = new Map(furniture.scene.children.map((o) => [nameOf(o), flatten(o)]));
+  if (models.some((id) => !pieces.has(id))) {
+    const more = await loader.loadAsync('catalogue.glb');
+    for (const o of more.scene.children) pieces.set(nameOf(o), flatten(o));
+  }
   return {
-    furniture: new Map(furniture.scene.children.map((o) => [nameOf(o), flatten(o)])),
+    furniture: pieces,
     characters: new Map(characters),
     accessories: new Map(accessories),
   };
