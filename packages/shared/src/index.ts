@@ -6,6 +6,7 @@ export * from './config/v1.ts';
 export * from './cv.ts';
 export * from './events.ts';
 export * from './flat-pdf.ts';
+export * from './furniture.ts';
 export * from './ids.ts';
 export * from './invite.ts';
 export * from './links.ts';

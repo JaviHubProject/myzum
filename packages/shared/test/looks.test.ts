@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentLook, cityTime, pageConfig, towerLook } from '../src/index.ts';
+import { agentLook, cityTime, pageConfig, roomItems, towerLook } from '../src/index.ts';
 import { demoConfig } from './fixtures.ts';
 
 describe('aspecto (ADR 0029)', () => {
@@ -33,5 +33,22 @@ describe('aspecto (ADR 0029)', () => {
       expect(agentLook.safeParse(v).success, String(v)).toBe(false);
       expect(cityTime.safeParse(v).success, String(v)).toBe(false);
     }
+  });
+
+  it('los muebles son del catálogo y van a una celda (ADR 0044)', () => {
+    const desk = { kind: 'desk', x: 1, z: 2, rot: 3 };
+    expect(roomItems.safeParse([desk]).success).toBe(true);
+    for (const bad of [
+      { ...desk, kind: 'https://evil.test/x.glb' },
+      { ...desk, kind: 'constructor' },
+      { ...desk, x: -1 },
+      { ...desk, x: 1.5 },
+      { ...desk, z: 1e9 },
+      { ...desk, rot: 4 },
+      { ...desk, note: 'hola' },
+    ]) {
+      expect(roomItems.safeParse([bad]).success, JSON.stringify(bad)).toBe(false);
+    }
+    expect(roomItems.safeParse(Array(25).fill(desk)).success).toBe(false);
   });
 });

@@ -1,6 +1,13 @@
 import { layoutOffice, PRESETS } from '@myzum/engine';
 import type { OfficeLayout } from '@myzum/engine';
-import type { AgentLook, AgentRole, LocalizedText, PublicProject, RoomKind } from '@myzum/shared';
+import type {
+  AgentLook,
+  AgentRole,
+  LocalizedText,
+  PublicProject,
+  RoomItem,
+  RoomKind,
+} from '@myzum/shared';
 
 export interface AgentView {
   id: string;
@@ -12,6 +19,7 @@ export interface RoomView {
   id: string;
   kind: RoomKind;
   name: LocalizedText;
+  items?: readonly RoomItem[] | undefined;
   agents: AgentView[];
 }
 
@@ -26,6 +34,7 @@ export function officeOf(project: PublicProject): RoomView[] {
     id: r.id,
     kind: r.kind,
     name: r.name,
+    ...('items' in r && { items: r.items }),
     agents: [],
   }));
 
