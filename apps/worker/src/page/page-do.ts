@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import type {
+  CrewBeat,
   CvSheet,
   Invite,
   LiveState,
@@ -12,6 +13,7 @@ import type {
 import type { Env } from '../app.ts';
 import { parseConfigInput, validateConfig } from './config-input.ts';
 import type { ConfigInputError, ConfigIssue } from './config-input.ts';
+import { Crew } from './crew.ts';
 import { CvStore } from './cv-store.ts';
 import { History, SAFE_MAX_MS, SAFE_MIN_MS, SAFE_SPREAD } from './history.ts';
 import { Invites } from './invites.ts';
@@ -46,6 +48,7 @@ export class PageDO extends DurableObject<Env> {
   readonly #cv = new CvStore(this.ctx.storage.sql);
   readonly #invites = new Invites(this.ctx.storage.sql);
   readonly #live = new Live(this.ctx);
+  readonly #crew = new Crew(this.ctx.storage.kv);
 
   /**
    * El esquema se crea en la primera escritura, no al arrancar: una visita a una página
@@ -189,6 +192,16 @@ export class PageDO extends DurableObject<Env> {
     if (alarm === null || alarm > safeAt) await this.ctx.storage.setAlarm(safeAt);
   }
 
+  /** Un agente del equipo de su dueño cuenta qué hace (ADR 0045). Falso si nadie tiene ese puesto. */
+  hearCrew(projectId: string, beat: CrewBeat): Promise<boolean> {
+    const config = this.readConfig();
+    if (!config || this.retired()) return Promise.resolve(false);
+    const now = Date.now();
+    const member = this.#crew.hear(config, projectId, beat, now);
+    if (member) this.#live.tellCrew([member], now);
+    return Promise.resolve(member !== null);
+  }
+
   forgetRepos(ids: readonly number[]): Promise<void> {
     this.#history.forget(ids, Date.now());
     return Promise.resolve();
@@ -251,6 +264,7 @@ export class PageDO extends DurableObject<Env> {
     return Promise.resolve({
       until: invite.expiresAt,
       now: this.#history.snapshot(config, invite.mode, now),
+      ...(invite.mode === 'full' && { crew: this.#crew.seen(config, now) }),
     });
   }
 
@@ -262,7 +276,8 @@ export class PageDO extends DurableObject<Env> {
     const invite = this.#invites.find(request.headers.get(HASH_HEADER) ?? '', now);
     if (!invite) return new Response(null, { status: 403 });
     const { events } = this.#history.snapshot(config, invite.mode, now);
-    return this.#live.open(invite, events, now) ?? new Response(null, { status: 429 });
+    const crew = invite.mode === 'full' ? this.#crew.seen(config, now) : [];
+    return this.#live.open(invite, events, crew, now) ?? new Response(null, { status: 429 });
   }
 
   override webSocketMessage(ws: WebSocket): void {

@@ -1,3 +1,4 @@
+import { MAX_BEAT_BYTES } from '@myzum/shared';
 import type { PublicPage } from '@myzum/shared';
 import { addAuthRoutes } from './auth/routes.ts';
 import { createBase, notFound, PUBLIC_PAGE_CACHE, shell } from './base.ts';
@@ -5,6 +6,7 @@ import type { BaseEnv } from './base.ts';
 import { addNeighbourRoutes } from './neighbours/routes.ts';
 import { limited } from './security/limits.ts';
 import type { LimitEnv } from './security/limits.ts';
+import { addCrewRoutes, CREW_PATH } from './crew/routes.ts';
 import { pageIdBySlug } from './db/index.ts';
 import { addGithubRoutes, MAX_WEBHOOK_BYTES, WEBHOOK_PATH } from './github/routes.ts';
 import { addLiveRoutes } from './live/routes.ts';
@@ -46,12 +48,13 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
   const app = createBase<Env>(undefined, undefined, {
     [WEBHOOK_PATH]: MAX_WEBHOOK_BYTES,
     [CV_PATH]: MAX_CV_BYTES,
+    [CREW_PATH]: MAX_BEAT_BYTES,
   });
 
   // Antes que ninguna ruta. Los avisos de GitHub no: vienen firmados y todos de las mismas direcciones.
   app.on(
     ['PUT', 'POST', 'DELETE'],
-    ['/api/my/*', '/api/admin/*', '/auth/*'],
+    ['/api/my/*', '/api/admin/*', '/auth/*', CREW_PATH],
     limited('LIMIT_WRITE'),
   );
   app.on('GET', '/auth/*', limited('LIMIT_WRITE'));
@@ -69,6 +72,7 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
   addOwnerRoutes(app, send);
   addGithubRoutes(app);
   addLiveRoutes(app);
+  addCrewRoutes(app);
   addNeighbourRoutes(app);
 
   // Página pública. Slug inexistente, reservado o inválido, página sin config o con una

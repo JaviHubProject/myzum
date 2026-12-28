@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { crewMember } from './crew.ts';
 import { epochMs, randomId } from './ids.ts';
 import { fullSnapshot, safeSnapshot } from './snapshot.ts';
 import { safeText } from './text.ts';
@@ -43,6 +44,8 @@ export const liveRequest = z.strictObject({ code: inviteCode });
 export const liveState = z.strictObject({
   until: epochMs,
   now: z.discriminatedUnion('mode', [fullSnapshot, safeSnapshot]),
+  /** El equipo de agentes, solo con detalle (ADR 0045). */
+  crew: z.array(crewMember).optional(),
 });
 export type LiveState = z.infer<typeof liveState>;
 

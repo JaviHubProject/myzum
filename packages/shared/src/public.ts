@@ -22,7 +22,10 @@ export const publicProject = z.strictObject({
   tower: towerLook.optional(),
   preset: presetId,
   rooms: z.array(roomOverride).max(LIMITS.roomsPerOffice).optional(),
-  agents: z.array(agentOverride).max(LIMITS.agentsPerOffice).optional(),
+  agents: z
+    .array(agentOverride.omit({ crew: true }))
+    .max(LIMITS.agentsPerOffice)
+    .optional(),
 });
 export type PublicProject = z.infer<typeof publicProject>;
 
