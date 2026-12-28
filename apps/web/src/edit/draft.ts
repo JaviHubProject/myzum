@@ -132,24 +132,45 @@ export function furnish(project: Project, d: RepoSheet, fresh = project.name): v
 export function fill(project: Project, repo: OwnedRepo, fresh: string): boolean {
   if (!repo.facts) return false;
   const before = JSON.stringify(project);
+  const source = project.sources.find((x) => x.connector === 'github' && x.repoId === repo.id);
+  if (source?.connector === 'github' && repo.private && source.repoVisibility === 'public') {
+    // Era público y ya no: lo que se traiga de él no sale hasta que su dueño lo permita (T16).
+    [source.repoVisibility, source.privateOptIn] = ['private', false];
+  }
   // El nombre de un repo privado no se enseña: el del edificio lo pone su dueño.
   if (!repo.private && project.name === fresh) project.name = repo.name.slice(0, 60);
   furnish(project, repo.facts, fresh);
   return JSON.stringify(project) !== before;
 }
 
+/**
+ * Al separar un edificio de un repo privado, se va con él lo que se rellenó y nadie ha cambiado. Si no se
+ * sabe qué era, el edificio se oculta. Devuelve si se ha ocultado.
+ */
+export function detach(project: Project, facts: RepoSheet | undefined): boolean {
+  if (!facts) {
+    project.visibility = 'hidden';
+    return true;
+  }
+  if (project.summary.es === facts.about) project.summary = { es: project.name };
+  if (JSON.stringify(project.stack) === JSON.stringify(facts.stack))
+    put(project, 'stack', undefined);
+  return false;
+}
+
 /** Deja solo las salas que tienen sentido, si nadie ha tocado la oficina. */
 function suggest(project: Project, kinds: readonly RoomKind[]): void {
-  const { rooms: _rooms, agents: _agents, ...rest } = project;
-  const factory: Project = { ...rest };
-  own(factory);
-  const same = (now: unknown, usual: unknown) =>
-    now === undefined || JSON.stringify(now) === JSON.stringify(usual);
-  if (!same(project.rooms, factory.rooms) || !same(project.agents, factory.agents)) return;
-  const rooms = factory.rooms?.filter((x) => kinds.includes(x.kind)) ?? [];
-  if (rooms.length === factory.rooms?.length || !rooms.some((x) => !isCommon(x.kind))) return;
+  const factory = structuredClone(project);
+  delete factory.rooms;
+  delete factory.agents;
+  const usual = own(factory);
+  const same = (now: unknown, was: unknown) =>
+    now === undefined || JSON.stringify(now) === JSON.stringify(was);
+  if (!same(project.rooms, usual.rooms) || !same(project.agents, usual.agents)) return;
+  const rooms = usual.rooms.filter((x) => kinds.includes(x.kind));
+  if (rooms.length === usual.rooms.length || !rooms.some((x) => !isCommon(x.kind))) return;
   project.rooms = rooms;
-  project.agents = factory.agents?.filter((x) => rooms.some((room) => room.id === x.room)) ?? [];
+  project.agents = usual.agents.filter((x) => rooms.some((room) => room.id === x.room));
 }
 
 /** Primera ciudad de quien aún no tiene. Sin nombre de proyecto, un solar vacío. */

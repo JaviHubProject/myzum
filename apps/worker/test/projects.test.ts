@@ -264,8 +264,13 @@ describe('los datos de los repos conectados (ADR 0042)', () => {
       ...over,
     });
   const installed = (repos: unknown[], account = 42) => {
-    gh.api['/user/installations'] = { installations: [{ id: 77, account: { id: account } }] };
-    gh.api['/user/installations/77/repositories'] = { repositories: repos };
+    gh.api['/user/installations'] = {
+      installations: [{ id: 77, account: { id: account } }],
+    };
+    gh.api['/user/installations/77/repositories'] = {
+      total_count: repos.length,
+      repositories: repos,
+    };
   };
   type Owned = { repos: { id: number; private: boolean; facts?: object }[] };
   const mine = async (b: Browser) => ((await (await b.go('/api/my/repos')).json()) as Owned).repos;
@@ -280,7 +285,8 @@ describe('los datos de los repos conectados (ADR 0042)', () => {
     expect(found[0]!.facts).toEqual({
       about: 'Gestiona equipos.',
       stack: ['Go', 'PLpgSQL'],
-      links: [{ kind: 'site', url: 'https://tienda.example/' }],
+      // Ni su web: también suele llevar el nombre.
+      links: [],
       rooms: ['backend', 'auth', 'database', 'cicd', 'security', 'kitchen', 'reception'],
     });
     // Nadie más los ve, ni sirven para construir como si fueran públicos.
@@ -305,7 +311,7 @@ describe('los datos de los repos conectados (ADR 0042)', () => {
     expect(await mine(bea)).toEqual([{ id: 960, name: 'abierto', private: true }]);
   });
 
-  it('la instalación de otra cuenta no cuenta, y dar permiso siempre acaba en el aviso', async () => {
+  it('la instalación de otra cuenta no cuenta, y dar permiso acaba en el aviso solo si sale bien', async () => {
     await env.DB.prepare('DELETE FROM github_repos').run();
     installed([secret()], 9);
     const bea = await person(42, 'bea');
@@ -313,6 +319,27 @@ describe('los datos de los repos conectados (ADR 0042)', () => {
     const to = async () => (await bea.signIn('?volver=conectado')).headers.get('Location');
     expect(await to()).toBe('/editar?conectado=1');
     gh.granted = { error: 'bad' };
-    expect(await to()).toBe('/editar?conectado=1');
+    expect(await to()).toBe('/?entrar=error');
+  });
+
+  it('lo que ya no está conectado se borra al entrar, pero no si GitHub calla o la lista es parcial', async () => {
+    const two = [secret(), secret({ id: 961 })];
+    installed(two);
+    const ids = async (b: Browser) => (await mine(b)).map((r) => r.id).sort();
+    expect(await ids(await person(42, 'bea'))).toEqual([960, 961]);
+    gh.api = {};
+    expect(await ids(await person(42, 'bea'))).toEqual([960, 961]);
+    installed([secret()]);
+    Object.assign(gh.api['/user/installations/77/repositories'] as object, { total_count: 80 });
+    expect(await ids(await person(42, 'bea'))).toEqual([960, 961]);
+    installed([secret()]);
+    expect(await ids(await person(42, 'bea'))).toEqual([960]);
+    gh.api['/user/installations'] = { installations: [] };
+    // Recién dado el permiso puede no salir aún: no se borra nada.
+    const bea = await person(41, 'ada');
+    gh.profile = { id: 42, login: 'bea', type: 'User' };
+    await bea.signIn('?volver=conectado');
+    expect(await ids(bea)).toEqual([960]);
+    expect(await ids(await person(42, 'bea'))).toEqual([]);
   });
 });

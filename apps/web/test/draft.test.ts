@@ -6,6 +6,7 @@ import {
   dropRoom,
   freshId,
   heldBack,
+  detach,
   fill,
   sourceFor,
   furnish,
@@ -120,6 +121,19 @@ describe('borrador', () => {
     expect(valid(draft)).toEqual([]);
     // Segunda vez: ya no queda nada que poner.
     expect(fill(p, hidden, 'Proyecto nuevo')).toBe(false);
+
+    // Al separarlo del repo privado se va lo que venía de él; si no se sabe qué era, se oculta.
+    const apart = structuredClone(p);
+    expect(detach(apart, facts)).toBe(false);
+    expect(apart.summary.es).toBe('Proyecto nuevo');
+    expect(apart.stack).toBeUndefined();
+    expect(detach(apart, undefined)).toBe(true);
+    expect(apart.visibility).toBe('hidden');
+    // Era público y ya no lo es: hace falta permiso otra vez.
+    const turned = structuredClone(p);
+    turned.sources = [sourceFor({ ...hidden, private: false })];
+    fill(turned, hidden, 'Proyecto nuevo');
+    expect(heldBack(turned)).toBe(true);
 
     const mine = newProject(draft, 'LaPiña');
     mine.summary = { es: 'La mía' };

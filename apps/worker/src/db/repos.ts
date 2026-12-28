@@ -1,6 +1,8 @@
 import { pageId as pageIdSchema, repoDetails, repoSheet } from '@myzum/shared';
 import type { AccountId, OwnedRepo, PageId, RepoDetails, RepoFacts } from '@myzum/shared';
 
+import type { Connected } from '../github/public.ts';
+
 /** Pasado un día, la copia ya no vale: un repo ha podido dejar de ser público. */
 export const COPY_MS = 24 * 60 * 60 * 1000;
 /** Repos por cuenta en la lista del editor. */
@@ -60,7 +62,8 @@ export async function saveRepos(
          name = excluded.name,
          private = excluded.private,
          -- Con otro nombre u otra visibilidad, lo que se sabía de él puede enseñar de más (T16).
-         facts = iif(name = excluded.name AND private = excluded.private, facts, NULL)
+         facts = iif(name = excluded.name AND private = excluded.private
+           AND github_user_id = excluded.github_user_id, facts, NULL)
        WHERE (github_user_id, installation_id, name, private) IS NOT
          (excluded.github_user_id, excluded.installation_id, excluded.name, excluded.private)`,
     )
@@ -68,19 +71,32 @@ export async function saveRepos(
     .run();
 }
 
-/** Lo mismo, con lo que su dueño puede querer contar de cada uno, leído al entrar (ADR 0042). */
+/**
+ * Lo mismo, con lo que su dueño puede querer contar de cada uno, leído al entrar (ADR 0042). Si la lista
+ * está entera, lo que no esté en ella se borra: un aviso de GitHub ha podido perderse. Devuelve cuáles.
+ */
 export async function saveConnected(
   db: D1Database,
   ownerId: number,
-  installationId: number,
-  repos: readonly OwnedRepo[],
-): Promise<void> {
+  { installationId, repos, whole }: Connected,
+): Promise<number[]> {
+  const gone = whole
+    ? await db
+        .prepare(
+          `DELETE FROM github_repos WHERE github_user_id = ?
+           AND repo_id NOT IN (SELECT value FROM json_each(?)) RETURNING repo_id`,
+        )
+        .bind(ownerId, JSON.stringify(repos.map((r) => r.id)))
+        .all<{ repo_id: number }>()
+    : null;
+  const dropped = gone?.results.map((r) => r.repo_id) ?? [];
+  if (installationId === null) return dropped;
   const plain = repos.map(({ id, name, private: hidden }) => ({ id, name, private: hidden }));
   await saveRepos(db, ownerId, installationId, plain);
   const known = repos.flatMap((r) =>
     r.facts ? [{ id: r.id, facts: JSON.stringify(r.facts) }] : [],
   );
-  if (!known.length) return;
+  if (!known.length) return dropped;
   await db
     .prepare(
       `UPDATE github_repos SET facts = found.value ->> 'facts' FROM json_each(?2) AS found
@@ -88,6 +104,7 @@ export async function saveConnected(
     )
     .bind(ownerId, JSON.stringify(known))
     .run();
+  return dropped;
 }
 
 /** La página de una persona, por su id de GitHub. Como arriba: solo con un id firmado. */

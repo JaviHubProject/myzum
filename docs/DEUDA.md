@@ -40,3 +40,6 @@
   conservan las denuncias pendientes.
 - **Nada comprueba que una migración "solo añade"** (ADR 0038): la 0003 y la 0004 lo cumplen. Un test que lea
   los `.sql` y rechace `DROP`, `RENAME` y columnas obligatorias sin valor lo cierra.
+- **Un repo que pasa de público a privado no esconde su edificio** (ADR 0034, 0042): se borran su historial y sus
+  datos, pero lo guardado (nombre, descripción y enlace al código) sigue publicado hasta que su dueño lo cambie. Era
+  público cuando lo puso. Retenerlo en la proyección con lo que dice GitHub lo cierra.

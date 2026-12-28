@@ -1,7 +1,7 @@
 import type { Invite, InviteMode, NewInvite, Project } from '@myzum/shared';
 import { h, outside } from '../dom.ts';
 import type { Made } from './api.ts';
-import { fill, put, sourceFor } from './draft.ts';
+import { detach, fill, put, sourceFor } from './draft.ts';
 import { button, checkField, choices, selectField, textField, twice } from './fields.ts';
 import type { Desk } from './panels.ts';
 
@@ -128,14 +128,18 @@ export function githubPanel(d: Desk, p: Project, path: string): HTMLElement[] {
   const pick = (value: string) => {
     const repo = repos.repos.find((r) => String(r.id) === value);
     if (value && !repo) return;
-    let filled = false;
+    let [filled, hidden] = [false, false];
     d.rebuild(() => {
+      if (source?.repoVisibility === 'private' && source.repoId !== repo?.id) {
+        hidden = detach(p, repos.repos.find((r) => r.id === source.repoId)?.facts);
+      }
       const others = p.sources.filter((s) => s.connector !== 'github');
       const next = repo && sourceFor(repo);
       p.sources = next ? [next, ...others] : others;
       filled = repo !== undefined && fill(p, repo, d.s.buildings.fresh);
     });
-    if (filled) d.say(repo?.private ? g.filledPrivate : g.filled);
+    if (hidden) d.say(g.hidden);
+    else if (filled) d.say(repo?.private ? g.filledPrivate : g.filled);
   };
   const linked = repos.repos.find((r) => r.id === source?.repoId);
   /** Los datos que faltan: si ya se saben, un botón; si no, hay que volver a pasar por GitHub. */

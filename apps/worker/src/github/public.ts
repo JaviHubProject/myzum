@@ -14,6 +14,12 @@ const SHARE = 0.03;
 
 /** Quién pregunta: la App con sus claves, o la persona que está entrando, con su token de un solo uso. */
 export type Asker = GithubApp | { token: string };
+/** Los repos en los que alguien tiene la App. `whole`, si están todos. */
+export interface Connected {
+  installationId: number | null;
+  repos: OwnedRepo[];
+  whole: boolean;
+}
 /** GitHub no ha contestado: no es lo mismo que decir que no. */
 export const SILENT = Symbol('silent');
 
@@ -81,15 +87,18 @@ export class PublicRepos {
    * Los repos en los que esa persona ha instalado la App, privados incluidos, con lo que puede querer
    * contar de ellos (ADR 0042). Solo sirve con su propio token. `null` si GitHub no contesta.
    */
-  async connected(
-    githubUserId: number,
-  ): Promise<{ installationId: number; repos: OwnedRepo[] } | null> {
-    const all = await this.#get('/user/installations?per_page=30');
+  async connected(githubUserId: number): Promise<Connected | null> {
+    const all = await this.#get('/user/installations?per_page=100');
+    if (!Array.isArray(at(all, 'installations'))) return null;
     const mine = listOf(all, 'installations').find((i) => at(i, 'account', 'id') === githubUserId);
+    // Contesta y no está: ya no hay nada conectado, que no es lo mismo que callar.
+    if (!mine) return { installationId: null, repos: [], whole: true };
     const installationId = at(mine, 'id');
     if (!isId(installationId)) return null;
     const path = `/user/installations/${installationId}/repositories?per_page=${CONNECTED.repos}`;
-    const found = listOf(await this.#get(path), 'repositories').flatMap((raw) => {
+    const page = await this.#get(path);
+    if (!Array.isArray(at(page, 'repositories'))) return null;
+    const found = listOf(page, 'repositories').flatMap((raw) => {
       const [id, name, hidden] = [at(raw, 'id'), at(raw, 'name'), at(raw, 'private')];
       const facts = repoFacts.safeParse({ id, name, private: hidden });
       return facts.success && at(raw, 'owner', 'id') === githubUserId
@@ -100,12 +109,14 @@ export class PublicRepos {
       found.map(async ({ raw, ...repo }, k): Promise<OwnedRepo> => {
         const languages =
           k < CONNECTED.languages ? await this.#get(`/repositories/${repo.id}/languages`) : null;
-        const { id: _id, name: _name, ...sheet } = detailsOf(raw, languages) ?? {};
-        const facts = repoSheet.safeParse(sheet);
+        const { about, stack, links, rooms } = detailsOf(raw, languages) ?? {};
+        const facts = repoSheet.safeParse({ about, stack, links, rooms });
         return facts.success ? { ...repo, facts: facts.data } : repo;
       }),
     );
-    return { installationId, repos };
+    const total = at(page, 'total_count');
+    const whole = typeof total === 'number' && total <= CONNECTED.repos;
+    return { installationId, repos, whole };
   }
 }
 
@@ -120,7 +131,9 @@ function detailsOf(raw: unknown, languages: unknown): RepoDetails | null {
   const name = at(raw, 'name');
   const login = githubLogin.safeParse(at(raw, 'owner', 'login'));
   if (!login.success) return null;
-  const site = httpsUrl.safeParse(at(raw, 'homepage'));
+  // De un repo privado no se da ninguna dirección: suelen llevar su nombre, y aún no se ha enseñado.
+  const open = at(raw, 'private') === false;
+  const site = httpsUrl.safeParse(open ? at(raw, 'homepage') : null);
   const known = mainLanguages(languages);
   const main = text('language', at(raw, 'language'), 24).language;
   const stack = known.length ? known : [main].filter(Boolean);
@@ -131,10 +144,7 @@ function detailsOf(raw: unknown, languages: unknown): RepoDetails | null {
     ...text('about', at(raw, 'description'), 400),
     ...(stack.length && { stack }),
     links: [
-      // De un repo privado no se da ni la dirección: lleva su nombre.
-      ...(at(raw, 'private') === false
-        ? [{ kind: 'code', url: `https://github.com/${login.data}/${String(name)}` }]
-        : []),
+      ...(open ? [{ kind: 'code', url: `https://github.com/${login.data}/${String(name)}` }] : []),
       ...(site.success ? [{ kind: 'site', url: site.data }] : []),
     ],
     ...(rooms.length && { rooms }),

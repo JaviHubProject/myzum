@@ -5,7 +5,8 @@ import { NO_STORE, notFound } from '../base.ts';
 import type { Env } from '../app.ts';
 import type { ErrorBody } from '../base.ts';
 import { keepPublicRepos, saveConnected } from '../db/repos.ts';
-import { accountForGithub, addressOf, mayOpen } from '../db/index.ts';
+import { accountForGithub, addressOf, mayOpen, pageOfAccount } from '../db/index.ts';
+import { pageStub } from '../page/page-stub.ts';
 import { isAdmin } from '../neighbours/routes.ts';
 import { authorizeUrl, identify, isCode, isTrip, newTrip } from './github.ts';
 import type { GithubApp, Known } from './github.ts';
@@ -117,8 +118,6 @@ export function addAuthRoutes(app: App, send: typeof fetch): void {
     // A una dirección fija: ningún parámetro decide a dónde se vuelve.
     const back = (outcome?: Outcome) => {
       c.header('Cache-Control', 'no-store');
-      // La pestaña que deja GitHub al dar permiso solo tiene que decir que ya está, haya datos o no.
-      if (from === 'conectado') return c.redirect('/editar?conectado=1', 302);
       return c.redirect(outcome ? `/?entrar=${outcome}` : (BACK_TO.get(from) ?? '/'), 302);
     };
     const trip = (getCookie(c, TRIP_COOKIE) ?? '').split('.');
@@ -132,7 +131,7 @@ export function addAuthRoutes(app: App, send: typeof fetch): void {
     }
     const found = await identify(github, code, verifier, `${originOf(c)}/auth/callback`, send);
     if (!found) return back('error');
-    const entered = welcome(c, found, before, back);
+    const entered = welcome(c, found, before, back, from !== 'conectado');
     // Desde ya: aunque quien entra cierre la pestaña a mitad, el token se revoca.
     c.executionCtx.waitUntil(entered.then(found.revoke, found.revoke));
     return entered;
@@ -143,6 +142,7 @@ export function addAuthRoutes(app: App, send: typeof fetch): void {
     found: Known,
     before: string,
     back: (outcome?: Outcome) => Response,
+    settled: boolean,
   ): Promise<Response> {
     // Quien no está invitado no deja rastro: ni cuenta ni sesión.
     if (!isInvited(c.env, found.user.id)) return back('invitacion');
@@ -161,9 +161,11 @@ export function addAuthRoutes(app: App, send: typeof fetch): void {
     const { open, connected } = await found.repos();
     try {
       if (open) await keepPublicRepos(c.env.DB, account, open, now);
-      if (connected) {
-        await saveConnected(c.env.DB, found.user.id, connected.installationId, connected.repos);
-      }
+      // Recién dado el permiso, GitHub puede tardar en contarlo: lo que falte en la lista no se borra.
+      const list = connected && { ...connected, whole: connected.whole && settled };
+      const gone = list ? await saveConnected(c.env.DB, found.user.id, list) : [];
+      const page = gone.length ? await pageOfAccount(c.env.DB, account) : null;
+      if (page) await pageStub(c.env, page.id).forgetRepos(gone);
     } catch {
       console.error('repos_not_kept', {});
     }

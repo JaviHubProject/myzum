@@ -82,6 +82,7 @@ export interface EditStrings {
     fetch: string;
     filled: string;
     filledPrivate: string;
+    hidden: string;
     nothing: string;
     lost: string;
     isPrivate: string;
@@ -331,7 +332,9 @@ const es: EditStrings = {
     fetch: 'Traer sus datos de GitHub',
     filled: 'Rellenado con lo que cuenta GitHub. Cambia lo que quieras.',
     filledPrivate:
-      'Rellenado. Este repositorio es privado: revisa la descripción, que al guardar la verá cualquiera.',
+      'Rellenado. Este repositorio es privado: revisa la descripción y las tecnologías, que las verá cualquiera.',
+    hidden:
+      'El edificio queda oculto, por si aún cuenta algo de ese repositorio privado. Revísalo en Datos.',
     nothing: 'Ninguno',
     lost: 'Falta el permiso en GitHub',
     isPrivate: 'privado',
@@ -646,7 +649,9 @@ const en: EditStrings = {
     fetch: 'Get its details from GitHub',
     filled: 'Filled in with what GitHub says. Change anything you like.',
     filledPrivate:
-      'Filled in. This repository is private: check the description, because anyone will see it once you save.',
+      'Filled in. This repository is private: check the description and technologies, because anyone will see them.',
+    hidden:
+      'The building is now hidden, in case it still says something about that private repository. Check it in Details.',
     nothing: 'None',
     lost: 'One that is no longer connected',
     isPrivate: 'private',
