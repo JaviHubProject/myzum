@@ -22,7 +22,6 @@ export interface EditStrings {
   guests: {
     hint: string;
     saveFirst: string;
-    order: string;
     watch: string;
     ready: string;
     once: (name: string) => string;
@@ -193,6 +192,7 @@ export interface EditStrings {
     hiredNow: string;
     names: CrewNames;
     saveFirst: string;
+    order: string;
     print: string;
     printHint: string;
     connect: string;
