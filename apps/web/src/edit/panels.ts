@@ -47,6 +47,7 @@ import {
 import type { Form } from './fields.ts';
 import { githubPanel, guestsPanel } from './guests.ts';
 import type { Guests } from './guests.ts';
+import { furnishPanel } from './furnish.ts';
 import { connectNote, pickPanel } from './pick.ts';
 import type { Picker } from './pick.ts';
 import { EDIT } from './strings.ts';
@@ -57,7 +58,7 @@ export type ProjectTab = keyof EditStrings['projectTabs'];
 /** Qué se está editando. */
 export type Place =
   | { at: 'home'; tab: HomeTab; /** Eligiendo qué proyectos construir. */ pick?: boolean }
-  | { at: 'project'; id: string; tab: ProjectTab; agent?: string };
+  | { at: 'project'; id: string; tab: ProjectTab; agent?: string; room?: string };
 
 /** Lo que un panel necesita del editor. */
 export interface Desk {
@@ -637,7 +638,12 @@ const roomName = (kind: RoomKind): LocalizedText => ({
 });
 
 /** La oficina, sala a sala: de qué tipo es cada una y quién trabaja en ella. */
-function people(d: Desk, p: Project, path: string, chosen: string | undefined): HTMLElement[] {
+function people(
+  d: Desk,
+  p: Project,
+  path: string,
+  { agent: chosen, room }: { agent?: string; room?: string },
+): HTMLElement[] {
   const { s, form } = d;
   const t = s.people;
   if (!planOf(p)) return [h('p', {}, t.noOffice)];
@@ -673,6 +679,8 @@ function people(d: Desk, p: Project, path: string, chosen: string | undefined): 
       agents.length < MOST.agents ? h('li', {}, add) : null,
     );
   };
+  const inside = rooms.find((r) => r.id === room);
+  if (inside) return furnishPanel(d, p, inside);
   const list = folds(
     rooms,
     (r) => {
@@ -685,6 +693,7 @@ function people(d: Desk, p: Project, path: string, chosen: string | undefined): 
     (r, i) => [
       // En el comedor y la recepción solo hay quien está parado.
       isCommon(r.kind) ? null : crew(r),
+      button(t.furnish, () => d.go({ at: 'project', id: p.id, tab: 'people', room: r.id })),
       selectField<RoomKind>(form, {
         label: t.roomKind,
         path: `${path}.rooms.${i}.kind`,
@@ -821,7 +830,7 @@ export function panelOf(d: Desk, place: Place): HTMLElement[] {
     place.tab === 'look'
       ? look(d, project, path)
       : place.tab === 'people'
-        ? people(d, project, path, place.agent)
+        ? people(d, project, path, place)
         : place.tab === 'github'
           ? githubPanel(d, project, path)
           : facts(d, project, path, title);

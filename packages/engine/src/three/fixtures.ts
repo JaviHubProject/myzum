@@ -1,4 +1,4 @@
-import { BoxGeometry, ConeGeometry, CylinderGeometry, SphereGeometry } from 'three';
+import { ConeGeometry, CylinderGeometry, SphereGeometry } from 'three';
 import type { FixtureKind } from '../core/preset.ts';
 import type { Builder } from './builder.ts';
 
@@ -13,13 +13,12 @@ const GLOW = '#fff6dc';
 const BRONZE = '#5b4637';
 const LEAVES = ['#2f7a45', '#3f9456', '#57ab63', '#7cc070', '#276a3d'];
 
-/** Lo que ocupa en la escena: ya en sus unidades, y girado. */
+/** Lo que ocupa en la escena, ya en sus unidades y mirando al frente. */
 export interface Spot {
   x: number;
   z: number;
   w: number;
   d: number;
-  rot: number;
 }
 
 /** Siempre las mismas hojas en el mismo sitio: que no bailen al volver a montar la oficina. */
@@ -42,27 +41,18 @@ export const FIXTURES: Record<FixtureKind, (b: Builder, s: Spot) => void> = {
     for (const k of [-1, 1]) b.box(w * 0.5, 0.38, 0.04, STEEL, x, 0.2, z + k * d * 0.34);
     b.geometry(new CylinderGeometry(0.1, 0.07, 0.03, 14), WHITE, x, 0.435, z - d * 0.2);
   },
-  chair: (b, { x, z, rot }) => {
-    const [fx, fz] = [Math.sin(rot), Math.cos(rot)];
-    b.geometry(new BoxGeometry(0.27, 0.025, 0.26), OAK, x, 0.225, z, rot);
-    b.geometry(new BoxGeometry(0.27, 0.2, 0.025), OAK, x - fx * 0.14, 0.38, z - fz * 0.14, rot);
-    for (const [a, c] of [
-      [-1, -1],
-      [-1, 1],
-      [1, -1],
-      [1, 1],
-    ] as const) {
-      const [dx, dz] = [a * 0.1, c * 0.1];
-      b.box(0.022, 0.22, 0.022, OAK_DARK, x + dx * fz + dz * fx, 0.11, z - dx * fx + dz * fz);
+  chair: (b, { x, z }) => {
+    b.box(0.27, 0.025, 0.26, OAK, x, 0.225, z);
+    b.box(0.27, 0.2, 0.025, OAK, x, 0.38, z - 0.14);
+    for (const dx of [-0.1, 0.1]) {
+      for (const dz of [-0.1, 0.1]) b.box(0.022, 0.22, 0.022, OAK_DARK, x + dx, 0.11, z + dz);
     }
   },
-  bench: (b, { x, z, w, d, rot }) => {
-    const [fx, fz] = [Math.round(Math.sin(rot)), Math.round(Math.cos(rot))];
-    b.box(w * 0.92, 0.12, d * 0.98, LEATHER, x, 0.17, z);
-    b.box(w * 0.84, 0.1, d * 0.9, OAK_DARK, x, 0.05, z);
+  bench: (b, { x, z, w, d }) => {
+    b.box(w * 0.98, 0.12, d * 0.92, LEATHER, x, 0.17, z);
+    b.box(w * 0.9, 0.1, d * 0.84, OAK_DARK, x, 0.05, z);
     // El respaldo, a la espalda de quien se sienta.
-    const [bw, bd] = fx ? [0.09, d * 0.98] : [w * 0.98, 0.09];
-    b.box(bw, 0.34, bd, LEATHER, x - fx * w * 0.42, 0.32, z - fz * d * 0.42);
+    b.box(w * 0.98, 0.34, 0.09, LEATHER, x, 0.32, z - d * 0.42);
   },
   vending: (b, { x, z }) => {
     b.box(0.44, 0.98, 0.4, STEEL, x, 0.49, z - 0.03);
@@ -133,5 +123,70 @@ export const FIXTURES: Record<FixtureKind, (b: Builder, s: Spot) => void> = {
     b.box(w * 0.66, 0.025, 0.31, GLOW, left + w * 0.66, 0.11, front - 0.15);
     b.box(0.31, 0.025, d * 0.6, GLOW, left + w - 0.15, 0.11, z + d * 0.19);
     for (const k of [0.45, 0.75]) b.box(0.2, 0.13, 0.015, WHITE, left + w * k, 0.54, front - 0.2);
+  },
+  board: (b, { x, z, w }) => {
+    // Una pizarra con notas de colores: de lejos se entiende, y no dice nada.
+    b.box(w * 0.94, 0.6, 0.03, WHITE, x, 0.62, z);
+    b.box(w * 0.98, 0.03, 0.05, STEEL, x, 0.93, z);
+    b.box(w * 0.98, 0.03, 0.09, STEEL, x, 0.31, z);
+    for (const k of [-1, 1]) b.box(0.03, 0.62, 0.22, STEEL, x + k * w * 0.42, 0.31, z);
+    ['#ffd24a', '#ff8a5c', '#7ee6a1', '#8ff0ff', '#ffd24a', '#ff5f7e'].forEach((color, k) => {
+      b.box(
+        0.09,
+        0.09,
+        0.012,
+        color,
+        x - w * 0.34 + (k % 3) * 0.13,
+        0.76 - (k >> 1) * 0.12,
+        z + 0.02,
+      );
+    });
+    for (let k = 0; k < 3; k++) {
+      b.box(0.24 - k * 0.05, 0.015, 0.012, '#5b7fe0', x + w * 0.22, 0.74 - k * 0.09, z + 0.02);
+    }
+  },
+  arcade: (b, { x, z }) => {
+    b.box(0.4, 0.42, 0.42, '#7b3fa0', x, 0.21, z);
+    b.box(0.4, 0.62, 0.24, '#7b3fa0', x, 0.73, z - 0.09);
+    b.box(0.32, 0.26, 0.02, '#8ff0ff', x, 0.72, z + 0.035);
+    b.box(0.38, 0.12, 0.05, '#ffd24a', x, 0.96, z + 0.03);
+    b.box(0.36, 0.03, 0.18, STEEL, x, 0.46, z + 0.1);
+    b.geometry(new SphereGeometry(0.03, 8, 6), '#ff5f7e', x - 0.09, 0.52, z + 0.1);
+    for (const k of [0.04, 0.11]) b.box(0.035, 0.02, 0.035, '#7ee6a1', x + k, 0.485, z + 0.11);
+  },
+  pingpong: (b, { x, z, w, d }) => {
+    b.box(w * 0.94, 0.035, d * 0.8, '#2f7d5b', x, 0.36, z);
+    b.box(w * 0.94, 0.006, 0.016, WHITE, x, 0.381, z);
+    b.box(0.014, 0.09, d * 0.86, WHITE, x, 0.42, z);
+    for (const i of [-1, 1]) {
+      b.box(0.02, 0.006, d * 0.8, WHITE, x + i * w * 0.46, 0.381, z);
+      for (const j of [-1, 1])
+        b.box(0.04, 0.35, 0.04, STEEL, x + i * w * 0.38, 0.17, z + j * d * 0.3);
+      b.geometry(
+        new CylinderGeometry(0.05, 0.05, 0.014, 14),
+        '#d04a5a',
+        x + i * w * 0.32,
+        0.39,
+        z + i * 0.12,
+      );
+    }
+    b.geometry(new SphereGeometry(0.02, 8, 6), WHITE, x - w * 0.12, 0.47, z + 0.05);
+  },
+  aquarium: (b, { x, z, w }) => {
+    b.box(w * 0.94, 0.3, 0.34, OAK_DARK, x, 0.15, z);
+    b.box(w * 0.9, 0.34, 0.3, '#4fb7e6', x, 0.48, z);
+    b.box(w * 0.92, 0.03, 0.32, STEEL, x, 0.665, z);
+    b.box(w * 0.88, 0.05, 0.31, '#e8cf9f', x, 0.33, z);
+    [
+      [-0.28, 0.5, '#ff8a5c'],
+      [0.05, 0.57, '#ffd24a'],
+      [0.24, 0.45, '#ff5f7e'],
+    ].forEach(([dx, y, color]) => {
+      const fish = new SphereGeometry(0.045, 8, 6).scale(1.5, 0.8, 0.5);
+      b.geometry(fish, String(color), x + Number(dx), Number(y), z + 0.152);
+    });
+    for (const dx of [-0.36, 0.38]) {
+      b.geometry(new ConeGeometry(0.04, 0.22, 5), LEAVES[1] ?? '#3f9456', x + dx, 0.45, z + 0.14);
+    }
   },
 };

@@ -326,6 +326,8 @@ export function retype(
   const factory = PRESETS['web-app']?.rooms.find((r) => r.kind === room.kind);
   if ([names(room.kind).es, factory?.name.es].includes(room.name.es)) room.name = names(kind);
   room.kind = kind;
+  // Los muebles eran de la otra: empieza con los suyos.
+  put(room, 'items', undefined);
   // En las zonas comunes no trabaja nadie.
   if (isCommon(kind)) rehouse(all, room.id);
   return true;
@@ -345,7 +347,7 @@ export function dropRoom(project: Project, id: string): boolean {
 export const officeKey = (p: PublicProject): string =>
   JSON.stringify([
     p.preset,
-    p.rooms?.map((r) => [r.id, r.kind]),
+    p.rooms?.map((r) => [r.id, r.kind, r.items]),
     p.agents?.map((a) => [a.id, a.role, a.look, a.room]),
   ]);
 

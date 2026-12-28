@@ -67,7 +67,14 @@ export function projectPublicPage(cfg: PageConfig): PublicPage | null {
       }),
       preset: p.preset,
       ...(p.rooms && {
-        rooms: p.rooms.map((r) => ({ id: r.id, kind: r.kind, name: text(r.name) })),
+        rooms: p.rooms.map((r) => ({
+          id: r.id,
+          kind: r.kind,
+          name: text(r.name),
+          ...(r.items && {
+            items: r.items.map((i) => ({ kind: i.kind, x: i.x, z: i.z, rot: i.rot })),
+          }),
+        })),
       }),
       ...(p.agents && {
         agents: p.agents.map((a) => ({

@@ -120,7 +120,14 @@ const canaryConfig = (slug: string) => ({
       },
       order: 1,
       preset: 'web-app',
-      rooms: [{ id: 'front', kind: 'frontend', name: { es: 'Front' } }],
+      rooms: [
+        {
+          id: 'front',
+          kind: 'frontend',
+          name: { es: 'Front' },
+          items: [{ kind: 'desk', x: 1, z: 2, rot: 3 }],
+        },
+      ],
       agents: [{ id: 'ana', role: 'frontend', name: 'Ana', room: 'front', look: 'robot' }],
       sources: [
         {
@@ -229,7 +236,14 @@ describe('GET /api/p/:slug', () => {
             extras: ['garden', 'sign'],
           },
           preset: 'web-app',
-          rooms: [{ id: 'front', kind: 'frontend', name: { es: 'Front' } }],
+          rooms: [
+            {
+              id: 'front',
+              kind: 'frontend',
+              name: { es: 'Front' },
+              items: [{ kind: 'desk', x: 1, z: 2, rot: 3 }],
+            },
+          ],
           agents: [{ id: 'ana', role: 'frontend', name: 'Ana', room: 'front', look: 'robot' }],
         },
         { id: 'segundo', name: 'Segundo', summary: { es: 'Va segundo.' }, preset: 'api' },

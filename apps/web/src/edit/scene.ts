@@ -16,6 +16,8 @@ export interface Shot {
   project: number;
   inside: boolean;
   agent: string | null;
+  /** Sala que se está amueblando. */
+  room: string | null;
   /** Edificios en obras, por id de proyecto, y hasta dónde pueden subir. */
   works: ReadonlyMap<string, number>;
   /** Cómo se llama uno en obras. */
@@ -141,7 +143,8 @@ export class EditScene {
         if (this.#off.signal.aborted) return;
         this.#office = { id: project.id, key, view };
       }
-      this.#office?.view.focus(shot.agent === null ? undefined : { agent: shot.agent });
+      const { agent, room } = shot;
+      this.#office?.view.focus(agent ? { agent } : room ? { room } : undefined);
       this.#faced = null;
     } else {
       const at = project ? shot.project : null;
