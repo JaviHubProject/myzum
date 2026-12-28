@@ -1,4 +1,4 @@
-import type { AgentRole, RoomKind } from '@myzum/shared';
+import type { AgentRole, RoomItem, RoomKind } from '@myzum/shared';
 import { LIMITS, ROOM_KINDS } from '@myzum/shared';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -135,6 +135,18 @@ describe('layoutOffice', () => {
         expect(new Set(p.agents.map((a) => a.seat)).size, kind).toBe(p.agents.length);
       }
     }
+  });
+
+  it('en una sala sin sitio nadie desaparece: se sienta donde pueda', () => {
+    const items: RoomItem[] = [
+      { kind: 'ping-pong', x: 4, z: 3, rot: 3 },
+      { kind: 'mainframe', x: 3, z: 0, rot: 1 },
+    ];
+    const full = { ...room('x', 'frontend', [['a', 'data']]), items };
+    const p = layout([full, room('z', 'reception', [])]);
+    expect(p.agents.map((a) => a.id)).toEqual(['a']);
+    const at = p.seats.find((s) => s.id === p.agents[0]!.seat)!.at;
+    expect(findPath(buildGrid(p), p.entrance, at)).not.toBeNull();
   });
 
   it('los agentes pasean por una oficina de una sola sala sin atascarse', () => {

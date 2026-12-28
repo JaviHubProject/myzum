@@ -80,6 +80,9 @@ describe('muebles (ADR 0044)', () => {
         ],
       ),
     ).toEqual([null, 'taken', 'outside', 'blocks', null, null]);
+    // El sitio de quien trabaja de pie también está ocupado.
+    const upright = [put('standing', 0, 0), put('plant', 0, 1), put('plant', 1, 1)];
+    expect(checkItems(HERE, [], upright)).toEqual([null, 'taken', null]);
     // Encerrar una esquina vacía no molesta; encerrar una silla, sí.
     const corner = [put('plant', 0, 1), put('plant', 1, 0)];
     expect(checkItems(HERE, [], corner)).toEqual([null, null]);

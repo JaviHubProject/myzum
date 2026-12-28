@@ -454,8 +454,9 @@ export function checkItems(
     const { w, d } = footprint(it);
     if (it.x + w > room.w || it.z + d > room.d) return 'outside';
     if (CATALOG[it.kind].flat) return null;
-    const mine: { cell: string; hard: boolean }[] = stand(it, room)
-      .parts.filter((p) => !p.onTop)
+    const { parts, seat } = stand(it, room);
+    const mine: { cell: string; hard: boolean }[] = parts
+      .filter((p) => !p.onTop)
       .flatMap((p) => {
         const cells: { cell: string; hard: boolean }[] = [];
         for (let i = 0; i < p.size.w; i++) {
@@ -465,6 +466,9 @@ export function checkItems(
         }
         return cells;
       });
+    // Quien trabaja de pie no tiene silla, pero su sitio tampoco lo puede ocupar nadie.
+    const place = seat && keyOf(seat.at.i, seat.at.j);
+    if (place && !mine.some((c) => c.cell === place)) mine.push({ cell: place, hard: false });
     if (mine.some(({ cell }) => solid.has(cell) || soft.has(cell))) return 'taken';
     const hard = mine.filter((c) => c.hard).map((c) => c.cell);
     const chairs = [...soft, ...mine.filter((c) => !c.hard).map((c) => c.cell)];

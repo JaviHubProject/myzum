@@ -287,20 +287,26 @@ function seat(plan: PresetDef, { room, rect }: Placed): void {
   );
 }
 
-/** Sitios libres para más sillas, dejando paso: primero salteados y, si no llega, todos. */
+/**
+ * Sitios libres para más sillas, del mejor al peor: salteados y dejando paso, el resto de la sala y, si
+ * está llena de muebles, donde se pueda. Nadie se queda fuera de la oficina por falta de silla.
+ */
 function chairs(plan: PresetDef, id: string, rect: CellRect, own: readonly SeatDef[]): SeatDef[] {
-  const nextToDoor = (c: { i: number; j: number }) =>
+  const near = (c: { i: number; j: number }) =>
     plan.doors.some((d) => Math.abs(d.i - c.i) + Math.abs(d.j - c.j) === 1);
-  const free = freeCells(buildGrid(plan), rect).filter(
-    (c) =>
-      c.j >= rect.z + 2 && !nextToDoor(c) && !own.some((s) => s.at.i === c.i && s.at.j === c.j),
-  );
+  const grid = buildGrid(plan);
+  const taken = new Set([...plan.seats, ...own].map((s) => `${s.at.i},${s.at.j}`));
+  const freeIn = (r: CellRect) => freeCells(grid, r).filter((c) => !taken.has(`${c.i},${c.j}`));
+  const here = freeIn(rect);
   const apart = (c: { i: number; j: number }) =>
     (c.i - rect.x) % 2 === 1 && (c.j - rect.z) % 2 === 0;
-  return [...free.filter(apart), ...free.filter((c) => !apart(c))].map((at, k) => ({
-    id: `${id}-${own.length + k + 1}`,
-    room: id,
-    at,
-    facing: 0,
-  }));
+  const roomy = here.filter((c) => c.j >= rect.z + 2 && !near(c));
+  const elsewhere = plan.rooms.filter((r) => r.id !== id).flatMap((r) => freeIn(r.rect));
+  const all = [
+    ...roomy.filter(apart),
+    ...roomy.filter((c) => !apart(c)),
+    ...here.filter((c) => !roomy.includes(c)),
+    ...elsewhere,
+  ];
+  return all.map((at, k) => ({ id: `${id}-${own.length + k + 1}`, room: id, at, facing: 0 }));
 }
