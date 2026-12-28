@@ -50,6 +50,7 @@ export interface EditStrings {
     hint: string;
     loading: string;
     failed: string;
+    signAgain: string;
     again: string;
     none: string;
     all: string;
@@ -64,6 +65,7 @@ export interface EditStrings {
     label: (name: string) => string;
     working: (n: number) => string;
     done: string;
+    gone: (name: string) => string;
     connect: string;
     connectHint: (n: number) => string;
     connectGo: string;
@@ -95,9 +97,10 @@ export interface EditStrings {
   saving: string;
   saved: string;
   unsaved: string;
+  /** Al abrir, si la última vez quedó algo sin guardar. */
+  recovered: string;
   undo: string;
   see: string;
-  leave: string;
   localNote: string;
   publish: {
     button: string;
@@ -113,13 +116,11 @@ export interface EditStrings {
     same: string;
   };
   fail: Record<'invalid' | 'slug_unavailable' | 'stale' | 'signed_out' | 'error', string>;
-  reload: string;
   loadFailed: string;
   signIn: string;
   no3d: string;
   issue: { missing: string; long: string; wrong: string };
   english: string;
-  optional: string;
   automatic: string;
   own: string;
   up: string;
@@ -196,7 +197,9 @@ export interface EditStrings {
   cv: {
     file: string;
     fileHint: string;
-    saveFirst: string;
+    /** Elegido antes de guardar por primera vez. */
+    ready: (pages: number) => string;
+    use: string;
     pick: string;
     change: string;
     drop: string;
@@ -285,7 +288,9 @@ const es: EditStrings = {
     title: '¿Qué quieres construir?',
     hint: 'Tus repositorios públicos de GitHub. Marca los que quieras en tu ciudad: cada uno será un edificio.',
     loading: 'Buscando tus proyectos en GitHub…',
-    failed: 'GitHub no contesta ahora mismo.',
+    failed:
+      'GitHub no nos da tu lista ahora mismo. Vuelve a entrar y la pedimos en tu nombre: no pierdes nada.',
+    signAgain: 'Volver a entrar con GitHub',
     again: 'Volver a probar',
     none: 'No hemos encontrado repositorios públicos en tu cuenta de GitHub.',
     all: 'Todos tus repositorios públicos ya tienen edificio.',
@@ -299,6 +304,7 @@ const es: EditStrings = {
     rising: 'Levantando el edificio…',
     label: (name) => `Construyendo ${name}…`,
     working: (n) => (n === 1 ? 'Un edificio en obras…' : `${n} edificios en obras…`),
+    gone: (name) => `${name} ya no es público en GitHub.`,
     done: 'Tu ciudad está lista. Pulsa Guardar para publicarla.',
     connect: 'Conéctalos en directo',
     connectHint: (n) =>
@@ -341,9 +347,9 @@ const es: EditStrings = {
   saving: 'Guardando…',
   saved: 'Todo guardado',
   unsaved: 'Hay cambios sin guardar',
+  recovered: 'Aquí sigue lo que dejaste sin guardar.',
   undo: 'Deshacer',
   see: 'Ver mi ciudad',
-  leave: 'Hay cambios sin guardar.',
   localNote: 'Guardado en tu equipo. Falta publicarlo para que se vea en tu web.',
   publish: {
     button: 'Publicar',
@@ -371,13 +377,11 @@ const es: EditStrings = {
     signed_out: 'Tu sesión ha caducado. Descarga una copia, entra otra vez y súbela.',
     error: 'No se ha podido guardar. Tus cambios siguen aquí: prueba otra vez.',
   },
-  reload: 'Recargar',
   loadFailed: 'No se ha podido abrir tu ciudad.',
   signIn: 'Entra para editar tu ciudad.',
   no3d: 'Este navegador no puede mostrar la ciudad en 3D, pero puedes editarla igual.',
   issue: { missing: 'Falta por rellenar.', long: 'Es demasiado largo.', wrong: 'No es válido.' },
   english: 'en inglés',
-  optional: 'opcional',
   automatic: 'Automático',
   own: 'Otro color',
   up: 'Subir',
@@ -488,7 +492,9 @@ const es: EditStrings = {
     file: 'Tu CV en PDF',
     fileHint:
       'Es lo que gira en el proyector, y cualquiera podrá leerlo y descargarlo. Hasta 4 páginas y 3 MB.',
-    saveFirst: 'Guarda tu ciudad y podrás subir tu CV en PDF.',
+    ready: (pages) =>
+      `${pages === 1 ? 'Listo, 1 página' : `Listo, ${pages} páginas`}. Se publicará cuando guardes tu ciudad.`,
+    use: 'Usar este CV',
     pick: 'Subir PDF',
     change: 'Cambiar PDF',
     drop: 'Quitar PDF',
@@ -590,7 +596,9 @@ const en: EditStrings = {
     title: 'What do you want to build?',
     hint: 'Your public GitHub repositories. Tick the ones you want in your city: each one becomes a building.',
     loading: 'Looking for your projects on GitHub…',
-    failed: 'GitHub is not answering right now.',
+    failed:
+      'GitHub is not giving us your list right now. Sign in again and we ask for it on your behalf: you will not lose anything.',
+    signAgain: 'Sign in with GitHub again',
     again: 'Try again',
     none: 'We found no public repositories in your GitHub account.',
     all: 'All your public repositories already have a building.',
@@ -604,6 +612,7 @@ const en: EditStrings = {
     rising: 'Raising the building…',
     label: (name) => `Building ${name}…`,
     working: (n) => (n === 1 ? 'One building under way…' : `${n} buildings under way…`),
+    gone: (name) => `${name} is no longer public on GitHub.`,
     done: 'Your city is ready. Press Save to publish it.',
     connect: 'Connect them live',
     connectHint: (n) =>
@@ -646,9 +655,9 @@ const en: EditStrings = {
   saving: 'Saving…',
   saved: 'All saved',
   unsaved: 'You have unsaved changes',
+  recovered: 'Here is what you left unsaved.',
   undo: 'Undo',
   see: 'See my city',
-  leave: 'You have unsaved changes.',
   localNote: 'Saved on your computer. Publish it to update your site.',
   publish: {
     button: 'Publish',
@@ -676,13 +685,11 @@ const en: EditStrings = {
     signed_out: 'Your session has expired. Download a backup, sign in again and load it.',
     error: 'Could not save. Your changes are still here: try again.',
   },
-  reload: 'Reload',
   loadFailed: 'Your city could not be opened.',
   signIn: 'Sign in to edit your city.',
   no3d: 'This browser cannot show the 3D city, but you can still edit it.',
   issue: { missing: 'This is required.', long: 'This is too long.', wrong: 'This is not valid.' },
   english: 'in English',
-  optional: 'optional',
   automatic: 'Automatic',
   own: 'Another colour',
   up: 'Move up',
@@ -793,7 +800,9 @@ const en: EditStrings = {
     file: 'Your CV as a PDF',
     fileHint:
       'This is what spins in the projector, and anyone can read and download it. Up to 4 pages and 3 MB.',
-    saveFirst: 'Save your city and you will be able to upload your CV as a PDF.',
+    ready: (pages) =>
+      `${pages === 1 ? 'Ready, 1 page' : `Ready, ${pages} pages`}. It will be published when you save your city.`,
+    use: 'Use this CV',
     pick: 'Upload PDF',
     change: 'Replace PDF',
     drop: 'Remove PDF',

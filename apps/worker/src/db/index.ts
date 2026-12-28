@@ -7,6 +7,7 @@ import {
 import type { AccountId, PageId } from '@myzum/shared';
 import { sha256Hex } from '../auth/tokens.ts';
 import { newAccountId, newPageId } from '../ids.ts';
+import { COPY_MS } from './repos.ts';
 
 /**
  * Acceso al índice global (D1). Reglas (ADR 0001, ESLint):
@@ -97,9 +98,10 @@ export async function mayOpen(
   now: number,
 ): Promise<'yes' | 'full' | 'banned'> {
   // De paso, lo que ya ha cumplido su plazo se borra de verdad.
-  const [, , found] = await db.batch<{ known: number; banned: number; total: number }>([
+  const [, , , found] = await db.batch<{ known: number; banned: number; total: number }>([
     db.prepare('DELETE FROM held_slugs WHERE until <= ?').bind(now),
     db.prepare('DELETE FROM bans WHERE until <= ?').bind(now),
+    db.prepare('DELETE FROM public_repos WHERE read_at <= ?').bind(now - COPY_MS),
     db
       .prepare(
         `SELECT EXISTS (SELECT 1 FROM accounts WHERE github_user_id = ?1) AS known,

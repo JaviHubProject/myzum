@@ -183,7 +183,9 @@ export class EditScene {
       const p = at();
       const seen = p !== null && p.y > 0;
       el.style.visibility = seen ? 'visible' : 'hidden';
-      if (seen) el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
+      // Con una torre muy alta, el nombre no se mete debajo de la barra.
+      const y = p && Math.max(p.y, this.#insets.top + el.offsetHeight);
+      if (seen) el.style.transform = `translate(${p.x}px, ${y}px) translate(-50%, -100%)`;
     }
   }
 

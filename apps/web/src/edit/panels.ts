@@ -51,6 +51,8 @@ export interface Desk {
   readonly login: string;
   /** Sin la clave: aquí no se puede subir un PDF. */
   readonly cvFile: CvInfo | null | undefined;
+  /** Páginas del PDF elegido que subirá al guardar por primera vez. */
+  readonly cvReady: number | null;
   /** Es el editor de tu equipo: ni cuenta que borrar, ni GitHub, ni directo. */
   readonly local: boolean;
   /** Y desde aquí se puede poner en marcha la plataforma. */
@@ -273,8 +275,9 @@ function folds<T>(
 }
 
 function curriculum(d: Desk): HTMLElement[] {
-  const { s, draft, form, cvFile } = d;
+  const { s, draft, form, cvFile, cvReady } = d;
   const c = s.cv;
+  const has = cvFile || cvReady !== null;
   const { page } = draft;
   /** Al escribir se crea el CV, y al vaciarlo del todo desaparece. */
   const edit = (key: string, how: (cv: NonNullable<typeof page.cv>) => void) =>
@@ -320,18 +323,22 @@ function curriculum(d: Desk): HTMLElement[] {
   const studies = page.cv?.education ?? [];
   const year = String(new Date().getFullYear());
   return [
-    ...(cvFile === undefined
-      ? [d.local ? null : h('p', { class: 'hint' }, c.saveFirst)].filter((x) => x !== null)
+    ...(cvFile === undefined && d.local
+      ? []
       : [
           h('h3', {}, c.file),
           h('p', { class: 'hint' }, c.fileHint),
-          cvFile ? h('p', {}, c.has(cvFile.pages)) : null,
+          cvReady !== null
+            ? h('p', {}, c.ready(cvReady))
+            : cvFile
+              ? h('p', {}, c.has(cvFile.pages))
+              : null,
           cvFile?.contacts ? h('p', { class: 'warn' }, c.contacts) : null,
           h(
             'div',
             { class: 'row' },
-            filePicker(cvFile ? c.change : c.pick, 'application/pdf,.pdf', d.sendCv),
-            cvFile ? button(c.drop, () => d.sendCv(null), 'danger') : null,
+            filePicker(has ? c.change : c.pick, 'application/pdf,.pdf', d.sendCv),
+            has ? button(c.drop, () => d.sendCv(null), 'danger') : null,
           ),
           h('h3', {}, c.written),
           h('p', { class: 'hint' }, c.writtenHint),

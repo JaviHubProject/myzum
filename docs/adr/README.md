@@ -40,3 +40,4 @@ sustituidas por la nueva.
 | [0037](0037-vecinos-y-moderacion.md)                             | Vecinos: salir en Explorar es una decisión, y quien opera puede moderar                 |
 | [0038](0038-puesta-en-marcha.md)                                 | Poner en marcha la plataforma con dos botones                                           |
 | [0039](0039-construir-desde-github.md)                           | Construir la ciudad desde tus repos públicos                                            |
+| [0040](0040-lista-de-repos-al-entrar.md)                         | La lista de repos se lee al entrar, y lo que editas no se pierde                        |

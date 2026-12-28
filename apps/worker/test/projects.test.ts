@@ -1,5 +1,8 @@
+import { env } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Browser, gh, person, SECRET } from './browser.ts';
+import { COPY_MS } from '../src/db/repos.ts';
+import { Browser, gh, GITHUB_TOKEN, person, SECRET } from './browser.ts';
+import { deliver, repository, workflowRun } from './github.ts';
 
 const repo = (over: object = {}) => ({
   id: 900,
@@ -124,11 +127,118 @@ describe('elegir qué construir (ADR 0039)', () => {
     }
     expect(gh.calls).toEqual([]);
     expect((await get('/api/my/projects')).status).toBe(502);
-    // Si no reconoce las claves, se pregunta como cualquiera: son datos públicos.
+    // Si no acepta las claves, se pregunta como cualquiera: son datos públicos.
+    for (const status of [401, 403, 429]) {
+      gh.calls = [];
+      gh.api['/users/ada/repos'] = status;
+      expect((await get('/api/my/projects')).status).toBe(502);
+      const auth = gh.calls.map((x) => new Headers(x.init.headers).has('Authorization'));
+      expect(auth).toEqual([true, false]);
+    }
+  });
+});
+
+describe('la copia que se lee al entrar (ADR 0040)', () => {
+  const enter = async (id: number, login: string, repos: unknown) => {
+    gh.api[`/users/${login}/repos`] = repos;
+    const b = await person(id, login);
+    return b;
+  };
+  const age = (ms: number) =>
+    env.DB.prepare('UPDATE public_repos SET read_at = read_at - ?').bind(ms).run();
+  const copies = () => env.DB.prepare('SELECT count(*) n FROM public_repos').first<number>('n');
+  const mine = (over: object = {}) =>
+    repo({ id: 950, owner: { id: 42, login: 'bea', email: 'CANARY@correo.test' }, ...over });
+
+  it('se pregunta con el cupo de quien entra, y luego ya no hace falta GitHub', async () => {
+    const bea = await enter(42, 'bea', [mine(), mine({ id: 951, private: true })]);
+    const call = gh.calls.find((x) => x.url.includes('/users/bea/repos'));
+    expect(new Headers(call!.init.headers).get('Authorization')).toBe(`Bearer ${GITHUB_TOKEN}`);
+    // El token se revoca después de usarlo, y no se guarda.
+    const at = (part: string) => gh.calls.findIndex((x) => x.url.includes(part));
+    expect(at('/applications/')).toBeGreaterThan(at('/users/bea/repos'));
+    const kept = await env.DB.prepare('SELECT repos FROM public_repos').first<string>('repos');
+    expect(kept).toContain('tienda');
+    expect(kept).not.toMatch(/CANARY|951/);
+
+    gh.api = {};
     gh.calls = [];
-    gh.api['/users/ada/repos'] = 401;
-    expect((await get('/api/my/projects')).status).toBe(502);
-    const auth = gh.calls.map((x) => new Headers(x.init.headers).has('Authorization'));
-    expect(auth).toEqual([true, false]);
+    const list = {
+      projects: [{ id: 950, name: 'tienda', about: 'Vende  cosas.', language: 'TypeScript' }],
+    };
+    expect(await get('/api/my/projects', bea)).toEqual({ status: 200, body: list });
+    expect(gh.calls).toEqual([]);
+    // GitHub calla: el edificio se levanta con lo que ya se sabía.
+    expect(await get('/api/my/projects/950', bea)).toMatchObject({
+      status: 200,
+      body: { name: 'tienda', stack: ['TypeScript'], links: [{ kind: 'code' }, { kind: 'site' }] },
+    });
+    // La copia es de cada cual.
+    expect((await get('/api/my/projects/950')).status).toBe(502);
+  });
+
+  it('si GitHub contesta manda él, y al día la copia no vale', async () => {
+    const bea = await enter(42, 'bea', [mine()]);
+    // Ha dejado de ser público, o ya no existe.
+    for (const now of [mine({ private: true }), 404]) {
+      gh.api['/repositories/950'] = now;
+      expect((await get('/api/my/projects/950', bea)).status).toBe(404);
+    }
+    await age(11 * 60 * 1000);
+    gh.api['/users/bea/repos'] = [mine({ name: 'otra' })];
+    expect((await get('/api/my/projects', bea)).body).toMatchObject({
+      projects: [{ name: 'otra' }],
+    });
+    gh.api = {};
+    expect((await get('/api/my/projects', bea)).body).toMatchObject({
+      projects: [{ name: 'tienda' }],
+    });
+    await age(COPY_MS);
+    expect((await get('/api/my/projects', bea)).status).toBe(502);
+    // Callar no es decir que no.
+    expect((await get('/api/my/projects/950', bea)).status).toBe(502);
+    // Y al entrar cualquiera, lo caducado se borra de verdad.
+    await person(41, 'ada');
+    expect(await copies()).toBe(0);
+  });
+
+  it('un aviso de que un repo ya no es público, o no existe, borra la copia', async () => {
+    const hidden = { repository: repository(42, { private: true }) };
+    for (const action of ['privatized', 'deleted']) {
+      await enter(42, 'bea', [mine()]);
+      expect(await copies()).toBe(1);
+      const vars = { INVITED_GITHUB_IDS: '41,42' };
+      await deliver('repository', { ...workflowRun({}, hidden), action }, { vars });
+      expect(await copies(), action).toBe(0);
+    }
+  });
+
+  it('el token se revoca también si algo falla al entrar', async () => {
+    gh.granted = { access_token: GITHUB_TOKEN };
+    gh.profile = { id: 42, login: 'bea', type: 'User' };
+    const DB = {
+      prepare: env.DB.prepare.bind(env.DB),
+      batch: () => Promise.reject(new Error('sin base')),
+    };
+    expect((await new Browser({ DB }).signIn()).status).toBe(500);
+    expect(gh.calls.some((x) => x.url.includes('/applications/'))).toBe(true);
+  });
+
+  it('si GitHub falla se entra igual, y quien no está invitado no deja nada', async () => {
+    const bea = await enter(42, 'bea', 500);
+    expect((await bea.me()).user?.login).toBe('bea');
+    gh.calls = [];
+    const eve = await enter(666, 'eve', [repo({ owner: { id: 666, login: 'eve' } })]);
+    expect((await eve.me()).user).toBeNull();
+    expect(gh.calls.some((x) => x.url.includes('/users/eve/repos'))).toBe(false);
+  });
+
+  it('se vuelve al editor solo si se salió de él', async () => {
+    const b = await enter(42, 'bea', []);
+    const to = async (query: string) => (await b.signIn(query)).headers.get('Location');
+    expect(await to('?volver=editar')).toBe('/editar');
+    for (const other of ['', '?volver=//evil.test', '?volver=/moderar', '?volver=e']) {
+      expect(await to(other), other).toBe('/');
+    }
   });
 });

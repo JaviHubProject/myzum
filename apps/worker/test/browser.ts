@@ -44,7 +44,7 @@ const github = ((input: string, init: RequestInit = {}) => {
   if (/^\/(?:users|repositories)\//.test(pathname)) {
     const found = gh.api[pathname];
     return Promise.resolve(
-      found === undefined || found === 401
+      found === undefined || typeof found === 'number'
         ? new Response(null, { status: found ?? 500 })
         : Response.json(found),
     );
@@ -87,11 +87,11 @@ export class Browser {
       user: { login: string; csrf: string; slug: string | null } | null;
     };
   /** Ida a GitHub: devuelve lo que GitHub recibiría. */
-  async leave(): Promise<URL> {
-    return new URL((await this.go('/auth/login')).headers.get('Location')!);
+  async leave(query = ''): Promise<URL> {
+    return new URL((await this.go(`/auth/login${query}`)).headers.get('Location')!);
   }
-  async signIn(): Promise<Response> {
-    const state = (await this.leave()).searchParams.get('state')!;
+  async signIn(query = ''): Promise<Response> {
+    const state = (await this.leave(query)).searchParams.get('state')!;
     return this.go(`/auth/callback?code=abc&state=${state}`);
   }
 }

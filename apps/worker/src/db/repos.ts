@@ -1,6 +1,8 @@
-import { pageId as pageIdSchema } from '@myzum/shared';
-import type { AccountId, PageId, RepoFacts } from '@myzum/shared';
+import { pageId as pageIdSchema, repoDetails } from '@myzum/shared';
+import type { AccountId, PageId, RepoDetails, RepoFacts } from '@myzum/shared';
 
+/** Pasado un día, la copia ya no vale: un repo ha podido dejar de ser público. */
+export const COPY_MS = 24 * 60 * 60 * 1000;
 /** Repos por cuenta en la lista del editor. */
 const MAX_LISTED = 300;
 
@@ -125,4 +127,46 @@ export async function reposOf(db: D1Database, account: AccountId): Promise<RepoF
     .bind(account, MAX_LISTED)
     .all<{ id: number; name: string; private: number }>();
   return results.map((r) => ({ id: r.id, name: r.name, private: r.private === 1 }));
+}
+
+/** Guarda lo que enseñan sus repos públicos, leído al entrar (ADR 0040). */
+export async function keepPublicRepos(
+  db: D1Database,
+  account: AccountId,
+  repos: readonly RepoDetails[],
+  now: number,
+): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO public_repos (account_id, repos, read_at) VALUES (?, ?, ?)
+       ON CONFLICT (account_id) DO UPDATE SET repos = excluded.repos, read_at = excluded.read_at`,
+    )
+    .bind(account, JSON.stringify(repos), now)
+    .run();
+}
+
+/** Uno de sus repos ha dejado de ser público: la copia ya no vale. `ownerId`, de un aviso firmado. */
+export async function dropPublicRepos(db: D1Database, ownerId: number): Promise<void> {
+  await db
+    .prepare(
+      `DELETE FROM public_repos
+       WHERE account_id = (SELECT id FROM accounts WHERE github_user_id = ?)`,
+    )
+    .bind(ownerId)
+    .run();
+}
+
+/** La copia, si es reciente. */
+export async function keptPublicRepos(
+  db: D1Database,
+  account: AccountId,
+  now: number,
+): Promise<{ repos: RepoDetails[]; readAt: number } | null> {
+  const row = await db
+    .prepare('SELECT repos, read_at FROM public_repos WHERE account_id = ? AND read_at > ?')
+    .bind(account, now - COPY_MS)
+    .first<{ repos: string; read_at: number }>();
+  if (!row) return null;
+  const repos = repoDetails.array().safeParse(JSON.parse(row.repos));
+  return repos.success ? { repos: repos.data, readAt: row.read_at } : null;
 }

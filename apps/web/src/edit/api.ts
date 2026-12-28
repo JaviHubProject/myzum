@@ -204,13 +204,14 @@ export async function loadProjects(get: typeof fetch = fetch): Promise<RepoCard[
   }
 }
 
-/** Lo que hace falta para construir uno. */
+/** Lo que hace falta para construir uno. `gone` si ya no es público; null si no se ha podido saber. */
 export async function loadProject(
   id: number,
   get: typeof fetch = fetch,
-): Promise<RepoDetails | null> {
+): Promise<RepoDetails | 'gone' | null> {
   try {
     const res = await get(`/api/my/projects/${id}`, { headers: { Accept: 'application/json' } });
+    if (res.status === 404) return 'gone';
     return res.ok ? ((await res.json()) as RepoDetails) : null;
   } catch {
     return null;
