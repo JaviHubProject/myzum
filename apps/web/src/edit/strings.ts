@@ -22,6 +22,7 @@ export interface EditStrings {
   guests: {
     hint: string;
     saveFirst: string;
+    order: string;
     watch: string;
     ready: string;
     once: (name: string) => string;
@@ -566,13 +567,16 @@ const es: EditStrings = {
       'revisor-seguridad': 'Revisor',
     },
     saveFirst: 'Guarda tu ciudad y podrás conectar tu equipo.',
+    order:
+      'En el ordenador donde usas Claude Code, en una terminal dentro de la carpeta del proyecto, ejecuta esto y pega abajo la huella que te da:',
     print: 'Huella de tu equipo',
     printHint:
       'Son 64 letras y números. Te la da la orden «conectar» en el ordenador donde trabaja Claude Code. La llave no sale de allí.',
     connect: 'Conectar',
     wrong: 'Eso no es una huella: son 64 letras y números.',
     connected: 'Conectado. En cuanto un agente trabaje, se le verá en la oficina.',
-    refused: 'No se ha podido. Prueba otra vez.',
+    refused:
+      'No se ha podido. Si esa huella ya estaba puesta, ejecuta la orden otra vez para tener una nueva.',
     failed: 'No se han podido cargar tus equipos. Recarga la página.',
     key: 'Equipo conectado',
     drop: 'Anular',
@@ -1000,13 +1004,16 @@ const en: EditStrings = {
       'revisor-seguridad': 'Reviewer',
     },
     saveFirst: 'Save your city and you will be able to connect your team.',
+    order:
+      'On the computer where you use Claude Code, in a terminal inside the project folder, run this and paste below the fingerprint it gives you:',
     print: 'Fingerprint of your team',
     printHint:
       '64 letters and numbers. The “conectar” command gives it to you on the computer where Claude Code works. The key never leaves it.',
     connect: 'Connect',
     wrong: 'That is not a fingerprint: it has 64 letters and numbers.',
     connected: 'Connected. As soon as an agent works, it will show in the office.',
-    refused: 'It did not work. Try again.',
+    refused:
+      'It did not work. If that fingerprint was already in use, run the command again to get a new one.',
     failed: 'Your teams could not be loaded. Reload the page.',
     key: 'Team connected',
     drop: 'Revoke',

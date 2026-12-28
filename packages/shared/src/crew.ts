@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { projectId } from './config/v1.ts';
-import { epochMs, localId, randomId } from './ids.ts';
+import { epochMs, localId, pageSlug, randomId } from './ids.ts';
 import { safeText } from './text.ts';
 
 /**
@@ -27,6 +27,8 @@ export type CrewState = z.infer<typeof crewState>;
 
 /** Lo que manda el equipo de quien trabaja. Un campo de más se rechaza. */
 export const crewBeat = z.strictObject({
+  /** La dirección de su ciudad: con la huella copiada en otra página, el aviso no vale. */
+  page: pageSlug,
   post: crewPost,
   /** Al azar, uno por encargo: distingue a dos agentes del mismo puesto. */
   run: z.string().regex(/^[\w-]{8,40}$/),

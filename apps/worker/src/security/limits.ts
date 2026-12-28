@@ -56,6 +56,11 @@ export const limited =
     await next();
   };
 
+/** Un equipo de agentes, por su llave: aunque avise sin parar, no deja a su dueño sin poder guardar. */
+export async function mayTell(env: LimitEnv, hash: string): Promise<boolean> {
+  return !env.LIMIT_WRITE || (await env.LIMIT_WRITE.limit({ key: `crew:${hash}` })).success;
+}
+
 /** Lo mismo, contando por cuenta: quien ya está dentro no se esconde cambiando de red. */
 export async function mayAsk(env: LimitEnv, account: AccountId): Promise<boolean> {
   const key = await sha256Hex(`github:${account}`);

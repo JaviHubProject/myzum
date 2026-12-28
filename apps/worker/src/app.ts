@@ -54,7 +54,7 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
   // Antes que ninguna ruta. Los avisos de GitHub no: vienen firmados y todos de las mismas direcciones.
   app.on(
     ['PUT', 'POST', 'DELETE'],
-    ['/api/my/*', '/api/admin/*', '/auth/*', CREW_PATH],
+    ['/api/my/*', '/api/admin/*', '/auth/*'],
     limited('LIMIT_WRITE'),
   );
   app.on('GET', '/auth/*', limited('LIMIT_WRITE'));

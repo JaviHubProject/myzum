@@ -32,6 +32,12 @@ export function crewPanel(d: Desk, p: Project): HTMLElement[] {
     ...(d.slug === null
       ? [h('p', { class: 'hint' }, t.saveFirst)]
       : [
+          h('p', { class: 'hint' }, t.order),
+          h(
+            'p',
+            { class: 'made' },
+            h('code', {}, `node .claude/hooks/equipo.ts conectar ${location.origin}/p/${d.slug}`),
+          ),
           textField(d.form, {
             label: t.print,
             hint: t.printHint,

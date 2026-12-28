@@ -8,6 +8,7 @@ import type { ErrorBody } from '../base.ts';
 import { addCrewKey, crewKeysOf, crewOf, dropCrewKey } from '../db/crew.ts';
 import { pageOfAccount } from '../db/index.ts';
 import { pageStub } from '../page/page-stub.ts';
+import { mayTell, slowDown } from '../security/limits.ts';
 
 type App = Hono<{ Bindings: Env; Variables: { host: string } }>;
 
@@ -23,12 +24,18 @@ export function addCrewRoutes(app: App): void {
     const key = inviteCode.safeParse(token);
     // Con otra forma no puede ser una llave: no se consulta nada.
     if (!key.success) return c.json<ErrorBody>({ error: 'forbidden' }, 403, NO_STORE);
-    const found = await crewOf(c.env.DB, await sha256Hex(key.data));
+    const hash = await sha256Hex(key.data);
+    if (!(await mayTell(c.env, hash))) return slowDown(c);
+    const found = await crewOf(c.env.DB, hash);
     if (!found || !isInvited(c.env, found.ownerId)) {
       return c.json<ErrorBody>({ error: 'forbidden' }, 403, NO_STORE);
     }
     const beat = crewBeat.safeParse(await c.req.json().catch(() => null));
     if (!beat.success) return c.json({ error: 'invalid' }, 400, NO_STORE);
+    // Quien haya copiado la huella en su página no recibe nada: el aviso dice a cuál va.
+    if (beat.data.page !== found.slug) {
+      return c.json<ErrorBody>({ error: 'forbidden' }, 403, NO_STORE);
+    }
     const known = await pageStub(c.env, found.page).hearCrew(found.projectId, beat.data);
     // Se dice si ese puesto no tiene personaje: solo lo lee quien ya tiene la llave.
     return known ? c.body(null, 204, NO_STORE) : c.json({ error: 'no_post' }, 409, NO_STORE);
@@ -58,7 +65,9 @@ export function addCrewRoutes(app: App): void {
     const id = randomId.safeParse(c.req.param('id'));
     const page = await pageOfAccount(c.env.DB, owner.accountId);
     if (!id.success || !page) return notFound(c);
-    if (!(await dropCrewKey(c.env.DB, page.id, id.data))) return notFound(c);
+    const project = await dropCrewKey(c.env.DB, page.id, id.data);
+    if (project === null) return notFound(c);
+    await pageStub(c.env, page.id).forgetCrew(project);
     return c.body(null, 204, NO_STORE);
   });
 }

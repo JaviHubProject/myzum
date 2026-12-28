@@ -14,7 +14,7 @@ va. **Nunca** lo que le pides, lo que contesta, el código, las órdenes, las ru
 2. **En una terminal del ordenador donde usas Claude Code, dentro de la carpeta del proyecto:**
 
    ```bash
-   node tools/site/src/equipo.ts conectar https://tu-myzum
+   node .claude/hooks/equipo.ts conectar https://tu-myzum/p/tu-ciudad
    ```
 
    Enseña una huella. La llave se queda en ese ordenador, en `~/.config/myzum/equipo.json`. Con `--titulos` se manda
@@ -32,7 +32,7 @@ sesión principal es `jefe`. Con dos personajes del mismo puesto, dos encargos a
 
 ## Dejar de contarlo
 
-Anula la llave en el editor. En el ordenador: `node tools/site/src/equipo.ts desconectar`.
+Anula la llave en el editor. En el ordenador: `node .claude/hooks/equipo.ts desconectar`.
 
 ## Sesiones en la nube
 

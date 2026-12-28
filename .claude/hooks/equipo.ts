@@ -1,22 +1,32 @@
 /**
  * Cuenta a Myzum qué hace tu equipo de agentes de IA (ADR 0045). Lo llaman los hooks de Claude Code:
  *
- *   node tools/site/src/equipo.ts conectar https://tu-myzum     crea la llave de esta carpeta
- *   node tools/site/src/equipo.ts avisar                        lo que ejecutan los hooks
- *   node tools/site/src/equipo.ts desconectar                   la borra de este equipo
+ *   node .claude/hooks/equipo.ts conectar https://tu-myzum/p/tu-ciudad   crea la llave de esta carpeta
+ *   node .claude/hooks/equipo.ts avisar                        lo que ejecutan los hooks
+ *   node .claude/hooks/equipo.ts desconectar                   la borra de este equipo
  *
  * Claude Code da a cada hook lo que hace el agente entero: órdenes, código, rutas. **Aquí se queda.** Solo
  * sale el puesto, qué clase de cosa hace y cómo le va. Sin dependencias, y sin esperar ni molestar: si
  * algo falla, no se dice nada y el agente sigue.
  */
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 
 type Doing = 'thinking' | 'reading' | 'writing' | 'running' | 'searching' | 'delegating';
 type State = 'working' | 'waiting' | 'trouble' | 'done';
 export interface Beat {
+  page: string;
   post: string;
   run: string;
   doing: Doing;
@@ -25,6 +35,8 @@ export interface Beat {
 }
 interface Link {
   site: string;
+  /** La dirección de su ciudad allí: `ciudad-ada`. */
+  page: string;
   key: string;
   /** Mandar también el título corto de cada encargo. */
   titles: boolean;
@@ -140,7 +152,7 @@ export function beatFrom(
   if (!news && quiet < STILL_MS) return null;
   const title = event === 'SubagentStart' ? memory.titles[post] : undefined;
   if (title) Reflect.deleteProperty(memory.titles, post);
-  return { post, run, doing, state, ...(title && { title }) };
+  return { page: link.page, post, run, doing, state, ...(title && { title }) };
 }
 
 // --- Este equipo ---------------------------------------------------------------------------------
@@ -158,8 +170,8 @@ function read<T>(file: string, otherwise: T): T {
 /** De golpe y solo para quien lo usa: varios hooks a la vez no lo dejan a medias. */
 function write(file: string, value: unknown): void {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  const draft = `${file}.${process.pid}`;
-  writeFileSync(draft, JSON.stringify(value), { mode: 0o600 });
+  const draft = `${file}.${randomBytes(6).toString('hex')}`;
+  writeFileSync(draft, JSON.stringify(value), { mode: 0o600, flag: 'wx' });
   renameSync(draft, file);
 }
 
@@ -178,6 +190,15 @@ export function linkFor(cwd: string, links: Record<string, Link>): Link | null {
 
 export const fingerprint = (key: string): string => createHash('sha256').update(key).digest('hex');
 
+/** Las sesiones que terminaron hace un día no dejan nada. */
+function forgetOld(dir: string, now: number): void {
+  if (!existsSync(dir)) return;
+  for (const name of readdirSync(dir)) {
+    const old = join(dir, name);
+    if (now - statSync(old).mtimeMs > 24 * FORGET_MS) rmSync(old, { force: true });
+  }
+}
+
 async function tell(): Promise<void> {
   let raw = '';
   for await (const chunk of process.stdin) raw += String(chunk);
@@ -187,7 +208,9 @@ async function tell(): Promise<void> {
   const now = Date.now();
   // Un archivo por sesión: dos a la vez no se pisan.
   const session = fingerprint(`${link.key}:${text(input['session_id'])}`).slice(0, 24);
-  const file = join(tmpdir(), `myzum-equipo-${session}.json`);
+  const dir = join(HOME(), 'sesiones');
+  const file = join(dir, `${session}.json`);
+  if (!existsSync(file)) forgetOld(dir, now);
   const memory = read<Memory>(file, { runs: {}, titles: {} });
   for (const [run, last] of Object.entries(memory.runs)) {
     if (now - last.at > FORGET_MS) Reflect.deleteProperty(memory.runs, run);
@@ -207,14 +230,15 @@ async function tell(): Promise<void> {
 function connect(where: string | undefined, titles: boolean): void {
   const url = URL.canParse(where ?? '') ? new URL(where ?? '') : null;
   const local = url?.hostname === 'localhost' || url?.hostname === '127.0.0.1';
-  if (!url || (url.protocol !== 'https:' && !local)) {
-    console.error('Falta la dirección de tu Myzum: conectar https://…');
+  const [, page] = /^\/p\/([a-z0-9-]{3,32})\/?$/.exec(url?.pathname ?? '') ?? [];
+  if (!url || !page || (url.protocol !== 'https:' && !local)) {
+    console.error('Falta la dirección de tu ciudad: conectar https://tu-myzum/p/tu-ciudad');
     process.exitCode = 1;
     return;
   }
   const links = read<Record<string, Link>>(LINKS(), {});
   const key = randomBytes(32).toString('base64url');
-  links[resolve(process.cwd())] = { site: url.origin, key, titles };
+  links[resolve(process.cwd())] = { site: url.origin, page, key, titles };
   write(LINKS(), links);
   console.log(`Llave creada para ${resolve(process.cwd())}. No sale de este equipo.
 
@@ -226,9 +250,13 @@ Pega esta huella en Myzum: Editar → tu edificio → Oficina → Agentes de IA 
 
 function disconnect(): void {
   const links = read<Record<string, Link>>(LINKS(), {});
-  Reflect.deleteProperty(links, resolve(process.cwd()));
+  // También desde una subcarpeta: se borra la llave que se estaba usando.
+  const link = linkFor(process.cwd(), links);
+  const [dir] = Object.entries(links).find(([, one]) => one === link) ?? [];
+  if (dir === undefined) return console.log('Esta carpeta no estaba conectada.');
+  Reflect.deleteProperty(links, dir);
   write(LINKS(), links);
-  console.log('Este equipo ya no cuenta nada de esta carpeta. Anula también su huella en Myzum.');
+  console.log(`Este equipo ya no cuenta nada de ${dir}. Anula también su huella en Myzum.`);
 }
 
 if (import.meta.main) {

@@ -34,31 +34,51 @@ export async function addCrewKey(
   return row && { id: row.id, projectId: input.projectId, createdAt: now };
 }
 
-/** Solo borra si es de esa página. */
-export async function dropCrewKey(db: D1Database, page: PageId, id: string): Promise<boolean> {
-  const { meta } = await db
-    .prepare('DELETE FROM crew_keys WHERE page_id = ? AND id = ?')
-    .bind(page, id)
+/** Olvida las de los edificios que ya no están: nadie podría verlas para anularlas. */
+export async function tidyCrewKeys(
+  db: D1Database,
+  page: PageId,
+  projects: readonly string[],
+): Promise<void> {
+  await db
+    .prepare(
+      `DELETE FROM crew_keys
+       WHERE page_id = ? AND project_id NOT IN (SELECT value FROM json_each(?))`,
+    )
+    .bind(page, JSON.stringify(projects))
     .run();
-  return meta.changes > 0;
+}
+
+/** Solo borra si es de esa página. Devuelve de qué edificio era. */
+export async function dropCrewKey(
+  db: D1Database,
+  page: PageId,
+  id: string,
+): Promise<string | null> {
+  const row = await db
+    .prepare('DELETE FROM crew_keys WHERE page_id = ? AND id = ? RETURNING project_id')
+    .bind(page, id)
+    .first<{ project_id: string }>();
+  return row?.project_id ?? null;
 }
 
 /** De qué página y proyecto es una llave, y de quién, para saber si sigue invitado. */
 export async function crewOf(
   db: D1Database,
   hash: string,
-): Promise<{ page: PageId; projectId: string; ownerId: number } | null> {
+): Promise<{ page: PageId; slug: string; projectId: string; ownerId: number } | null> {
   const row = await db
     .prepare(
-      `SELECT k.page_id, k.project_id, a.github_user_id FROM crew_keys k
+      `SELECT k.page_id, p.slug, k.project_id, a.github_user_id FROM crew_keys k
        JOIN pages p ON p.id = k.page_id JOIN accounts a ON a.id = p.account_id
        WHERE k.hash = ? AND p.blocked_at IS NULL`,
     )
     .bind(hash)
-    .first<{ page_id: string; project_id: string; github_user_id: number }>();
+    .first<{ page_id: string; slug: string; project_id: string; github_user_id: number }>();
   return (
     row && {
       page: pageIdSchema.parse(row.page_id),
+      slug: row.slug,
       projectId: row.project_id,
       ownerId: row.github_user_id,
     }

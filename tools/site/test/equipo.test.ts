@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crewBeat } from '@myzum/shared';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { beatFrom, fingerprint, linkFor } from '../src/equipo.ts';
+import { beatFrom, fingerprint, linkFor } from '../../../.claude/hooks/equipo.ts';
 
-const LINK = { site: 'https://myzum.test', key: 'k'.repeat(43), titles: false };
+const LINK = { site: 'https://myzum.test', page: 'ciudad-ada', key: 'k'.repeat(43), titles: false };
 const memory = () => ({ runs: {}, titles: {} });
 /** Lo que da Claude Code a un hook: entero, con todo lo que no puede salir. */
 const hook = (event: string, over: object = {}) => ({
@@ -117,7 +117,7 @@ describe('lo que sale hacia Myzum (ADR 0045)', () => {
 describe('en un equipo de verdad', () => {
   const home = mkdtempSync(join(tmpdir(), 'myzum-equipo-'));
   const env = { ...process.env, XDG_CONFIG_HOME: home, HTTPS_PROXY: '', HTTP_PROXY: '' };
-  const script = join(import.meta.dirname, '../src/equipo.ts');
+  const script = join(import.meta.dirname, '../../../.claude/hooks/equipo.ts');
   const run = (...args: string[]) =>
     execFileSync(process.execPath, [script, ...args], { cwd: home, env, encoding: 'utf8' });
   afterAll(() => rmSync(home, { recursive: true, force: true }));
@@ -144,7 +144,10 @@ describe('en un equipo de verdad', () => {
     });
     await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
     try {
-      const said = run('conectar', `http://127.0.0.1:${(server.address() as AddressInfo).port}/x`);
+      const said = run(
+        'conectar',
+        `http://127.0.0.1:${(server.address() as AddressInfo).port}/p/ciudad-ada`,
+      );
       const file = join(home, 'myzum/equipo.json');
       const links = JSON.parse(readFileSync(file, 'utf8')) as Record<string, { key: string }>;
       const [link] = Object.values(links);
@@ -170,7 +173,13 @@ describe('en un equipo de verdad', () => {
   });
 
   it('una dirección sin cifrar no vale, y una entrada rota tampoco molesta', async () => {
-    expect(() => run('conectar', 'http://myzum.test')).toThrow();
+    for (const bad of [
+      'http://myzum.test/p/ada',
+      'https://myzum.test',
+      'https://myzum.test/p/../x',
+    ]) {
+      expect(() => run('conectar', bad), bad).toThrow();
+    }
     expect(await notify([])).toEqual({ code: 0, out: '' });
   });
 });

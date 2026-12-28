@@ -250,7 +250,13 @@ describe('una persona nueva', () => {
         method: 'POST',
         headers: { Authorization: `Bearer ${key}` },
         body: JSON.stringify({
-          ...{ post: 'qa', run: 'encargo-0001', doing: 'running', state: 'working' },
+          ...{
+            page: 'ciudad-grace',
+            post: 'qa',
+            run: 'encargo-0001',
+            doing: 'running',
+            state: 'working',
+          },
           ...over,
         }),
       }).then((r) => r.status);

@@ -1,4 +1,4 @@
-import { CREW_QUIET_MS } from '@myzum/shared';
+import { crewMember, CREW_QUIET_MS } from '@myzum/shared';
 import type { CrewBeat, CrewMember, PageConfig } from '@myzum/shared';
 import { isPublished } from './public-page.ts';
 
@@ -54,7 +54,10 @@ export class Crew {
       posts.find((a) => (busy(a.id)?.state ?? 'done') === 'done') ??
       [...posts].sort((a, b) => (busy(a.id)?.at ?? 0) - (busy(b.id)?.at ?? 0))[0];
     if (!who) return null;
-    const { doing, state, title } = beat;
+    const { doing, state } = beat;
+    // El título solo llega al empezar: dura lo que dure ese encargo.
+    const was = busy(who.id);
+    const title = beat.title ?? (was?.run === beat.run ? was.title : undefined);
     const member = { projectId, agent: who.id, doing, state, at: now, ...(title && { title }) };
     const others = kept.now.filter((m) => m.projectId !== projectId || m.agent !== who.id);
     this.#kv.put(KEY, {
@@ -65,9 +68,26 @@ export class Crew {
     return member;
   }
 
+  /** Borra lo caducado. Devuelve cuándo caduca lo siguiente, o `null` si no queda nada. */
+  purge(now: number): number | null {
+    if (!this.#kv.get<Kept>(KEY)?.now.length) return null;
+    const kept = this.#read(now);
+    this.#kv.put(KEY, kept);
+    return kept.now.length ? Math.min(...kept.now.map((m) => m.at)) + CREW_QUIET_MS : null;
+  }
+
+  forget(projectId: string): void {
+    const kept = this.#kv.get<Kept>(KEY);
+    if (!kept) return;
+    this.#kv.put(KEY, { ...kept, now: kept.now.filter((m) => m.projectId !== projectId) });
+  }
+
   /** Lo que ve quien llega: solo de edificios que se publican y de personajes que siguen ahí. */
   seen(config: PageConfig, now: number): CrewMember[] {
-    return this.#read(now).now.flatMap(({ run: _run, ...m }) => {
+    return this.#read(now).now.flatMap((kept) => {
+      // Campo a campo y con su esquema: lo que se guarde de más no sale (ADR 0002).
+      const { projectId, agent, doing, state, at, title } = kept;
+      const m = crewMember.parse({ projectId, agent, doing, state, at, ...(title && { title }) });
       const project = config.projects.find((p) => p.id === m.projectId);
       const still =
         project && isPublished(project) && project.agents?.some((a) => a.id === m.agent && a.crew);

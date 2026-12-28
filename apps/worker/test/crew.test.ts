@@ -1,4 +1,4 @@
-import { runInDurableObject } from 'cloudflare:test';
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { crewMember, MAX_CREW_KEYS } from '@myzum/shared';
 import type { CrewKey, LiveState } from '@myzum/shared';
@@ -40,6 +40,7 @@ const connect = async (b: Browser, key: string, projectId = 'tienda') =>
     body: JSON.stringify({ projectId, hash: await sha256Hex(key) }),
   });
 const beat = (over: object = {}) => ({
+  page: 'ciudad-ada',
   post: 'desarrollador',
   run: 'encargo-0001',
   doing: 'writing',
@@ -197,6 +198,54 @@ describe('el equipo de agentes en directo (ADR 0045)', () => {
     const body = JSON.stringify({ projectId: 'tienda', hash: 'a'.repeat(64) });
     expect((await bea.go('/api/my/crew', { method: 'POST', body })).status).toBe(403);
     expect((await new Browser().go('/api/my/crew')).status).toBe(401);
+  });
+
+  it('una huella copiada en otra página no recibe los avisos', async () => {
+    const copied = randomToken();
+    expect((await connect(bea, copied)).status).toBe(201);
+    // El equipo de Ada sigue diciendo que va a la ciudad de Ada.
+    expect((await tell(copied, beat())).status).toBe(403);
+    expect((await look('ciudad-bea', await codeOf(bea, 'full'))).crew).toEqual([]);
+    expect((await tell(copied, beat({ page: 'ciudad-bea' }))).status).toBe(204);
+  });
+
+  it('quitar el edificio o la llave se lleva lo que contó', async () => {
+    const own = async () =>
+      ((await (await bea.go('/api/my/crew')).json()) as { keys: CrewKey[] }).keys;
+    const [mine] = await own();
+    const code = await codeOf(bea, 'full');
+    expect((await look('ciudad-bea', code)).crew).toHaveLength(1);
+    const headers = await ours(bea);
+    await bea.go(`/api/my/crew/${mine!.id}`, { method: 'DELETE', headers });
+    expect((await look('ciudad-bea', code)).crew).toEqual([]);
+    await connect(bea, randomToken(), 'otro');
+    await connect(bea, randomToken());
+    expect(await save(bea, staffed('ciudad-bea'), 1)).toBe(200);
+    expect((await own()).map((k) => k.projectId)).toEqual(['tienda']);
+  });
+
+  it('a los diez minutos se borra también del disco, y lo guardado de más no sale', async () => {
+    const id = (await pageIdBySlug(env.DB, 'ciudad-bea'))!;
+    const stub = pageStub(env, id);
+    const team = randomToken();
+    await connect(bea, team);
+    await tell(team, beat({ page: 'ciudad-bea', title: 'Un encargo' }));
+    // El título llega al empezar y dura lo que el encargo.
+    await tell(team, beat({ page: 'ciudad-bea' }));
+    const patch = (how: (m: Record<string, unknown>) => void) =>
+      runInDurableObject(stub, (_, state) => {
+        const kept = state.storage.kv.get('crew') as { now: Record<string, unknown>[] };
+        kept.now.forEach(how);
+        state.storage.kv.put('crew', kept);
+      });
+    await patch((m) => (m['secreto'] = 'CANARY'));
+    const { crew } = await look('ciudad-bea', await codeOf(bea, 'full'));
+    expect(crew).toMatchObject([{ title: 'Un encargo' }]);
+    expect(JSON.stringify(crew)).not.toMatch(/CANARY|secreto/);
+    await patch((m) => (m['at'] = Date.now() - 11 * 60 * 1000));
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    const left = await runInDurableObject(stub, (_, state) => state.storage.kv.get('crew'));
+    expect(left).toMatchObject({ now: [] });
   });
 
   it('caduca solo, tiene tope al día y no se ve si el edificio se oculta', async () => {
