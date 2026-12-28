@@ -170,8 +170,9 @@ export function editorView(o: EditorOptions): LiveView {
         place.at === 'project' ? draft.projects.findIndex((p) => p.id === placeId()) : -1;
       const inside = place.at === 'project' && place.tab === 'people';
       const agent = place.at === 'project' ? (place.agent ?? null) : null;
+      const room = place.at === 'project' ? (place.room ?? null) : null;
       const label = s.pick.label;
-      scene.show({ page, locale, project, inside, agent, works: new Map(works), label });
+      scene.show({ page, locale, project, inside, agent, room, works: new Map(works), label });
     }, wait);
   }
   const placeId = () => (place.at === 'project' ? place.id : '');

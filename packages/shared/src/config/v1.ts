@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { githubLogin, localId, pageSlug } from '../ids.ts';
 import { cv } from '../cv.ts';
+import { roomItems } from '../furniture.ts';
 import { pageLinks, projectLinks, stack } from '../links.ts';
 import { visitorMode } from '../modes.ts';
 import { agentRole, presetId, roomKind } from '../presets.ts';
@@ -74,6 +75,8 @@ export const roomOverride = z.strictObject({
   id: localId,
   kind: roomKind,
   name: localizedText(40),
+  /** Muebles colocados a mano (ADR 0044). Si faltan, los de su tipo. */
+  items: roomItems.optional(),
 });
 
 export const agentOverride = z.strictObject({

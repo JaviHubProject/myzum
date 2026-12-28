@@ -45,6 +45,7 @@ export class Builder {
   readonly #normals: number[] = [];
   readonly #colors: number[] = [];
   readonly #carpet: Color;
+  #frame: { x: number; z: number; cos: number; sin: number } | null = null;
 
   constructor(carpet: string) {
     this.#carpet = new Color(carpet);
@@ -62,9 +63,20 @@ export class Builder {
     return own;
   }
 
+  /** Lo que se dibuje dentro va respecto a ese punto y con ese giro. */
+  within(x: number, z: number, rot: number, draw: () => void): void {
+    this.#frame = { x, z, cos: Math.cos(rot), sin: Math.sin(rot) };
+    draw();
+    this.#frame = null;
+  }
+
   #push(position: Vector3, normal: Vector3, color: Color): void {
-    this.#positions.push(position.x, position.y, position.z);
-    this.#normals.push(normal.x, normal.y, normal.z);
+    const f = this.#frame ?? { x: 0, z: 0, cos: 1, sin: 0 };
+    const spin = (v: Vector3) =>
+      [v.x * f.cos + v.z * f.sin, v.y, v.z * f.cos - v.x * f.sin] as const;
+    const [px, py, pz] = spin(position);
+    this.#positions.push(px + f.x, py, pz + f.z);
+    this.#normals.push(...spin(normal));
     this.#colors.push(color.r, color.g, color.b);
   }
 

@@ -3,6 +3,7 @@ import type {
   AgentRole,
   CityTime,
   InviteMode,
+  FurnitureKind,
   Locale,
   RoomKind,
   TowerExtra,
@@ -175,11 +176,30 @@ export interface EditStrings {
     rooms: (now: number, most: number) => string;
     crew: (n: number) => string;
     dropRoom: string;
+    furnish: string;
     addRoom: string;
     roomKind: string;
     kinds: Record<RoomKind, string>;
     lastRoom: string;
     noOffice: string;
+  };
+  furnish: {
+    back: string;
+    title: (room: string) => string;
+    floor: string;
+    cellAt: (x: number, z: number) => string;
+    doorAt: (x: number, z: number) => string;
+    pieceAt: (name: string, x: number, z: number) => string;
+    hint: string;
+    place: (name: string) => string;
+    pickFirst: string;
+    full: string;
+    refused: Record<'outside' | 'taken' | 'blocks', string>;
+    turn: string;
+    drop: string;
+    reset: string;
+    groups: Record<'work' | 'rest' | 'decor', string>;
+    names: Record<FurnitureKind, string>;
   };
   facts: {
     name: string;
@@ -494,6 +514,7 @@ const es: EditStrings = {
     rooms: (now, most) => `Salas: ${now} de ${most}`,
     crew: (n) => (n === 1 ? '1 personaje' : `${n} personajes`),
     dropRoom: 'Quitar sala',
+    furnish: 'Colocar los muebles',
     addRoom: 'Añadir sala',
     roomKind: 'Tipo',
     kinds: {
@@ -508,6 +529,65 @@ const es: EditStrings = {
     },
     lastRoom: 'Tiene que quedar al menos una sala de trabajo.',
     noOffice: 'Este tipo de oficina todavía no está construido.',
+  },
+  furnish: {
+    back: 'Volver a la oficina',
+    title: (room) => `Muebles de ${room}`,
+    floor: 'Plano de la sala',
+    cellAt: (x, z) => `Columna ${x}, fila ${z}`,
+    doorAt: (x, z) => `Columna ${x}, fila ${z}, junto a una puerta`,
+    pieceAt: (name, x, z) => `${name}, en la columna ${x}, fila ${z}`,
+    hint: 'Elige un mueble de abajo, o pulsa uno del plano para moverlo, girarlo o quitarlo. En amarillo, las puertas.',
+    place: (name) => `${name}: pulsa en el plano dónde lo quieres.`,
+    pickFirst: 'Primero elige un mueble.',
+    full: 'Esta sala ya no admite más muebles.',
+    refused: {
+      outside: 'Ahí se sale de la sala.',
+      taken: 'Ahí ya hay algo.',
+      blocks: 'Ahí cerraría el paso.',
+    },
+    turn: 'Girar',
+    drop: 'Quitar',
+    reset: 'Volver a los muebles de serie',
+    groups: { work: 'Para trabajar', rest: 'Para descansar', decor: 'Para decorar' },
+    names: {
+      desk: 'Mesa',
+      laptop: 'Mesa con portátil',
+      rack: 'Servidor',
+      belt: 'Cinta de CI/CD',
+      vault: 'Caja fuerte',
+      beacon: 'Alarma',
+      board: 'Pizarra',
+      screen: 'Pantalla',
+      tv: 'Mueble con tele',
+      bookcase: 'Estantería',
+      library: 'Librería',
+      boxes: 'Caja',
+      round: 'Mesa redonda',
+      booth: 'Reservado',
+      bench: 'Banco',
+      sofa: 'Sofá',
+      'low-table': 'Mesa baja',
+      coffee: 'Cafetera',
+      cabinet: 'Encimera',
+      fridge: 'Nevera',
+      vending: 'Vending',
+      arcade: 'Recreativa',
+      'ping-pong': 'Ping-pong',
+      counter: 'Mostrador',
+      plant: 'Planta',
+      cactus: 'Cactus',
+      palm: 'Palmera',
+      green: 'Pared vegetal',
+      aquarium: 'Acuario',
+      lamp: 'Lámpara',
+      speaker: 'Altavoz',
+      coats: 'Perchero',
+      bin: 'Papelera',
+      rug: 'Alfombra',
+      'rug-round': 'Alfombra redonda',
+      'rug-red': 'Alfombra granate',
+    },
   },
   facts: {
     name: 'Nombre',
@@ -839,6 +919,7 @@ const en: EditStrings = {
     rooms: (now, most) => `Rooms: ${now} of ${most}`,
     crew: (n) => (n === 1 ? '1 character' : `${n} characters`),
     dropRoom: 'Remove room',
+    furnish: 'Arrange the furniture',
     addRoom: 'Add room',
     roomKind: 'Type',
     kinds: {
@@ -853,6 +934,65 @@ const en: EditStrings = {
     },
     lastRoom: 'At least one room to work in has to stay.',
     noOffice: 'This kind of office has not been built yet.',
+  },
+  furnish: {
+    back: 'Back to the office',
+    title: (room) => `Furniture in ${room}`,
+    floor: 'Floor plan',
+    cellAt: (x, z) => `Column ${x}, row ${z}`,
+    doorAt: (x, z) => `Column ${x}, row ${z}, next to a door`,
+    pieceAt: (name, x, z) => `${name}, at column ${x}, row ${z}`,
+    hint: 'Choose something below, or press one on the plan to move, turn or remove it. Doors are in yellow.',
+    place: (name) => `${name}: press the plan where you want it.`,
+    pickFirst: 'Choose some furniture first.',
+    full: 'This room cannot take any more furniture.',
+    refused: {
+      outside: 'It does not fit there.',
+      taken: 'There is something there already.',
+      blocks: 'It would block the way.',
+    },
+    turn: 'Turn',
+    drop: 'Remove',
+    reset: 'Back to the default furniture',
+    groups: { work: 'To work', rest: 'To rest', decor: 'To decorate' },
+    names: {
+      desk: 'Desk',
+      laptop: 'Desk with laptop',
+      rack: 'Server',
+      belt: 'CI/CD belt',
+      vault: 'Safe',
+      beacon: 'Alarm',
+      board: 'Whiteboard',
+      screen: 'Screen',
+      tv: 'TV unit',
+      bookcase: 'Shelves',
+      library: 'Bookcase',
+      boxes: 'Box',
+      round: 'Round table',
+      booth: 'Booth',
+      bench: 'Bench',
+      sofa: 'Sofa',
+      'low-table': 'Low table',
+      coffee: 'Coffee machine',
+      cabinet: 'Worktop',
+      fridge: 'Fridge',
+      vending: 'Vending',
+      arcade: 'Arcade',
+      'ping-pong': 'Ping-pong',
+      counter: 'Front desk',
+      plant: 'Plant',
+      cactus: 'Cactus',
+      palm: 'Palm',
+      green: 'Green wall',
+      aquarium: 'Aquarium',
+      lamp: 'Lamp',
+      speaker: 'Speaker',
+      coats: 'Coat rack',
+      bin: 'Bin',
+      rug: 'Rug',
+      'rug-round': 'Round rug',
+      'rug-red': 'Red rug',
+    },
   },
   facts: {
     name: 'Name',
