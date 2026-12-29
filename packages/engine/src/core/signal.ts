@@ -1,4 +1,4 @@
-import type { VisitorEvent } from '@myzum/shared';
+import type { RoomKind, Stage, VisitorEvent } from '@myzum/shared';
 
 /**
  * Señal que entiende la oficina, independiente del modo. Se obtiene de un evento real
@@ -11,6 +11,34 @@ export interface OfficeSignal {
   projectId: string;
   category: SignalCategory;
   outcome: SignalOutcome;
+  /** Qué parte del camino es, si se sabe (ADR 0048). */
+  stage?: Stage | undefined;
+}
+
+/** Un análisis de seguridad en marcha no es una alerta: es un paso más. */
+const stageCategory = (stage: Stage | undefined): SignalCategory | undefined =>
+  stage === 'test' || stage === 'deploy' ? stage : undefined;
+
+/** En qué sala pasa cada cosa: la primera que tenga esa oficina. */
+const PLACES: Record<Stage | SignalCategory, readonly RoomKind[]> = {
+  build: ['cicd', 'infra', 'backend', 'frontend'],
+  test: ['testing', 'cicd', 'frontend', 'backend'],
+  scan: ['security', 'cicd', 'backend', 'frontend'],
+  deploy: ['infra', 'cicd', 'backend', 'frontend'],
+  docs: ['docs', 'cicd', 'frontend', 'backend'],
+  upkeep: ['infra', 'cicd', 'backend', 'frontend'],
+  release: ['reception', 'infra', 'cicd'],
+  security: ['security', 'auth', 'backend', 'frontend'],
+  work: ['frontend', 'backend'],
+};
+/** La sala de esa etapa, o cualquiera si la oficina no tiene ninguna de las suyas. */
+export function placeOf(
+  { stage, category }: Pick<OfficeSignal, 'stage' | 'category'>,
+  rooms: readonly { id: string; kind: RoomKind }[],
+): string | null {
+  const kinds = PLACES[stage ?? category];
+  const found = kinds.flatMap((kind) => rooms.find((r) => r.kind === kind) ?? [])[0];
+  return (found ?? rooms[0])?.id ?? null;
 }
 
 /** Convierte un evento de visitante (modo completo o seguro) en señal de oficina. */
@@ -43,5 +71,11 @@ export function signalFromVisitorEvent(ev: VisitorEvent): OfficeSignal {
     failure: 'fail',
     opened: 'fail',
   };
-  return { projectId: ev.projectId, category: category[ev.kind], outcome: outcome[ev.status] };
+  const step = stageCategory(ev.stage) ?? category[ev.kind];
+  return {
+    projectId: ev.projectId,
+    category: step,
+    outcome: outcome[ev.status],
+    ...(ev.stage && { stage: ev.stage }),
+  };
 }

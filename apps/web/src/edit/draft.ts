@@ -12,6 +12,7 @@ import type {
   RoomKind,
 } from '@myzum/shared';
 import { officeOf } from '../office.ts';
+import { EDIT } from './strings.ts';
 
 /** Lo que se está editando: la misma config que se guarda, sin nada propio del editor. */
 export type Draft = PageConfig;
@@ -125,7 +126,8 @@ export function furnish(project: Project, d: RepoSheet, fresh = project.name): v
   }
   if (d.stack && !project.stack?.length) project.stack = [...d.stack];
   if (d.links.length) project.links ??= structuredClone(d.links);
-  if (d.rooms) suggest(project, d.rooms);
+  if (d.parts?.length && untouched(project)) settle(project, d.parts);
+  else if (d.rooms) suggest(project, d.rooms);
 }
 
 /** Lo mismo al asociar un repo a un edificio que ya estaba. Devuelve si ha puesto algo. */
@@ -136,6 +138,10 @@ export function fill(project: Project, repo: OwnedRepo, fresh: string): boolean 
   if (source?.connector === 'github' && repo.private && source.repoVisibility === 'public') {
     // Era público y ya no: lo que se traiga de él no sale hasta que su dueño lo permita (T16).
     [source.repoVisibility, source.privateOptIn] = ['private', false];
+    // Sus salas pueden llevar el nombre de sus carpetas, que ya no son públicas (ADR 0048).
+    for (const room of project.rooms ?? []) {
+      room.name = { es: EDIT.es.people.kinds[room.kind], en: EDIT.en.people.kinds[room.kind] };
+    }
   }
   // El nombre de un repo privado no se enseña: el del edificio lo pone su dueño.
   if (!repo.private && project.name === fresh) project.name = repo.name.slice(0, 60);
@@ -158,15 +164,67 @@ export function detach(project: Project, facts: RepoSheet | undefined): boolean 
   return false;
 }
 
-/** Deja solo las salas que tienen sentido, si nadie ha tocado la oficina. */
-function suggest(project: Project, kinds: readonly RoomKind[]): void {
+type Parts = NonNullable<RepoSheet['parts']>;
+/** Nadie ha cambiado ni las salas ni los personajes. */
+function untouched(project: Project): boolean {
   const factory = structuredClone(project);
   delete factory.rooms;
   delete factory.agents;
   const usual = own(factory);
   const same = (now: unknown, was: unknown) =>
     now === undefined || JSON.stringify(now) === JSON.stringify(was);
-  if (!same(project.rooms, usual.rooms) || !same(project.agents, usual.agents)) return;
+  return same(project.rooms, usual.rooms) && same(project.agents, usual.agents);
+}
+
+/**
+ * Una sala por cada parte de verdad del proyecto, con su nombre (ADR 0048). Los personajes se quedan:
+ * cada uno va a una sala de lo suyo, y a las que queden vacías llega alguien.
+ */
+export function settle(project: Project, parts: Parts): void {
+  const { rooms, agents } = own(project);
+  const free = [...rooms];
+  /** Si ya había una sala de ese tipo se aprovecha, con sus muebles. */
+  const reuse = (kind: RoomKind) => {
+    const at = free.findIndex((r) => r.kind === kind);
+    return at < 0 ? undefined : free.splice(at, 1)[0];
+  };
+  const ids: string[] = [];
+  const next: Room[] = parts.map(({ kind, name }) => {
+    const was = reuse(kind);
+    const id = was?.id ?? freshId(name, [...rooms.map((r) => r.id), ...ids], 'sala');
+    ids.push(id);
+    return { ...(was?.items && { items: was.items }), id, kind, name: { es: name } };
+  });
+  // El comedor y la recepción no son departamentos: se quedan como estén.
+  next.push(...rooms.filter((r) => isCommon(r.kind)).slice(0, 12 - next.length));
+  const left = [...agents];
+  const crew: Agent[] = [];
+  const take = (wanted: (a: Agent) => boolean) => {
+    const at = left.findIndex(wanted);
+    return at < 0 ? undefined : left.splice(at, 1)[0];
+  };
+  const work = next.filter((r) => !isCommon(r.kind));
+  for (const room of work) {
+    const who = take((a) => a.room === room.id) ?? take((a) => a.role === ROLE_OF[room.kind]);
+    if (who) crew.push({ ...who, room: room.id });
+  }
+  for (const who of left) {
+    const empty = work.find((r) => !crew.some((a) => a.room === r.id));
+    const same = work.find((r) => ROLE_OF[r.kind] === who.role);
+    const room = empty ?? same ?? work[0];
+    if (room) crew.push({ ...who, room: room.id });
+  }
+  project.rooms = next;
+  project.agents = crew;
+}
+
+/** Deja solo las salas que tienen sentido, si nadie ha tocado la oficina. */
+function suggest(project: Project, kinds: readonly RoomKind[]): void {
+  if (!untouched(project)) return;
+  const factory = structuredClone(project);
+  delete factory.rooms;
+  delete factory.agents;
+  const usual = own(factory);
   const rooms = usual.rooms.filter((x) => kinds.includes(x.kind));
   if (rooms.length === usual.rooms.length || !rooms.some((x) => !isCommon(x.kind))) return;
   project.rooms = rooms;
@@ -266,6 +324,12 @@ const ROLE_OF: Record<RoomKind, AgentRole> = {
   auth: 'security',
   cicd: 'devops',
   security: 'security',
+  testing: 'frontend',
+  infra: 'devops',
+  mobile: 'frontend',
+  design: 'frontend',
+  docs: 'observability',
+  ai: 'data',
   kitchen: 'observability',
   reception: 'observability',
 };

@@ -1880,3 +1880,95 @@ main#proyectos {
   font-weight: 500;
   opacity: 0.8;
 }
+
+/* El camino de cada cambio por las salas (ADR 0048). */
+.flow-box {
+  width: 100%;
+}
+
+.flow-box h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+}
+
+.flow,
+.steps {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flow strong {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.flow small {
+  color: var(--panel-mute);
+  overflow-wrap: anywhere;
+}
+
+.steps {
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+}
+
+.steps li {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.5rem;
+  align-items: baseline;
+  padding-left: 0.6rem;
+  border-left: 4px solid #4ade80;
+  font-size: 0.9rem;
+}
+
+.steps .is-running {
+  border-color: #ffc53d;
+}
+
+.steps .is-fail {
+  border-color: #ff3650;
+}
+
+.sign small {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.sign.is-running {
+  background: #ffe2a0;
+}
+
+.sign.is-ok {
+  background: #c5f5d5;
+}
+
+.sign.is-fail {
+  color: #fff;
+  background: #c2284a;
+}
+
+.room-testing {
+  --floor: #4f9d5d;
+}
+.room-infra {
+  --floor: #4a6a8f;
+}
+.room-mobile {
+  --floor: #d0689b;
+}
+.room-design {
+  --floor: #e08a5b;
+}
+.room-docs {
+  --floor: #b59a6a;
+}
+.room-ai {
+  --floor: #6a5acd;
+}

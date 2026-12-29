@@ -1,6 +1,7 @@
 import type { Agent } from '../core/agent.ts';
 import type { OfficeLayout } from '../core/layout.ts';
 import type { OfficeSignal } from '../core/signal.ts';
+import type { RoomState } from './office.ts';
 import type { LiveOffice, Theme } from './room.ts';
 import type { Insets, ScreenPoint, Stage } from './stage.ts';
 
@@ -33,6 +34,8 @@ export interface OfficeView {
   signal: (signal: OfficeSignal) => string | null;
   /** Un agente de IA de verdad empieza a trabajar o termina, bien o mal. */
   hire: (id: string, busy: boolean, glad: boolean) => void;
+  /** Qué pasa en cada sala con los cambios en marcha. */
+  flow: (rooms: ReadonlyMap<string, RoomState>) => void;
   /** Todo en reposo. `live` dice si hay actividad que seguir: si no, el filo queda neutro. */
   calm: (live: boolean) => void;
   start: () => void;
@@ -67,6 +70,11 @@ export function controls(
       const lead = office.signal(signal);
       if (still) office.settle();
       return lead;
+    },
+    flow: (rooms) => {
+      stage.dirty = true;
+      office.flow(rooms, still);
+      if (still) office.settle();
     },
     hire: (id, busy, glad) => {
       stage.dirty = true;

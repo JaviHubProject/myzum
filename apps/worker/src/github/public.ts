@@ -2,13 +2,25 @@ import { firstLine, githubLogin, httpsUrl, repoDetails, repoFacts, repoSheet } f
 import type { OwnedRepo, RepoCard, RepoDetails, RoomKind } from '@myzum/shared';
 import type { GithubApp } from '../auth/github.ts';
 import { at, isId } from './json.ts';
+import { NESTS, partsOf } from './parts.ts';
+import type { Part } from './parts.ts';
 
 const API = 'https://api.github.com';
 const TIMEOUT_MS = 8000;
 /** Los de actividad más reciente: una lista más larga no se puede recorrer a ojo. */
 const MOST = 100;
 /** Repos conectados de los que se leen los datos al entrar, y de cuántos también los lenguajes. */
-const CONNECTED = { repos: 50, languages: 12 };
+/**
+ * Con lo que cuesta cada cosa caben en las 50 consultas que deja el plan gratuito por petición: 12 de
+ * lenguajes y 5 por cada repo del que se miran las carpetas.
+ */
+const CONNECTED = { repos: 50, languages: 12, folders: 3 };
+/** Carpetas contenedoras que se abren de un repo. */
+const INNER = 3;
+/** Con miles de archivos en la raíz, leer la lista gastaría el tiempo de la petición entera. */
+const MOST_LISTING = 200_000;
+/** Una sola vez, vaya como vaya. */
+const once = { again: false } as const;
 /** Un lenguaje que apenas aparece no dice nada del proyecto. */
 const SHARE = 0.03;
 
@@ -41,7 +53,12 @@ export class PublicRepos {
     this.#send = send;
   }
 
-  async #get(path: string): Promise<unknown> {
+  /**
+   * `again`: si no acepta las claves, preguntar como cualquiera, que son datos públicos. Al leer muchos
+   * repos no: el doble de consultas no cabe en las que deja el plan gratuito, y la última es la que
+   * retira el token. `most`: una respuesta más larga se da por no contestada.
+   */
+  async #get(path: string, { again = true, most = Infinity } = {}): Promise<unknown> {
     const ask = async (auth: Record<string, string>) => {
       const res = await this.#send(`${API}${path}`, {
         // Una redirección podría llevarse las claves a otro sitio.
@@ -55,10 +72,12 @@ export class PublicRepos {
     };
     try {
       let res = await ask({ Authorization: this.#auth });
-      // Son datos públicos: si no acepta esas claves, se pregunta como cualquiera.
-      if ([401, 403, 429].includes(res.status)) res = await ask({});
+      if (again && [401, 403, 429].includes(res.status)) res = await ask({});
       if (res.status === 404) return null;
-      return res.ok ? await res.json() : SILENT;
+      if (!res.ok) return SILENT;
+      if (most === Infinity) return await res.json();
+      const text = await shortText(res, most);
+      return text === null ? SILENT : JSON.parse(text);
     } catch {
       return SILENT;
     }
@@ -75,12 +94,40 @@ export class PublicRepos {
     });
   }
 
+  /**
+   * Las partes de un repo público, por el nombre de sus carpetas principales, que ve cualquiera. De uno
+   * privado no se pide nada: la App no tiene permiso para leer el código (ADR 0007).
+   */
+  async #parts(id: number, open: boolean, again = true): Promise<Part[]> {
+    if (!open) return [];
+    const list = async (path: string) => {
+      const options = { again, most: MOST_LISTING };
+      const found = await this.#get(`/repositories/${id}/contents/${path}`, options);
+      return Array.isArray(found) ? found.filter((x: unknown) => at(x, 'type') === 'dir') : [];
+    };
+    const names = (dirs: readonly unknown[]) =>
+      dirs.map((d) => at(d, 'name')).filter((n): n is string => typeof n === 'string');
+    const [top, flows] = await Promise.all([
+      list('').then(names),
+      this.#get(`/repositories/${id}/actions/workflows?per_page=30`, { again }),
+    ]);
+    // En un monorepo, las partes de verdad están un nivel más abajo.
+    const nests = top.filter((n) => NESTS.includes(n)).slice(0, INNER);
+    const inner = await Promise.all(nests.map((n) => list(n).then(names)));
+    const workflows = listOf(flows, 'workflows').map((w) => at(w, 'name'));
+    return partsOf([...inner.flat(), ...top], workflows);
+  }
+
   /** `null` si no existe, no es suyo o no es público: no se dice cuál. */
   async details(id: number, githubUserId: number): Promise<RepoDetails | null | typeof SILENT> {
     const raw = await this.#get(`/repositories/${id}`);
     if (raw === SILENT) return SILENT;
     if (!isOwn(raw, githubUserId) || at(raw, 'id') !== id) return null;
-    return detailsOf(raw, await this.#get(`/repositories/${id}/languages`));
+    const [languages, parts] = await Promise.all([
+      this.#get(`/repositories/${id}/languages`),
+      this.#parts(id, true),
+    ]);
+    return detailsOf(raw, languages, parts);
   }
 
   /**
@@ -88,7 +135,7 @@ export class PublicRepos {
    * contar de ellos (ADR 0042). Solo sirve con su propio token. `null` si GitHub no contesta.
    */
   async connected(githubUserId: number): Promise<Connected | null> {
-    const all = await this.#get('/user/installations?per_page=100');
+    const all = await this.#get('/user/installations?per_page=100', once);
     if (!Array.isArray(at(all, 'installations'))) return null;
     const mine = listOf(all, 'installations').find((i) => at(i, 'account', 'id') === githubUserId);
     // Contesta y no está: ya no hay nada conectado, que no es lo mismo que callar.
@@ -96,7 +143,7 @@ export class PublicRepos {
     const installationId = at(mine, 'id');
     if (!isId(installationId)) return null;
     const path = `/user/installations/${installationId}/repositories?per_page=${CONNECTED.repos}`;
-    const page = await this.#get(path);
+    const page = await this.#get(path, once);
     if (!Array.isArray(at(page, 'repositories'))) return null;
     const found = listOf(page, 'repositories').flatMap((raw) => {
       const [id, name, hidden] = [at(raw, 'id'), at(raw, 'name'), at(raw, 'private')];
@@ -107,10 +154,15 @@ export class PublicRepos {
     });
     const repos = await Promise.all(
       found.map(async ({ raw, ...repo }, k): Promise<OwnedRepo> => {
-        const languages =
-          k < CONNECTED.languages ? await this.#get(`/repositories/${repo.id}/languages`) : null;
-        const { about, stack, links, rooms } = detailsOf(raw, languages) ?? {};
-        const facts = repoSheet.safeParse({ about, stack, links, rooms });
+        const [languages, found] =
+          k < CONNECTED.languages
+            ? await Promise.all([
+                this.#get(`/repositories/${repo.id}/languages`, once),
+                this.#parts(repo.id, !repo.private && k < CONNECTED.folders, false),
+              ])
+            : [null, []];
+        const { about, stack, links, rooms, parts } = detailsOf(raw, languages, found) ?? {};
+        const facts = repoSheet.safeParse({ about, stack, links, rooms, parts });
         return facts.success ? { ...repo, facts: facts.data } : repo;
       }),
     );
@@ -127,7 +179,11 @@ export function cardOf({ id, name, about, stack }: RepoDetails): RepoCard {
 }
 
 /** `languages`, lo que dice GitHub de cada uno; si no se sabe, queda el principal. */
-function detailsOf(raw: unknown, languages: unknown): RepoDetails | null {
+function detailsOf(
+  raw: unknown,
+  languages: unknown,
+  parts: readonly Part[] = [],
+): RepoDetails | null {
   const name = at(raw, 'name');
   const login = githubLogin.safeParse(at(raw, 'owner', 'login'));
   if (!login.success) return null;
@@ -148,6 +204,7 @@ function detailsOf(raw: unknown, languages: unknown): RepoDetails | null {
       ...(site.success ? [{ kind: 'site', url: site.data }] : []),
     ],
     ...(rooms.length && { rooms }),
+    ...(parts.length && { parts }),
   });
   return details.success ? details.data : null;
 }
@@ -178,6 +235,19 @@ function roomsFor(languages: unknown): RoomKind[] {
     ...(server || data ? (['database'] as const) : []),
     ...(['cicd', 'security', 'kitchen', 'reception'] as const),
   ];
+}
+
+/** El texto de una respuesta, o `null` si pasa de `most` bytes: se deja de leer ahí. */
+async function shortText(res: Response, most: number): Promise<string | null> {
+  if (!res.body) return '';
+  const decoder = new TextDecoder();
+  let [text, size] = ['', 0];
+  for await (const chunk of res.body as ReadableStream<Uint8Array>) {
+    size += chunk.byteLength;
+    if (size > most) return null;
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
 }
 
 const listOf = (value: unknown, key: string): unknown[] => {

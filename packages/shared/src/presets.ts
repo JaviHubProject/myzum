@@ -13,6 +13,12 @@ export const ROOM_KINDS = [
   'auth',
   'cicd',
   'security',
+  'testing',
+  'infra',
+  'mobile',
+  'design',
+  'docs',
+  'ai',
   'kitchen',
   'reception',
 ] as const;

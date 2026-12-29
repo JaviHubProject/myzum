@@ -26,6 +26,8 @@ import type { Kit } from './kit.ts';
 
 /** Lado de una celda de la rejilla, en unidades de la escena. */
 export const CELL = 0.5;
+/** Grosor del borde de luz de una sala. */
+const LINE = 0.07;
 const WALL = 0.6; // altura de los tabiques con su cristal
 const GREEN = '#4ade80';
 /** Luz apagada. */
@@ -44,6 +46,9 @@ const BIGGER: Record<string, number> = {
   plantSmall3: 3.2,
 };
 
+/** Lo que está pasando en una sala con un cambio. */
+export type RoomState = 'running' | 'ok' | 'fail';
+
 export interface OfficeModel {
   group: Group;
   /** Grupo con el origen en la esquina de la rejilla: aquí van los agentes. */
@@ -54,6 +59,8 @@ export interface OfficeModel {
   tick: (time: number, dt: number) => void;
   /** Aplica un efecto de `react()`. */
   apply: (effect: Effect) => void;
+  /** Enciende el borde de cada sala según lo que pasa en ella (ADR 0048). */
+  mark: (rooms: ReadonlyMap<string, RoomState>) => void;
   /** Si hay actividad que enseñar o el filo queda neutro. */
   live: (value: boolean) => void;
 }
@@ -163,6 +170,31 @@ export function buildOffice(
       alarmed.push(material);
     }
   }
+
+  // Borde de luz de cada sala, apagado hasta que pase algo en ella.
+  const frames = new Map(
+    preset.rooms.map((r) => {
+      const { x, z, w, d } = r.rect;
+      const light = new MeshBasicMaterial({ color: GREEN });
+      const frame = new Group();
+      const [wide, deep] = [w * CELL, d * CELL];
+      for (const [fw, fd, dx, dz] of [
+        [wide, LINE, 0, (LINE - deep) / 2],
+        [wide, LINE, 0, (deep - LINE) / 2],
+        [LINE, deep, (LINE - wide) / 2, 0],
+        [LINE, deep, (wide - LINE) / 2, 0],
+      ] as const) {
+        const side = new Mesh(new BoxGeometry(fw, 0.03, fd), light);
+        side.position.set(dx, 0, dz);
+        frame.add(side);
+      }
+      frame.position.set((x + w / 2) * CELL, 0.02, (z + d / 2) * CELL);
+      frame.visible = false;
+      inner.add(frame);
+      const now: { state: RoomState | null } = { state: null };
+      return [r.id, { frame, light, now }] as const;
+    }),
+  );
 
   // Muebles. Lo que va encima de otro se apoya en su altura.
   const modelOf = (f: FurnitureDef) => kit.furniture.get(f.model);
@@ -353,6 +385,13 @@ export function buildOffice(
     face: (x, z) => {
       for (const w of walls) w.mesh.visible = x * w.nx + z * w.nz < 0;
     },
+    mark: (rooms) => {
+      for (const [id, f] of frames) {
+        f.now.state = rooms.get(id) ?? null;
+        f.frame.visible = f.now.state !== null;
+        if (f.now.state) f.light.color.copy({ running: amber, ok: green, fail: red }[f.now.state]);
+      }
+    },
     live: (value) => {
       live = value;
       if (value) return;
@@ -371,6 +410,12 @@ export function buildOffice(
     tick: (time, dt) => {
       const pulse = (Math.sin(time * 7) + 1) / 2;
       const broken = racks === 'fail';
+      for (const { now, light } of frames.values()) {
+        const { state } = now;
+        if (state && state !== 'ok') {
+          light.color.copy(state === 'fail' ? red : amber).multiplyScalar(0.55 + 0.45 * pulse);
+        }
+      }
       if (running) stage = Math.min(4.6, stage + dt * 0.75);
       else if (!broken) stage = 5;
       lights.forEach((light, k) => {

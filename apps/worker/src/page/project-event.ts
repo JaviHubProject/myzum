@@ -10,8 +10,10 @@ import type {
   RepoSignal,
   SafeVisitorEvent,
   Source,
+  Stage,
 } from '@myzum/shared';
 import { tellsReal } from './public-page.ts';
+import { stageOf } from './stage.ts';
 
 type Project = PageConfig['projects'][number];
 type GithubSource = Extract<Source, { connector: 'github' }>;
@@ -31,9 +33,17 @@ export function sourceOf(
   return source && (!repo.private || source.privateOptIn) ? source : null;
 }
 
-/** De seguridad no se cuenta ni que existe una alerta mientras el dueño no lo active. */
-const mayTell = (kind: EventKind, source: GithubSource) =>
-  !SECURITY_EVENT_KINDS.has(kind) || source.display.securityDetails;
+/**
+ * De seguridad no se cuenta ni que existe una alerta mientras el dueño no lo active. Un workflow que
+ * analiza la seguridad tampoco: que falle uno que se llama «CodeQL» ya lo dice todo (ADR 0048).
+ */
+const mayTell = (kind: EventKind, workflow: string | undefined, source: GithubSource) =>
+  source.display.securityDetails ||
+  !(SECURITY_EVENT_KINDS.has(kind) || stageOf(kind, workflow) === 'scan');
+
+/** Qué clase de paso es sale del nombre del workflow, así que va con su permiso. */
+const staged = (stage: Stage | undefined, { display }: GithubSource): { stage?: Stage } =>
+  stage && display.branches ? { stage } : {};
 
 type Told = Pick<MyzumEvent, 'ref' | 'sha' | 'workflow' | 'message' | 'actor' | 'severity'>;
 
@@ -62,7 +72,7 @@ export function eventFor(
   const release =
     source.releaseWorkflow !== undefined && signal.workflow === source.releaseWorkflow;
   const kind = release && signal.kind === 'ci.run' ? 'release.published' : signal.kind;
-  if (!mayTell(kind, source)) return null;
+  if (!mayTell(kind, signal.workflow, source)) return null;
   return {
     id: signal.key,
     projectId: project.id,
@@ -72,13 +82,14 @@ export function eventFor(
     // Un reloj adelantado no puede dejar un evento por encima de los siguientes.
     occurredAt: Math.min(signal.occurredAt, now),
     receivedAt: now,
+    ...staged(stageOf(kind, signal.workflow), source),
     ...told(signal, source),
   };
 }
 
 /** Un evento guardado, sin lo que el dueño ha dejado de enseñar desde entonces. */
 export function scrub(e: MyzumEvent, source: GithubSource): MyzumEvent | null {
-  if (!mayTell(e.kind, source)) return null;
+  if (!mayTell(e.kind, e.workflow, source)) return null;
   return {
     id: e.id,
     projectId: e.projectId,
@@ -87,13 +98,14 @@ export function scrub(e: MyzumEvent, source: GithubSource): MyzumEvent | null {
     status: e.status,
     occurredAt: e.occurredAt,
     receivedAt: e.receivedAt,
+    ...staged(e.stage, source),
     ...told(e, source),
   };
 }
 
 /** Modo completo (ADR 0002): objeto nuevo, campo a campo, y solo con lo que hoy está activado. */
 export function toFull(e: MyzumEvent, source: GithubSource): FullVisitorEvent | null {
-  if (!mayTell(e.kind, source)) return null;
+  if (!mayTell(e.kind, e.workflow, source)) return null;
   return checked(
     fullVisitorEvent.safeParse({
       mode: 'full',
@@ -101,6 +113,7 @@ export function toFull(e: MyzumEvent, source: GithubSource): FullVisitorEvent | 
       kind: e.kind,
       status: e.status,
       at: e.occurredAt,
+      ...staged(e.stage, source),
       ...told(e, source),
     }),
   );

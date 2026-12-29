@@ -123,7 +123,7 @@ describe('web compilada', () => {
       (f) => ![...editing, ...catalogue, ...checking].includes(f) && !isPdf(f.name),
     );
     for (const f of visiting) expect(f.bytes.toString(), f.name).not.toContain('/src-');
-    expect(weight(visiting)).toBeLessThan(215_000);
+    expect(weight(visiting)).toBeLessThan(220_000);
     // Solo se descarga al elegir un PDF en el editor.
     const reader = later.filter((f) => isPdf(f.name));
     expect(reader).toHaveLength(1);

@@ -1,4 +1,4 @@
-import { GENERIC_ACTIONS, storedEvent } from '@myzum/shared';
+import { GENERIC_ACTIONS, RECENT_EVENTS, storedEvent } from '@myzum/shared';
 import type {
   FullVisitorEvent,
   PageConfig,
@@ -105,7 +105,11 @@ export class History {
     for (const { entry, source } of this.#visible(config, mode, now)) {
       if (mode === 'full') {
         const e = toFull(entry.event, source);
-        if (e && !full.some((x) => x.projectId === e.projectId && x.kind === e.kind)) full.push(e);
+        const mine = full.filter((x) => x.projectId === e?.projectId);
+        // Lo último de cada tipo y, además, cómo han ido los pasos de los últimos cambios.
+        const fresh = !mine.some((x) => x.kind === e?.kind);
+        const step = mine.length < RECENT_EVENTS && !mine.some((x) => e && sameStep(x, e));
+        if (e && (fresh || step)) full.push(e);
       } else if (entry.safeAt <= now) {
         const event = toSafe(entry.event);
         const known = safe.some(
@@ -221,6 +225,10 @@ export class History {
     } else this.#sql.exec('DELETE FROM history WHERE project_id = ?', projectId);
   }
 }
+
+/** El mismo paso del mismo cambio: de sus avisos solo interesa el último. */
+const sameStep = (a: FullVisitorEvent, b: FullVisitorEvent) =>
+  a.kind === b.kind && a.stage === b.stage && a.sha === b.sha && a.workflow === b.workflow;
 
 /** De una versión anterior o estropeado: se empieza de cero, que es solo historial. */
 function parse(json: string): StoredEvent[] {

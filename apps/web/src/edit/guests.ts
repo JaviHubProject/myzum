@@ -1,7 +1,7 @@
 import type { Invite, InviteMode, NewInvite, Project } from '@myzum/shared';
 import { h, outside } from '../dom.ts';
 import type { Made } from './api.ts';
-import { detach, fill, put, sourceFor } from './draft.ts';
+import { detach, fill, own, put, settle, sourceFor } from './draft.ts';
 import { button, checkField, choices, selectField, textField, twice } from './fields.ts';
 import type { Desk } from './panels.ts';
 
@@ -104,6 +104,8 @@ export function guestsPanel(d: Desk): HTMLElement[] {
   ].filter((x) => x !== null);
 }
 
+/** Lo que hace falta para saber qué cambio es cada cosa. La seguridad se decide aparte. */
+const ROUTE = ['branches', 'commitMessages', 'authors'] as const;
 const DISPLAY = ['branches', 'commitMessages', 'authors', 'securityDetails'] as const;
 
 /** De qué repo cuenta las cosas un edificio y qué se deja ver de él. */
@@ -146,13 +148,30 @@ export function githubPanel(d: Desk, p: Project, path: string): HTMLElement[] {
   /** Los datos que faltan: si ya se saben, un botón; si no, hay que volver a pasar por GitHub. */
   const facts = () => {
     if (!linked) return null;
-    if (!linked.facts)
-      return h('a', { class: 'again', href: '/auth/login?volver=editar' }, g.fetch);
-    if (!fill(structuredClone(p), linked, d.s.buildings.fresh)) return null;
+    // También si se leyeron antes de que se mirasen sus departamentos (ADR 0048).
+    const fetchAgain = h('a', { class: 'again', href: '/auth/login?volver=editar' }, g.fetch);
+    if (!linked.facts) return fetchAgain;
+    if (!fill(structuredClone(p), linked, d.s.buildings.fresh))
+      return linked.private || linked.facts.parts ? null : fetchAgain;
     return button(g.fill, () => {
       d.rebuild(() => void fill(p, linked, d.s.buildings.fresh));
       d.say(linked.private ? g.filledPrivate : g.filled);
     });
+  };
+  /** Sus salas de verdad, para una oficina que ya se ha tocado: ahí no se cambian solas. */
+  const departments = () => {
+    const parts = linked?.facts?.parts;
+    if (!parts?.length) return [];
+    const wanted = parts.map((x) => x.name);
+    const now = own(structuredClone(p)).rooms.map((r) => r.name.es);
+    if (wanted.every((name) => now.includes(name))) return [];
+    return [
+      h('p', { class: 'hint' }, g.partsHint(wanted)),
+      button(g.parts, () => {
+        d.rebuild(() => settle(p, parts));
+        d.say(g.partsDone);
+      }),
+    ];
   };
   return [
     h('p', { class: 'hint' }, g.hint),
@@ -164,6 +183,7 @@ export function githubPanel(d: Desk, p: Project, path: string): HTMLElement[] {
       onPick: pick,
     }),
     facts(),
+    ...departments(),
     more,
     ...(source
       ? [
@@ -177,6 +197,15 @@ export function githubPanel(d: Desk, p: Project, path: string): HTMLElement[] {
             : null,
           h('h3', {}, g.shows),
           h('p', { class: 'hint' }, g.showsHint),
+          ...(ROUTE.every((key) => source.display[key])
+            ? []
+            : [
+                h('p', { class: 'hint' }, g.routeHint),
+                button(g.route, () => {
+                  d.rebuild(() => ROUTE.forEach((key) => (source.display[key] = true)));
+                  d.say(g.routeDone);
+                }),
+              ]),
           ...DISPLAY.map((key) =>
             checkField(form, {
               label: g.display[key][0],

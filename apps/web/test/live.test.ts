@@ -1,7 +1,7 @@
 import { CLOSE_NOT_VALID, INVITE_DAYS, inviteCode, LIVE_PROTOCOL, PING, PONG } from '@myzum/shared';
 import type { CrewMember, VisitorEvent } from '@myzum/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Activity } from '../src/activity.ts';
+import { Activity, detailOf } from '../src/activity.ts';
 import { DAYS } from '../src/edit/guests.ts';
 import { codeIn, dropCodes, LIVE, LiveLink, saveCode, savedCode } from '../src/live.ts';
 import type { LinkState } from '../src/live.ts';
@@ -107,9 +107,9 @@ describe('la actividad real', () => {
     const activity = new Activity(['tienda']);
     activity.watch(LIVE);
     activity.receive(build('success', T, { ref: 'main', message: 'fix', actor: 'ada' }));
-    expect(activity.log('tienda')[0]?.detail).toBe('main · «fix» · @ada');
+    expect(detailOf(activity.log('tienda')[0]!)).toBe('main · «fix» · @ada');
     activity.receive(build('success', T + 1));
-    expect(activity.log('tienda')[0]).not.toHaveProperty('detail');
+    expect(detailOf(activity.log('tienda')[0]!)).toBe('');
   });
 });
 
