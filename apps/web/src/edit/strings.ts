@@ -403,7 +403,8 @@ const es: EditStrings = {
     fetch: 'Traer sus datos de GitHub',
     read: 'Leído. Ya puedes poner sus departamentos reales.',
     nothingNew: 'Leído. Sus carpetas no dicen qué partes tiene.',
-    unread: 'GitHub no contesta o el repositorio ya no es público. Prueba en un minuto.',
+    unread:
+      'GitHub no ha contestado del todo. Pulsa otra vez: entrarás de nuevo y se leerá con tu cuenta.',
     filled: 'Rellenado con lo que cuenta GitHub. Cambia lo que quieras.',
     filledPrivate:
       'Rellenado. Este repositorio es privado: revisa la descripción y las tecnologías, que las verá cualquiera.',
@@ -852,7 +853,8 @@ const en: EditStrings = {
     fetch: 'Get its details from GitHub',
     read: 'Done. You can now bring its real departments.',
     nothingNew: 'Done. Its folders do not say which parts it has.',
-    unread: 'GitHub is not answering or the repository is no longer public. Try in a minute.',
+    unread:
+      'GitHub did not answer in full. Press again: you will sign in and it will be read with your account.',
     filled: 'Filled in with what GitHub says. Change anything you like.',
     filledPrivate:
       'Filled in. This repository is private: check the description and technologies, because anyone will see them.',

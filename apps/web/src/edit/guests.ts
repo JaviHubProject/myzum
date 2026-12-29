@@ -149,10 +149,11 @@ export function githubPanel(d: Desk, p: Project, path: string): HTMLElement[] {
   const facts = () => {
     if (!linked) return null;
     // También si se leyeron antes de que se mirasen sus departamentos (ADR 0048).
-    // Uno público lo puede leer cualquiera; uno privado, solo al pasar por GitHub.
-    const fetchAgain = linked.private
-      ? h('a', { class: 'again', href: '/auth/login?volver=editar' }, g.fetch)
-      : button(g.fetch, () => d.readRepo(linked.id));
+    // Uno público lo puede leer cualquiera, si GitHub contesta; al entrar, con el cupo de su dueño.
+    const fetchAgain =
+      linked.private || d.unread.has(linked.id)
+        ? h('a', { class: 'again', href: '/auth/login?volver=editar' }, g.fetch)
+        : button(g.fetch, () => d.readRepo(linked.id));
     if (!linked.facts) return fetchAgain;
     if (!fill(structuredClone(p), linked, d.s.buildings.fresh))
       return linked.private || linked.facts.parts ? null : fetchAgain;
