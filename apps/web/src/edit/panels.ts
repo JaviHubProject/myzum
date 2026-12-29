@@ -84,6 +84,8 @@ export interface Desk {
   readonly repos: Repos | null;
   /** Lee lo que cuenta GitHub de un repo público, sin salir del editor. */
   readonly readRepo: (id: number) => void;
+  /** Con los que no ha podido: para esos hay que volver a entrar. */
+  readonly unread: ReadonlySet<number>;
   readonly guests: Guests | null;
   /** Falta en el editor de tu equipo. */
   readonly crew: CrewDesk | null;

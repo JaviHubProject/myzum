@@ -108,6 +108,7 @@ export function editorView(o: EditorOptions): LiveView {
   let waiting = 0;
   let closed = false;
   let repos: Repos | null = null;
+  const unread = new Set<number>();
   let invites: Invite[] | null = null;
   let crewKeys: CrewKey[] | null = null;
   let made: Made | null = null;
@@ -260,6 +261,7 @@ export function editorView(o: EditorOptions): LiveView {
     slug,
     repos,
     readRepo: (id) => void readRepo(id),
+    unread,
     guests: o.local ? null : guests(),
     crew: o.local ? null : crew(),
     picker: o.local ? null : { cards, chosen, load: () => void look(), build, blank: blankProject },
@@ -442,8 +444,12 @@ export function editorView(o: EditorOptions): LiveView {
   async function readRepo(id: number): Promise<void> {
     const found = await loadProject(id);
     if (closed || !repos) return;
-    if (!found || found === 'gone') return say(s.github.unread);
-    const { about, stack, links, rooms, parts = [] } = found;
+    if (!found || found === 'gone' || !found.parts) {
+      unread.add(id);
+      render();
+      return say(s.github.unread);
+    }
+    const { about, stack, links, rooms, parts } = found;
     const facts = {
       ...(about && { about }),
       ...(stack && { stack }),

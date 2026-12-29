@@ -329,6 +329,24 @@ describe('los datos de los repos conectados (ADR 0042)', () => {
     expect(told).not.toContain('CANARY');
   });
 
+  it('una respuesta a medias no se da por buena: parecería el proyecto entero', async () => {
+    const base = '/repositories/976';
+    const dirs = (...names: string[]) => names.map((name) => ({ name, type: 'dir' }));
+    gh.api[base] = repo({ id: 976, name: 'a-medias' });
+    gh.api[`${base}/languages`] = {};
+    gh.api[`${base}/actions/workflows`] = { workflows: [] };
+    gh.api[`${base}/contents/`] = dirs('apps', 'docs');
+    const read = async () =>
+      ((await get('/api/my/projects/976')).body as { parts?: { name: string }[] }).parts;
+    // De `apps` no contesta.
+    expect(await read()).toBeUndefined();
+    gh.api[`${base}/contents/apps`] = dirs('web');
+    expect((await read())?.map((p) => p.name)).toEqual(['Web', 'Docs']);
+    // Mirado y sin nada que decir no es lo mismo que no saberlo.
+    gh.api[`${base}/contents/`] = dirs('cosas');
+    expect(await read()).toEqual([]);
+  });
+
   it('las carpetas son de los públicos con actividad más reciente, aunque la lista empiece por otros', async () => {
     const at = (id: number, day: string, over: object = {}) =>
       secret({
@@ -348,6 +366,7 @@ describe('los datos de los repos conectados (ADR 0042)', () => {
     ]);
     for (const id of [970, 971, 972, 973, 974, 975]) {
       gh.api[`/repositories/${id}/contents/`] = [{ name: 'docs', type: 'dir' }];
+      gh.api[`/repositories/${id}/actions/workflows`] = { workflows: [] };
     }
     const found = await mine(await person(42, 'bea'));
     const read = found.filter((r) => (r.facts as { parts?: object }).parts).map((r) => r.id);

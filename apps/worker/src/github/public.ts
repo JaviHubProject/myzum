@@ -95,13 +95,16 @@ export class PublicRepos {
 
   /**
    * Las partes de un repo público, por el nombre de sus carpetas principales, que ve cualquiera. De uno
-   * privado no se pide nada: la App no tiene permiso para leer el código (ADR 0007).
+   * privado no se pide nada: la App no tiene permiso para leer el código (ADR 0007). `null` si no se
+   * han mirado o si GitHub ha contestado a medias: media lista parecería el proyecto entero.
    */
-  async #parts(id: number, open: boolean, again = true): Promise<Part[]> {
-    if (!open) return [];
+  async #parts(id: number, open: boolean, again = true): Promise<Part[] | null> {
+    if (!open) return null;
+    let whole = true;
     const list = async (path: string) => {
       const options = { again, most: MOST_LISTING };
       const found = await this.#get(`/repositories/${id}/contents/${path}`, options);
+      if (found === SILENT) whole = false;
       return Array.isArray(found) ? found.filter((x: unknown) => at(x, 'type') === 'dir') : [];
     };
     const names = (dirs: readonly unknown[]) =>
@@ -114,7 +117,8 @@ export class PublicRepos {
     const nests = top.filter((n) => NESTS.includes(n)).slice(0, INNER);
     const inner = await Promise.all(nests.map((n) => list(n).then(names)));
     const workflows = listOf(flows, 'workflows').map((w) => at(w, 'name'));
-    return partsOf([...inner.flat(), ...top], workflows);
+    if (flows === SILENT) whole = false;
+    return whole ? partsOf([...inner.flat(), ...top], workflows) : null;
   }
 
   /** `null` si no existe, no es suyo o no es público: no se dice cuál. */
@@ -187,7 +191,7 @@ export function cardOf({ id, name, about, stack }: RepoDetails): RepoCard {
 function detailsOf(
   raw: unknown,
   languages: unknown,
-  parts: readonly Part[] = [],
+  parts: readonly Part[] | null = null,
 ): RepoDetails | null {
   const name = at(raw, 'name');
   const login = githubLogin.safeParse(at(raw, 'owner', 'login'));
@@ -209,7 +213,8 @@ function detailsOf(
       ...(site.success ? [{ kind: 'site', url: site.data }] : []),
     ],
     ...(rooms.length && { rooms }),
-    ...(parts.length && { parts }),
+    // Vacía también cuenta: se ha mirado y no dice nada.
+    ...(parts && { parts }),
   });
   return details.success ? details.data : null;
 }
