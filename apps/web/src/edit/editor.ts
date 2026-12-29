@@ -259,6 +259,7 @@ export function editorView(o: EditorOptions): LiveView {
     platform: o.platform,
     slug,
     repos,
+    readRepo: (id) => void readRepo(id),
     guests: o.local ? null : guests(),
     crew: o.local ? null : crew(),
     picker: o.local ? null : { cards, chosen, load: () => void look(), build, blank: blankProject },
@@ -435,6 +436,22 @@ export function editorView(o: EditorOptions): LiveView {
     if (home()) render();
     preview(0);
     say(works.size ? s.pick.working(works.size) : s.pick.done);
+  }
+
+  /** Lo que cuenta GitHub de un repo público ya conectado: con eso salen sus botones. */
+  async function readRepo(id: number): Promise<void> {
+    const found = await loadProject(id);
+    if (closed || !repos) return;
+    if (!found || found === 'gone') return say(s.github.unread);
+    const { about, stack, links, rooms, parts = [] } = found;
+    const facts = {
+      ...(about && { about }),
+      ...(stack && { stack }),
+      ...{ links, rooms, parts },
+    };
+    repos = { ...repos, repos: repos.repos.map((r) => (r.id === id ? { ...r, facts } : r)) };
+    render();
+    say(parts.length ? s.github.read : s.github.nothingNew);
   }
 
   /** Los edificios que se quedaron a medio leer la última vez. */

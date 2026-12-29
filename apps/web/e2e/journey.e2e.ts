@@ -436,6 +436,22 @@ describe('una persona nueva', () => {
     await leo.waitForSelector('.edit-status >> text=Aquí sigue lo que dejaste');
     await saved(leo);
     expect(await leo.evaluate(() => localStorage.getItem('myzum-borrador'))).toBeNull();
+    // Uno público ya conectado se lee desde aquí, sin volver a pasar por GitHub.
+    const parts = [
+      { kind: 'mobile', name: 'App' },
+      { kind: 'cicd', name: 'CI/CD' },
+    ];
+    await leo.route('**/api/my/projects/5400', (route) =>
+      route.fulfill({ json: { id: 5400, name: 'brujula', links: [], parts } }),
+    );
+    await leo.click('.tabs >> text=Edificios');
+    await leo.click('.buildings .open >> text=brujula');
+    await leo.click('.tabs >> text=GitHub');
+    await leo.click('text=Traer sus datos de GitHub');
+    await leo.click('.edit-panel button >> text=Poner sus departamentos reales');
+    await leo.waitForSelector('.edit-status >> text=La oficina ya tiene los departamentos');
+    await leo.click('.tabs >> text=Oficina');
+    await leo.waitForSelector('.edit-panel summary >> text=App');
     const page = await visit(`${ORIGIN}/p/ciudad-leo`);
     await page.click('.top .seg >> text=Texto');
     expect(await text(page, 'main')).toContain('Orienta a quien se pierde.');

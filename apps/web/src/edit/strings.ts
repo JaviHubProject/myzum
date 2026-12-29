@@ -85,6 +85,9 @@ export interface EditStrings {
     repo: string;
     fill: string;
     fetch: string;
+    read: string;
+    nothingNew: string;
+    unread: string;
     filled: string;
     filledPrivate: string;
     hidden: string;
@@ -398,6 +401,9 @@ const es: EditStrings = {
     repo: 'Repositorio',
     fill: 'Rellenar con sus datos de GitHub',
     fetch: 'Traer sus datos de GitHub',
+    read: 'Leído. Ya puedes poner sus departamentos reales.',
+    nothingNew: 'Leído. Sus carpetas no dicen qué partes tiene.',
+    unread: 'GitHub no contesta o el repositorio ya no es público. Prueba en un minuto.',
     filled: 'Rellenado con lo que cuenta GitHub. Cambia lo que quieras.',
     filledPrivate:
       'Rellenado. Este repositorio es privado: revisa la descripción y las tecnologías, que las verá cualquiera.',
@@ -844,6 +850,9 @@ const en: EditStrings = {
     repo: 'Repository',
     fill: 'Fill in with its GitHub details',
     fetch: 'Get its details from GitHub',
+    read: 'Done. You can now bring its real departments.',
+    nothingNew: 'Done. Its folders do not say which parts it has.',
+    unread: 'GitHub is not answering or the repository is no longer public. Try in a minute.',
     filled: 'Filled in with what GitHub says. Change anything you like.',
     filledPrivate:
       'Filled in. This repository is private: check the description and technologies, because anyone will see them.',
