@@ -82,6 +82,8 @@ export interface Desk {
   /** Dirección ya guardada, o `null` si la ciudad aún no existe. */
   readonly slug: string | null;
   readonly repos: Repos | null;
+  /** Lee lo que cuenta GitHub de un repo público, sin salir del editor. */
+  readonly readRepo: (id: number) => void;
   readonly guests: Guests | null;
   /** Falta en el editor de tu equipo. */
   readonly crew: CrewDesk | null;

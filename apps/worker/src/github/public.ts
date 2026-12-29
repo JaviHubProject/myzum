@@ -9,9 +9,8 @@ const API = 'https://api.github.com';
 const TIMEOUT_MS = 8000;
 /** Los de actividad más reciente: una lista más larga no se puede recorrer a ojo. */
 const MOST = 100;
-/** Repos conectados de los que se leen los datos al entrar, y de cuántos también los lenguajes. */
 /**
- * Con lo que cuesta cada cosa caben en las 50 consultas que deja el plan gratuito por petición: 12 de
+ * Repos conectados de los que se leen los datos al entrar, y de cuántos también los lenguajes. Con lo que cuesta cada cosa caben en las 50 consultas que deja el plan gratuito por petición: 12 de
  * lenguajes y 5 por cada repo del que se miran las carpetas.
  */
 const CONNECTED = { repos: 50, languages: 12, folders: 3 };
@@ -152,16 +151,22 @@ export class PublicRepos {
         ? [{ raw, ...facts.data }]
         : [];
     });
+    // GitHub no los da por actividad. Y uno privado no gasta el sitio de las carpetas: no se miran.
+    const pushed = ({ raw }: { raw: unknown }) => String(at(raw, 'pushed_at') ?? '');
+    const recent = found.toSorted((a, b) => pushed(b).localeCompare(pushed(a)));
+    const ids = (list: typeof found, most: number) => new Set(list.slice(0, most).map((r) => r.id));
+    const spoken = ids(recent, CONNECTED.languages);
+    const open = ids(
+      recent.filter((r) => !r.private),
+      CONNECTED.folders,
+    );
     const repos = await Promise.all(
-      found.map(async ({ raw, ...repo }, k): Promise<OwnedRepo> => {
-        const [languages, found] =
-          k < CONNECTED.languages
-            ? await Promise.all([
-                this.#get(`/repositories/${repo.id}/languages`, once),
-                this.#parts(repo.id, !repo.private && k < CONNECTED.folders, false),
-              ])
-            : [null, []];
-        const { about, stack, links, rooms, parts } = detailsOf(raw, languages, found) ?? {};
+      found.map(async ({ raw, ...repo }): Promise<OwnedRepo> => {
+        const [languages, inside] = await Promise.all([
+          spoken.has(repo.id) ? this.#get(`/repositories/${repo.id}/languages`, once) : null,
+          this.#parts(repo.id, open.has(repo.id), false),
+        ]);
+        const { about, stack, links, rooms, parts } = detailsOf(raw, languages, inside) ?? {};
         const facts = repoSheet.safeParse({ about, stack, links, rooms, parts });
         return facts.success ? { ...repo, facts: facts.data } : repo;
       }),

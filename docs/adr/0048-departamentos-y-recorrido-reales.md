@@ -29,7 +29,7 @@ workflows contaban como «un build» y movían a los mismos personajes.
 - La GitHub App sigue sin permiso `Contents`. Las carpetas de un repo público las ve cualquiera sin identificarse.
 - La regla de no guardar listas de archivos sigue en pie: la lista se lee, se compara con cómo se suele llamar cada parte
   y se tira. Solo se guardan hasta ocho nombres de partes, que acaban siendo nombres de sala que su dueño puede cambiar.
-- Se miran las carpetas de los tres repos con actividad más reciente al entrar, y de cualquier otro público al construir
+- Se miran las carpetas de los tres repos públicos con actividad más reciente al entrar, y de cualquier otro público al construir
   su edificio: así una entrada no pasa de las 50 consultas del plan gratuito, tampoco si GitHub las
   rechaza todas, y hay un test que lo comprueba.
 - Un workflow con un nombre raro cae en «construir». Es una suposición por el nombre, no un dato.

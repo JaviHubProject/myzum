@@ -329,6 +329,31 @@ describe('los datos de los repos conectados (ADR 0042)', () => {
     expect(told).not.toContain('CANARY');
   });
 
+  it('las carpetas son de los públicos con actividad más reciente, aunque la lista empiece por otros', async () => {
+    const at = (id: number, day: string, over: object = {}) =>
+      secret({
+        id,
+        name: `r${id}`,
+        private: false,
+        pushed_at: `2026-12-${day}T00:00:00Z`,
+        ...over,
+      });
+    installed([
+      at(970, '29', { private: true }),
+      at(971, '28', { private: true }),
+      at(972, '01'),
+      at(973, '02'),
+      at(974, '03'),
+      at(975, '27'),
+    ]);
+    for (const id of [970, 971, 972, 973, 974, 975]) {
+      gh.api[`/repositories/${id}/contents/`] = [{ name: 'docs', type: 'dir' }];
+    }
+    const found = await mine(await person(42, 'bea'));
+    const read = found.filter((r) => (r.facts as { parts?: object }).parts).map((r) => r.id);
+    expect(read).toEqual([973, 974, 975]);
+  });
+
   it('con muchos repositorios, entrar no pasa de las consultas que deja el plan gratuito', async () => {
     const many = Array.from({ length: 50 }, (_, i) =>
       secret({ id: 1000 + i, name: `r${i}`, private: false }),
