@@ -21,6 +21,7 @@ export const fullVisitorEvent = z.strictObject({
   message: z.string().max(200).optional(),
   actor: githubLogin.optional(),
   workflow: z.string().max(100).optional(),
+  job: z.string().max(100).optional(),
   severity: severity.optional(),
   openAlerts: z.number().int().nonnegative().optional(),
   aiAssisted: z.boolean().optional(),

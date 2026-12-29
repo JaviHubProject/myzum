@@ -31,8 +31,8 @@ diarios se reinician a las 00:00 UTC.
   hibernan sin gastar duración (ADR 0006).
 - **Las visitas no escriben en D1** y no hay contadores de visitas por petición.
 - **CPU acotada.** Firma HMAC nativa, parseo único y zod solo sobre objetos pequeños.
-- **Retención.** 30 avisos por proyecto y 30 días como mucho (ADR 0034).
-- **Topes por página y día** (ADR 0037): 200 avisos, 200 guardados, 20 CV y 100 códigos. Y por red y
+- **Retención.** 30 avisos y 40 trabajos por proyecto, y 30 días como mucho (ADR 0034, 0049).
+- **Topes por página y día** (ADR 0037): 200 avisos, 600 trabajos, 200 guardados, 20 CV y 100 códigos. Y por red y
   minuto: 300 lecturas, 60 cambios y 5 denuncias.
 
 ## Qué pasa al acercarse a los límites

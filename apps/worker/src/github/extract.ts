@@ -13,6 +13,7 @@ const line = (value: unknown, max: number): string | undefined =>
 /** Avisos a los que se hace caso. Los demás se rechazan sin leer su contenido. */
 export const REPO_EVENTS = [
   'workflow_run',
+  'workflow_job',
   'check_suite',
   'code_scanning_alert',
   'dependabot_alert',
@@ -97,6 +98,8 @@ function isOwn(event: RepoEvent, body: unknown): boolean {
       TRUSTED_TRIGGERS.has(at(run, 'event'))
     );
   }
+  // No dice quién lo ha lanzado: la página solo lo admite si conoce su ejecución (ADR 0049).
+  if (event === 'workflow_job') return false;
   // GitHub deja la rama vacía cuando viene de una copia.
   return event !== 'check_suite' || typeof at(body, 'check_suite', 'head_branch') === 'string';
 }
@@ -128,6 +131,25 @@ function read(event: RepoEvent, body: unknown): Record<string, unknown> | undefi
         // `run.name` puede ser el título de la ejecución, que escribe quien la lanza.
         workflow: line(at(body, 'workflow', 'name'), 100),
       }),
+    };
+  }
+  if (event === 'workflow_job') {
+    const job = at(body, 'workflow_job');
+    // En cola aún no pasa nada: sería un aviso más por trabajo para no contar nada.
+    const done = action === 'completed';
+    const status = done
+      ? pick(CONCLUSIONS, at(job, 'conclusion'))
+      : action === 'in_progress'
+        ? 'in_progress'
+        : undefined;
+    if (!status) return undefined;
+    return {
+      key: `job-${String(at(job, 'id'))}-${status}`,
+      kind: 'ci.job',
+      status,
+      occurredAt: time(at(job, done ? 'completed_at' : 'started_at')),
+      run: at(job, 'run_id'),
+      job: line(at(job, 'name'), 100),
     };
   }
   if (event === 'check_suite') {

@@ -37,15 +37,20 @@ export function sourceOf(
  * De seguridad no se cuenta ni que existe una alerta mientras el dueño no lo active. Un workflow que
  * analiza la seguridad tampoco: que falle uno que se llama «CodeQL» ya lo dice todo (ADR 0048).
  */
-const mayTell = (kind: EventKind, workflow: string | undefined, source: GithubSource) =>
-  source.display.securityDetails ||
-  !(SECURITY_EVENT_KINDS.has(kind) || stageOf(kind, workflow) === 'scan');
+const mayTell = (
+  { kind, workflow, job }: Pick<MyzumEvent, 'kind' | 'workflow' | 'job'>,
+  { display }: GithubSource,
+) =>
+  // De un trabajo solo hay nombre que contar, así que va entero con el permiso de los workflows.
+  (kind !== 'ci.job' || display.branches) &&
+  (display.securityDetails ||
+    !(SECURITY_EVENT_KINDS.has(kind) || stageOf(kind, workflow, job) === 'scan'));
 
 /** Qué clase de paso es sale del nombre del workflow, así que va con su permiso. */
 const staged = (stage: Stage | undefined, { display }: GithubSource): { stage?: Stage } =>
   stage && display.branches ? { stage } : {};
 
-type Told = Pick<MyzumEvent, 'ref' | 'sha' | 'workflow' | 'message' | 'actor' | 'severity'>;
+type Told = Pick<MyzumEvent, 'ref' | 'sha' | 'workflow' | 'job' | 'message' | 'actor' | 'severity'>;
 
 /** Los datos sensibles, uno a uno, y solo los que el dueño ha activado. */
 function told(e: Told, { display }: GithubSource): Told {
@@ -53,6 +58,7 @@ function told(e: Told, { display }: GithubSource): Told {
     ...(display.branches && e.ref !== undefined && { ref: e.ref }),
     ...(display.branches && e.sha !== undefined && { sha: e.sha }),
     ...(display.branches && e.workflow !== undefined && { workflow: e.workflow }),
+    ...(display.branches && e.job !== undefined && { job: e.job }),
     ...(display.commitMessages && e.message !== undefined && { message: e.message }),
     ...(display.authors && e.actor !== undefined && { actor: e.actor }),
     ...(display.securityDetails && e.severity !== undefined && { severity: e.severity }),
@@ -72,7 +78,7 @@ export function eventFor(
   const release =
     source.releaseWorkflow !== undefined && signal.workflow === source.releaseWorkflow;
   const kind = release && signal.kind === 'ci.run' ? 'release.published' : signal.kind;
-  if (!mayTell(kind, signal.workflow, source)) return null;
+  if (!mayTell({ ...signal, kind }, source)) return null;
   return {
     id: signal.key,
     projectId: project.id,
@@ -82,14 +88,14 @@ export function eventFor(
     // Un reloj adelantado no puede dejar un evento por encima de los siguientes.
     occurredAt: Math.min(signal.occurredAt, now),
     receivedAt: now,
-    ...staged(stageOf(kind, signal.workflow), source),
+    ...staged(stageOf(kind, signal.workflow, signal.job), source),
     ...told(signal, source),
   };
 }
 
 /** Un evento guardado, sin lo que el dueño ha dejado de enseñar desde entonces. */
 export function scrub(e: MyzumEvent, source: GithubSource): MyzumEvent | null {
-  if (!mayTell(e.kind, e.workflow, source)) return null;
+  if (!mayTell(e, source)) return null;
   return {
     id: e.id,
     projectId: e.projectId,
@@ -105,7 +111,7 @@ export function scrub(e: MyzumEvent, source: GithubSource): MyzumEvent | null {
 
 /** Modo completo (ADR 0002): objeto nuevo, campo a campo, y solo con lo que hoy está activado. */
 export function toFull(e: MyzumEvent, source: GithubSource): FullVisitorEvent | null {
-  if (!mayTell(e.kind, e.workflow, source)) return null;
+  if (!mayTell(e, source)) return null;
   return checked(
     fullVisitorEvent.safeParse({
       mode: 'full',
@@ -121,6 +127,8 @@ export function toFull(e: MyzumEvent, source: GithubSource): FullVisitorEvent | 
 
 const ACTIONS: Readonly<Record<EventKind, GenericAction | null>> = {
   'ci.run': 'building',
+  // Cuántos trabajos hay y cuándo acaba cada uno es más de lo que cuenta el modo seguro.
+  'ci.job': null,
   'ci.check': 'testing',
   deploy: 'deploying',
   'release.published': 'releasing',

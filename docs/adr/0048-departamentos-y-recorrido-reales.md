@@ -33,4 +33,4 @@ workflows contaban como «un build» y movían a los mismos personajes.
   su edificio: así una entrada no pasa de las 50 consultas del plan gratuito, tampoco si GitHub las
   rechaza todas, y hay un test que lo comprueba.
 - Un workflow con un nombre raro cae en «construir». Es una suposición por el nombre, no un dato.
-- Se ve el camino por workflows, no por trabajos dentro de cada uno: haría falta suscribir la App a más avisos.
+- Se veía el camino por workflows, no por trabajos dentro de cada uno: lo añade el [ADR 0049](0049-trabajos-de-cada-workflow.md).

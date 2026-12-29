@@ -103,6 +103,7 @@ export function manifestFor(host: string, name: string) {
     },
     default_events: [
       'workflow_run',
+      'workflow_job',
       'check_suite',
       'code_scanning_alert',
       'dependabot_alert',

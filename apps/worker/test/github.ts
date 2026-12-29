@@ -79,6 +79,32 @@ export const workflowRun = (over: object = {}, body: object = {}) => ({
   ...body,
 });
 
+/** Un trabajo de un build. GitHub no dice en él si lo ha lanzado un desconocido. */
+export const workflowJob = (run_id: number, over: object = {}, body: object = {}) => ({
+  action: 'completed',
+  workflow_job: {
+    id: run++,
+    run_id,
+    run_attempt: 1,
+    name: 'gitleaks',
+    workflow_name: 'CANARY-workflow',
+    head_branch: 'CANARY-rama',
+    head_sha: 'c'.repeat(40),
+    status: 'completed',
+    conclusion: 'success',
+    started_at: new Date().toISOString(),
+    completed_at: new Date().toISOString(),
+    html_url: 'https://github.com/CANARY-url',
+    runner_name: 'CANARY-maquina',
+    labels: ['CANARY-etiqueta'],
+    steps: [{ name: 'CANARY-paso', conclusion: 'success' }],
+    ...over,
+  },
+  repository: repository(),
+  ...noise,
+  ...body,
+});
+
 export const codeAlert = (action = 'created', body: object = {}) => ({
   action,
   alert: {

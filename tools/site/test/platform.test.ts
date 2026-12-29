@@ -149,6 +149,7 @@ describe('la configuración', () => {
       vulnerability_alerts: 'read',
     });
     expect(app.default_events).not.toContain('push');
+    expect(app.default_events).toContain('workflow_job');
     expect(app.callback_urls).toEqual([`https://${HOST}/auth/callback`]);
   });
 });

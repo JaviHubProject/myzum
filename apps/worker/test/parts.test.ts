@@ -49,5 +49,12 @@ describe('departamentos reales (ADR 0048)', () => {
       expect(STAGES).toContain(stage);
     }
     expect(stageOf('security.alert', 'CodeQL')).toBeUndefined();
+    // Un trabajo es lo que diga su nombre; si no dice nada, lo que sea su workflow (ADR 0049).
+    expect(stageOf('ci.job', 'CI', 'gitleaks')).toBe('scan');
+    expect(stageOf('ci.job', 'CI', 'tests e2e')).toBe('test');
+    expect(stageOf('ci.job', 'Deploy', 'paso 1')).toBe('deploy');
+    expect(stageOf('ci.job', 'CI', 'paso 1')).toBe('build');
+    // Dentro de un análisis de seguridad no hay nombre que valga.
+    expect(stageOf('ci.job', 'CodeQL', 'tests')).toBe('scan');
   });
 });

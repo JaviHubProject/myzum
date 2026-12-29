@@ -14,13 +14,13 @@ privada de la app se filtra, quien la tenga puede leer el código de todos los u
 
 Permisos de la GitHub App (todos de **solo lectura**):
 
-| Permiso              | Para qué                                       |
-| -------------------- | ---------------------------------------------- |
-| Metadata             | obligatorio; nombre, visibilidad e id del repo |
-| Actions              | evento `workflow_run`                          |
-| Checks               | evento `check_suite`                           |
-| Code scanning alerts | evento `code_scanning_alert`                   |
-| Dependabot alerts    | evento `dependabot_alert`                      |
+| Permiso              | Para qué                                           |
+| -------------------- | -------------------------------------------------- |
+| Metadata             | obligatorio; nombre, visibilidad e id del repo     |
+| Actions              | eventos `workflow_run` y `workflow_job` (ADR 0049) |
+| Checks               | evento `check_suite`                               |
+| Code scanning alerts | evento `code_scanning_alert`                       |
+| Dependabot alerts    | evento `dependabot_alert`                          |
 
 - **Sin `Contents`.** La actividad de commits se deduce de `workflow_run` y
   `check_suite`, que incluyen `head_sha`, `head_branch` y `head_commit`.

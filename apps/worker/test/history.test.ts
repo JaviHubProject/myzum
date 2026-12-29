@@ -6,7 +6,7 @@ import type { PageConfig, RepoSignal } from '@myzum/shared';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { createAccount, createPage } from '../src/db/index.ts';
-import { History, KEEP_MS, MAX_EVENTS, STUCK_MS } from '../src/page/history.ts';
+import { History, KEEP_MS, MAX_EVENTS, MAX_JOBS, STUCK_MS } from '../src/page/history.ts';
 import { pageStub } from '../src/page/page-stub.ts';
 import { ALL, following, REPO } from './github.ts';
 
@@ -250,5 +250,27 @@ describe('lo que ve cada modo', () => {
         }),
         { numRuns: 200 },
       );
+    }));
+
+  it('los trabajos no echan a los demás avisos, y el modo seguro no sabe que existen (ADR 0049)', () =>
+    within((h) => {
+      const open = config({ display: ALL });
+      const add = (over: Partial<RepoSignal>) => h.add(open, repo, signal(over), NOW, NOW);
+      add({ key: 'run-1-1-queued', workflow: 'CI', status: 'queued', occurredAt: NOW - 9000 });
+      // El primero ya no es lo último que ve el modo seguro: solo lo guarda su sitio.
+      add({ key: 'run-9-1-success', workflow: 'Docs', occurredAt: NOW - 9500 });
+      add({ kind: 'ci.check', occurredAt: NOW - 8000 });
+      const before = JSON.stringify(h.snapshot(open, 'safe', NOW));
+      const job = (i: number) => {
+        const told = { key: `job-${i}-success`, job: `lote ${i}`, run: 1 };
+        return add({ kind: 'ci.job', occurredAt: NOW - 7000 + i, ...told });
+      };
+      expect(job(0)).toMatchObject([{ kind: 'ci.job', job: 'lote 0', workflow: 'CI' }]);
+      for (let i = 1; i < MAX_JOBS + 20; i++) job(i);
+      const { events } = h.snapshot(open, 'full', NOW);
+      expect(events.map((e) => e.kind)).toContain('ci.check');
+      expect(events.map((e) => e.workflow)).toEqual(expect.arrayContaining(['CI', 'Docs']));
+      expect(JSON.stringify(events)).not.toMatch(/"run"/);
+      expect(JSON.stringify(h.snapshot(open, 'safe', NOW))).toBe(before);
     }));
 });

@@ -10,6 +10,8 @@ export interface Step {
   stage?: Stage;
   outcome: SignalOutcome;
   at: number;
+  /** Sus trabajos, si se saben (ADR 0049). */
+  jobs?: Step[];
 }
 export interface Change {
   title?: string;
@@ -48,17 +50,11 @@ export function changesOf(log: readonly Entry[], invented = false): Change[] {
     if (e.message) change.title ??= e.message;
     if (e.ref) change.ref ??= e.ref;
     if (e.actor) change.actor ??= e.actor;
-    const known = change.steps.find((s) => sameStep(s, e));
-    if (known) [known.outcome, known.at] = [e.outcome, e.at];
-    else {
-      change.steps.push({
-        category: e.category,
-        outcome: e.outcome,
-        at: e.at,
-        ...(e.workflow && { name: e.workflow }),
-        ...(e.stage && { stage: e.stage }),
-      });
-    }
+    if (e.job) {
+      // Va dentro de su workflow. Si de él no ha llegado nada, no se sabe cómo va: no se inventa.
+      const whole = change.steps.find((s) => s.name === e.workflow);
+      if (whole) put((whole.jobs ??= []), e, e.job);
+    } else put(change.steps, e, e.workflow);
     if (invented && e.outcome !== 'fail') {
       for (const s of change.steps) {
         if (s.outcome === 'running' && !sameStep(s, e)) s.outcome = 'ok';
@@ -70,6 +66,21 @@ export function changesOf(log: readonly Entry[], invented = false): Change[] {
     .slice(0, MOST_CHANGES)
     .map(({ sha: _sha, ...change }) => change);
 }
+
+function put(steps: Step[], e: Entry, name: string | undefined): void {
+  const known = steps.find(
+    (s) => s.name === name && (e.job || (s.category === e.category && s.stage === e.stage)),
+  );
+  if (known) [known.outcome, known.at] = [e.outcome, e.at];
+  else {
+    const { category, outcome, at, stage } = e;
+    steps.push({ category, outcome, at, ...(name && { name }), ...(stage && { stage }) });
+  }
+}
+
+/** Lo que de verdad pasa en una sala: los trabajos de un paso o, si no se saben, el paso entero. */
+export const partsOfStep = (step: Step): readonly Step[] =>
+  step.jobs?.length ? step.jobs : [step];
 
 const sameStep = (s: Step, e: Entry) =>
   s.name === e.workflow && s.category === e.category && s.stage === e.stage;

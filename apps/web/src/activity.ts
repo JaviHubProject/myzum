@@ -13,18 +13,20 @@ export interface Entry {
   stage?: Stage;
   /** De un evento real, solo lo que su dueño deja ver. */
   workflow?: string;
+  /** Trabajo dentro de ese workflow (ADR 0049). */
+  job?: string;
   ref?: string;
   sha?: string;
   message?: string;
   actor?: string;
 }
-type Told = Pick<Entry, 'stage' | 'workflow' | 'ref' | 'sha' | 'message' | 'actor'>;
+type Told = Pick<Entry, 'stage' | 'workflow' | 'job' | 'ref' | 'sha' | 'message' | 'actor'>;
 /** `null`: ese proyecto empieza de cero y lo que tuviera a medias ya no cuenta. */
 type Listener = (projectId: string, signal: OfficeSignal | null) => void;
 
 /** Copia de `CREW_QUIET_MS` (`@myzum/shared`), que no se importa para no traerse zod. */
 export const CREW_QUIET_MS = 10 * 60 * 1000;
-const KEEP = 40;
+const KEEP = 80;
 const EVERY_MS = 500;
 
 /** Un evento inventado, como lo vería el modo completo: solo el tipo y el estado. */
@@ -40,10 +42,11 @@ const toSignal = (e: MyzumEvent): OfficeSignal =>
 /** De un evento real, solo lo que ha llegado: el servidor ya ha quitado lo demás (ADR 0002). */
 function toldBy(e: VisitorEvent): Told {
   if (e.mode === 'safe') return {};
-  const { stage, workflow, ref, sha, message, actor } = e;
+  const { stage, workflow, job, ref, sha, message, actor } = e;
   return {
     ...(stage && { stage }),
     ...(workflow && { workflow }),
+    ...(job && { job }),
     ...(ref && { ref }),
     ...(sha && { sha }),
     ...(message && { message }),
@@ -53,7 +56,7 @@ function toldBy(e: VisitorEvent): Told {
 
 /** Lo que se sabe de un evento, en una línea. */
 export const detailOf = (e: Entry): string =>
-  [e.workflow, e.ref, e.message && `«${e.message}»`, e.actor && `@${e.actor}`]
+  [e.workflow, e.job, e.ref, e.message && `«${e.message}»`, e.actor && `@${e.actor}`]
     .filter(Boolean)
     .join(' · ');
 
@@ -134,6 +137,7 @@ export class Activity {
         e.category === signal.category &&
         e.stage === told.stage &&
         e.workflow === told.workflow &&
+        e.job === told.job &&
         e.sha === told.sha,
     );
     if (last && (event.at < last.at || (event.at === last.at && last.outcome === signal.outcome))) {
@@ -189,6 +193,8 @@ export class Activity {
     this.#log.set(projectId, next.slice(0, KEEP));
     const open = this.#open.get(projectId) ?? new Map<string, SignalCategory>();
     const name = told.workflow;
+    // Cómo está el proyecto lo dice el workflow entero: que un trabajo falle puede estar previsto.
+    if (told.job) return this.#say(signal);
     if (outcome === 'fail') open.set(name ?? category, category);
     // Con nombre, solo lo arregla el mismo workflow; que otro vaya bien no dice nada de este.
     else if (outcome === 'ok' && name) open.delete(name);
@@ -198,7 +204,11 @@ export class Activity {
         if ((c === 'security') === (category === 'security')) open.delete(key);
     }
     this.#open.set(projectId, open);
-    for (const listener of this.#listeners) listener(projectId, signal);
+    this.#say(signal);
+  }
+
+  #say(signal: OfficeSignal): void {
+    for (const listener of this.#listeners) listener(signal.projectId, signal);
   }
 
   log(projectId: string): readonly Entry[] {
@@ -209,7 +219,8 @@ export class Activity {
   health(projectId: string): Health | null {
     if (this.live(projectId) && !this.log(projectId).length) return null;
     if (this.#open.get(projectId)?.size) return 'fail';
-    return this.log(projectId)[0]?.outcome === 'running' ? 'running' : 'ok';
+    const last = this.log(projectId).find((e) => !e.job);
+    return last?.outcome === 'running' ? 'running' : 'ok';
   }
 
   /** Avisa de cada señal. Devuelve cómo dejar de escuchar. */

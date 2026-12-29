@@ -49,3 +49,4 @@ sustituidas por la nueva.
 | [0046](0046-real-simulado-o-en-calma-por-edificio.md)            | Real, simulado o en calma, edificio a edificio                                          |
 | [0047](0047-catalogo-grande-de-muebles.md)                       | Catálogo grande de muebles y personajes                                                 |
 | [0048](0048-departamentos-y-recorrido-reales.md)                 | Departamentos y recorrido reales de cada proyecto                                       |
+| [0049](0049-trabajos-de-cada-workflow.md)                        | Los trabajos dentro de cada workflow                                                    |

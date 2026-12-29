@@ -112,7 +112,7 @@ sin él GitHub no envía los eventos `push` ni `release`. Ese permiso permitirí
 el código de todos los repos donde está instalada. Una filtración de la clave privada se
 convertiría en una filtración de código de todos los usuarios. Desde M6b, además, Myzum no usa esa
 clave: todo llega por webhooks firmados. La actividad se obtiene de
-`workflow_run` y `check_suite`, y las releases, del workflow que diga su dueño.
+`workflow_run`, `workflow_job` y `check_suite`, y las releases, del workflow que diga su dueño.
 
 | ID  | STRIDE | Amenaza                              | Mitigación                                                                                                                                      | Verificación                         |
 | --- | ------ | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
@@ -229,6 +229,15 @@ clave: todo llega por webhooks firmados. La actividad se obtiene de
 | T65 | D      | Un equipo que avisa sin parar gasta la cuota gratuita                           | Un aviso cada 10 s por encargo, límite por llave y minuto, y 4.000 escrituras al día por página                                                                          | `crew.test.ts`, `equipo.test.ts`              |
 | T66 | E      | El hook que viene en el repo hace algo en el equipo de quien lo abre            | No tiene dependencias, no ejecuta nada de lo que recibe y sin haber conectado antes no manda nada. Está en `.claude/`, zona de control, así que un cambio ajeno se marca | `equipo.test.ts`                              |
 
+### 5.18 Departamentos y recorrido de cada proyecto (ADR 0048, 0049)
+
+| ID  | STRIDE | Amenaza                                                                                         | Mitigación                                                                                                                                                                                                                                                    | Verificación                         |
+| --- | ------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| T67 | I      | Proponer las salas acaba guardando la lista de archivos de un repo, o mira uno privado          | Solo en repos públicos y sin identificarse; los nombres de las carpetas principales se comparan y se tiran: quedan hasta ocho, los de carpetas que se llaman como suele llamarse una parte. Si el repo pasa a privado, sus salas vuelven al nombre de su tipo | `parts.test.ts`, `projects.test.ts`  |
+| T68 | I, S   | Un desconocido lanza un build desde una copia y pone lo que quiere en el nombre de un trabajo   | El aviso de un trabajo no dice quién lo lanza: solo se acepta si ya se conoce su ejecución y es propia                                                                                                                                                        | `webhook.test.ts`                    |
+| T69 | I      | El nombre de un workflow o de un trabajo cuenta un problema de seguridad que su dueño no enseña | Los que son un análisis de seguridad piden también ese permiso; el modo seguro no conoce ni la etapa ni los trabajos                                                                                                                                          | `history.test.ts`, `webhook.test.ts` |
+| T70 | D      | Un workflow con cientos de trabajos gasta la cuota o borra los demás avisos                     | Sitio propio (40 por proyecto) y cupo propio (600 al día por página)                                                                                                                                                                                          | `history.test.ts`, `webhook.test.ts` |
+
 ## 6. Riesgos residuales aceptados
 
 1. **Modo seguro, ritmo agregado.** Las ventanas con jitter ocultan la hora exacta, pero no
@@ -253,6 +262,8 @@ clave: todo llega por webhooks firmados. La actividad se obtiene de
 
 10. **Se sabe cuándo trabaja el equipo de agentes,** al minuto, y quien lo sabe es quien tiene un código con detalle. El
     título de cada encargo, si se activa, lo escribe un agente: puede decir de más (ADR 0045).
+11. **Un workflow normal que falla por un trabajo de seguridad se ve fallar,** aunque su dueño no enseñe la seguridad y no
+    se diga qué trabajo ha sido. Quien no quiera ni eso puede ponerlo en su propio workflow (ADR 0049).
 
 ## 7. Cuándo revisar este documento
 
