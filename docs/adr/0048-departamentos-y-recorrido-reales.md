@@ -20,7 +20,7 @@ workflows contaban como «un build» y movían a los mismos personajes.
 4. **Quien entra ve también los pasos de los últimos cambios:** hasta 12 avisos por proyecto, en vez de solo el último.
 5. **Los departamentos se proponen a partir del repo.** De uno público, por el nombre de sus carpetas principales. De uno
    privado no se pide nada: siguen saliendo de sus lenguajes (ADR 0042). Si uno público pasa a privado, sus salas
-   vuelven al nombre de su tipo.
+   vuelven al nombre de su tipo cuando su dueño trae de nuevo sus datos.
 6. **Seis tipos de sala más:** pruebas, infraestructura, móvil, diseño, documentación e IA.
 7. **Una oficina ya tocada no se cambia sola:** se ofrece un botón, dice qué salas pondría y se puede deshacer.
 
@@ -33,4 +33,4 @@ workflows contaban como «un build» y movían a los mismos personajes.
   su edificio: así una entrada no pasa de las 50 consultas del plan gratuito, tampoco si GitHub las
   rechaza todas, y hay un test que lo comprueba.
 - Un workflow con un nombre raro cae en «construir». Es una suposición por el nombre, no un dato.
-- Se ve el camino por workflows, no por trabajos dentro de cada uno: haría falta suscribir la App a más avisos.
+- Se veía el camino por workflows, no por trabajos dentro de cada uno: lo añade el [ADR 0049](0049-trabajos-de-cada-workflow.md).

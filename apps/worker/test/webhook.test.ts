@@ -16,6 +16,7 @@ import {
   repository,
   sign,
   WEBHOOK_SECRET,
+  workflowJob,
   workflowRun,
 } from './github.ts';
 
@@ -192,6 +193,78 @@ describe('lo que se guarda', () => {
     const all = await stored('ciudad-ada');
     expect(all.match(/success\\"/g)).toHaveLength(6);
     expect(all).not.toMatch(/rama|mensaje|autora|aaaa|"CI/);
+  });
+
+  it('de cada trabajo de un build se guarda el nombre y cómo ha ido, y nada más (ADR 0049)', async () => {
+    await deliver(
+      'workflow_run',
+      workflowRun({ id: 501, conclusion: null }, { action: 'requested' }),
+    );
+    await deliver(
+      'workflow_job',
+      workflowJob(501, { conclusion: null }, { action: 'in_progress' }),
+    );
+    await deliver('workflow_job', workflowJob(501, { name: 'tests', conclusion: 'failure' }));
+    // En cola aún no pasa nada.
+    await deliver('workflow_job', workflowJob(501, { name: 'en-cola' }, { action: 'queued' }));
+    const all = await stored('ciudad-ada');
+    for (const shown of ['gitleaks', 'in_progress', 'tests', 'failure']) {
+      expect(all, shown).toContain(shown);
+    }
+    expect(all).not.toMatch(/CANARY|@|cccc|en-cola/);
+  });
+
+  it('de un build que no se conoce o que es de un desconocido no se guarda ni un trabajo (ADR 0049)', async () => {
+    await deliver('workflow_job', workflowJob(601));
+    expect(await stored('ciudad-ada')).toBe('');
+    await deliver('workflow_run', workflowRun({ id: 602, head_repository: { id: 1 } }));
+    await deliver('workflow_job', workflowJob(602, { name: 'insulto' }));
+    // Ni el de otro cuyo número empieza igual.
+    await deliver('workflow_run', workflowRun({ id: 6033 }));
+    await deliver('workflow_job', workflowJob(603, { name: 'insulto' }));
+    expect(await stored('ciudad-ada')).not.toMatch(/ci\.job|insulto/);
+  });
+
+  it('los trabajos piden los dos permisos: sin uno, el que falta se sabría por descarte (ADR 0049)', async () => {
+    const jobs = async () => {
+      await deliver('workflow_run', workflowRun({ id: 701 }));
+      await deliver('workflow_job', workflowJob(701));
+      await deliver('workflow_job', workflowJob(701, { name: 'tests' }));
+      return stored('ciudad-ada');
+    };
+    const start = async (display: object) => {
+      await save(ada, following('ciudad-ada', { project: { sources: [] } }));
+      await save(ada, following('ciudad-ada', { display: { ...ALL, ...display } }));
+    };
+    for (const off of [{ branches: false }, { securityDetails: false }]) {
+      await runInDurableObject(await stubOf('ciudad-ada'), (_, state) => {
+        state.storage.kv.delete('jobs-today');
+      });
+      await start(off);
+      expect(await jobs(), JSON.stringify(off)).toContain('ci.run');
+      expect(await stored('ciudad-ada')).not.toMatch(/ci\.job|gitleaks|tests/);
+      // Ni gastan el cupo de los que sí se cuentan.
+      await runInDurableObject(await stubOf('ciudad-ada'), (_, state) => {
+        expect(state.storage.kv.get('jobs-today')).toBeUndefined();
+      });
+      await start({});
+      expect(await jobs()).toMatch(/gitleaks[^]*tests|tests[^]*gitleaks/);
+      // Al apagar uno de los dos, se borran.
+      await save(ada, following('ciudad-ada', { display: { ...ALL, ...off } }));
+      expect(await stored('ciudad-ada')).not.toMatch(/ci\.job|gitleaks|tests/);
+    }
+  });
+
+  it('un build con muchísimos trabajos no gasta el cupo de los demás avisos', async () => {
+    const day = Math.floor(Date.now() / 86_400_000);
+    await deliver('workflow_run', workflowRun({ id: 801 }));
+    await runInDurableObject(await stubOf('ciudad-ada'), (_, state) => {
+      state.storage.kv.put('jobs-today', { day, count: DAILY.jobs });
+    });
+    await deliver('workflow_job', workflowJob(801));
+    expect(await stored('ciudad-ada')).not.toContain('ci.job');
+    await deliver('workflow_run', workflowRun({ id: 802 }));
+    expect(await stored('ciudad-ada')).toContain('run-802-');
   });
 
   it('un repo que pasa a privado deja de enseñar también lo de antes (T16)', async () => {

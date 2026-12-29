@@ -14,8 +14,11 @@ import { fullVisitorEvent, GENERIC_ACTIONS, safeVisitorEvent } from './visitor.t
 
 /** Avisos de cada proyecto con los que se rehace el camino de sus últimos cambios (ADR 0048). */
 export const RECENT_EVENTS = 12;
+/** Y sus trabajos, aparte: un workflow con muchos no puede dejar sin contar los demás (ADR 0049). */
+export const RECENT_JOBS = 24;
 /** Como mucho, esos y el último de cada tipo. */
-export const MAX_FULL_SNAPSHOT_EVENTS = LIMITS.projects * (EVENT_KINDS.length + RECENT_EVENTS);
+export const MAX_FULL_SNAPSHOT_EVENTS =
+  LIMITS.projects * (EVENT_KINDS.length + RECENT_EVENTS + RECENT_JOBS);
 /** Como mucho, la última acción genérica de cada tipo por proyecto. */
 export const MAX_SAFE_SNAPSHOT_EVENTS = LIMITS.projects * GENERIC_ACTIONS.length;
 

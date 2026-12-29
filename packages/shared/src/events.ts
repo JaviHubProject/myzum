@@ -11,6 +11,7 @@ import { commitSha, epochMs, githubLogin, localId } from './ids.ts';
  */
 export const EVENT_KINDS = [
   'ci.run', // workflow_run
+  'ci.job', // workflow_job
   'ci.check', // check_suite
   'release.published',
   'deploy',
@@ -61,6 +62,8 @@ export const myzumEvent = z.strictObject({
   /** Login público de GitHub del autor; nunca su email ni su nombre real. */
   actor: githubLogin.optional(),
   workflow: z.string().max(100).optional(),
+  /** Trabajo dentro de su workflow (ADR 0049). */
+  job: z.string().max(100).optional(),
   // --- Seguridad: nunca sale en modo seguro.
   severity: severity.optional(),
   /** Alertas abiertas tras este evento (recuento). */

@@ -12,7 +12,7 @@ import type { Activity } from './activity.ts';
 import type { LiveView } from './cards-view.ts';
 import { h } from './dom.ts';
 import { linkList, paintHealth, stackList } from './extras.ts';
-import { changesOf } from './flow.ts';
+import { changesOf, partsOfStep } from './flow.ts';
 import type { Step } from './flow.ts';
 import { moveScene } from './gestures.ts';
 import { langOf, STRINGS, textIn } from './i18n.ts';
@@ -234,6 +234,22 @@ export function officeView(
 
   const roomOf = (step: Step) => placeOf(step, preset.rooms);
 
+  /** Un paso, con sus trabajos debajo si se saben. */
+  function stepRow(step: Step): HTMLElement {
+    const room = signs.find((r) => r.id === roomOf(step))?.name ?? '';
+    const state = s.flow.outcomes[step.outcome];
+    return h(
+      'li',
+      { class: `is-${step.outcome}` },
+      h('span', {}, step.name ?? s.flow.steps[step.stage ?? step.category]),
+      // Con trabajos, la sala la dice cada uno.
+      h('small', {}, step.jobs ? state : `${room} · ${state}`),
+      step.jobs
+        ? h('ol', { class: 'steps', role: 'list' }, ...step.jobs.map((job) => stepRow(job)))
+        : null,
+    );
+  }
+
   /** Los últimos cambios paso a paso, y cada paso en la sala donde pasa. */
   function paintFlow(): void {
     const changes = o.activity.on(project.id)
@@ -248,19 +264,7 @@ export function officeView(
           {},
           h('strong', {}, c.title ?? s.flow.change),
           about ? h('small', {}, about) : null,
-          h(
-            'ol',
-            { class: 'steps', role: 'list' },
-            ...c.steps.map((step) => {
-              const room = signs.find((r) => r.id === roomOf(step))?.name ?? '';
-              return h(
-                'li',
-                { class: `is-${step.outcome}` },
-                h('span', {}, step.name ?? s.flow.steps[step.stage ?? step.category]),
-                h('small', {}, `${room} · ${s.flow.outcomes[step.outcome]}`),
-              );
-            }),
-          ),
+          h('ol', { class: 'steps', role: 'list' }, ...c.steps.map((step) => stepRow(step))),
         );
       }),
     );
@@ -269,7 +273,7 @@ export function officeView(
     const weight = { ok: 0, running: 1, fail: 2 } as const;
     const inside = new Map<string, string[]>();
     changes.forEach((c, i) => {
-      for (const step of c.steps) {
+      for (const step of c.steps.flatMap(partsOfStep)) {
         const room = roomOf(step);
         if (room === null || (i > 0 && step.outcome !== 'running')) continue;
         const was = rooms.get(room);

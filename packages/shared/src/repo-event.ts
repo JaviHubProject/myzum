@@ -21,6 +21,9 @@ export const repoSignal = z.strictObject({
   message: z.string().min(1).max(200).optional(),
   actor: githubLogin.optional(),
   workflow: z.string().min(1).max(100).optional(),
+  job: z.string().min(1).max(100).optional(),
+  /** Ejecución de la que es un trabajo: solo se le hace caso si esa ya se conoce y es de fiar. */
+  run: z.number().int().positive().optional(),
   severity: severity.optional(),
 });
 export type RepoSignal = z.infer<typeof repoSignal>;

@@ -55,6 +55,7 @@ export function signalFromVisitorEvent(ev: VisitorEvent): OfficeSignal {
   }
   const category: Record<typeof ev.kind, SignalCategory> = {
     'ci.run': 'build',
+    'ci.job': 'build',
     'ci.check': 'test',
     deploy: 'deploy',
     'release.published': 'release',

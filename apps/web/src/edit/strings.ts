@@ -414,7 +414,7 @@ const es: EditStrings = {
     showsHint: 'Si no marcas nada, solo verá si algo va bien o mal.',
     route: 'Enseñar el recorrido de cada cambio',
     routeHint:
-      'Enseña ramas, workflows, mensajes y quién ha hecho cada cambio, también de los últimos ya pasados. Los análisis de seguridad se deciden aparte, abajo.',
+      'Enseña ramas, workflows, mensajes y quién ha hecho cada cambio, también de los últimos ya pasados. Los análisis de seguridad y los trabajos de cada workflow se deciden aparte, abajo.',
     routeDone:
       'Se verá qué cambio es, sus pasos y en qué sala está cada uno. Guarda para que cuente.',
     parts: 'Poner sus departamentos reales',
@@ -427,7 +427,7 @@ const es: EditStrings = {
       authors: ['Quién lo ha hecho', 'Su nombre de usuario de GitHub.'],
       securityDetails: [
         'Alertas de seguridad',
-        'Que hay una alerta y lo grave que es, y cómo van los análisis, como CodeQL. Nunca qué han encontrado.',
+        'Que hay una alerta y lo grave que es, y cómo van los análisis, como CodeQL. Con los workflows, también los trabajos de cada uno. Nunca qué han encontrado.',
       ],
     },
     release: 'Workflow que publica versiones',
@@ -860,7 +860,7 @@ const en: EditStrings = {
     showsHint: 'If you tick nothing, they only see whether things go well or badly.',
     route: 'Show the route of each change',
     routeHint:
-      'It shows branches, workflows, messages and who made each change, the latest past ones included. Security scans are decided separately, below.',
+      'It shows branches, workflows, messages and who made each change, the latest past ones included. Security scans and the jobs of each workflow are decided separately, below.',
     routeDone:
       'People will see which change it is, its steps and which room each one is in. Save to make it count.',
     parts: 'Bring its real departments',
@@ -873,7 +873,7 @@ const en: EditStrings = {
       authors: ['Who did it', 'Their GitHub user name.'],
       securityDetails: [
         'Security alerts',
-        'That there is an alert and how serious it is, and how scans such as CodeQL are going. Never what they found.',
+        'That there is an alert and how serious it is, and how scans such as CodeQL are going. With workflows, the jobs of each one too. Never what they found.',
       ],
     },
     release: 'Workflow that publishes versions',

@@ -3,7 +3,7 @@ import { STORIES } from '@myzum/simulator';
 import { signalFromVisitorEvent } from '@myzum/engine';
 import type { FullVisitorEvent } from '@myzum/shared';
 import { Activity } from '../src/activity.ts';
-import { changesOf } from '../src/flow.ts';
+import { changesOf, partsOfStep } from '../src/flow.ts';
 
 const T = Date.UTC(2026, 11, 29);
 const [A, B] = ['a'.repeat(40), 'b'.repeat(40)];
@@ -93,5 +93,40 @@ describe('el camino de cada cambio (ADR 0048)', () => {
         name,
       ).toBe(true);
     }
+  });
+
+  it('los trabajos van dentro de su workflow, y cada uno a su sala (ADR 0049)', () => {
+    const job = (over: Partial<FullVisitorEvent>) =>
+      run({ kind: 'ci.job', sha: A, workflow: 'CI', ...over });
+    const activity = watching(
+      run({ sha: A, workflow: 'CI', stage: 'build', status: 'in_progress' }),
+      job({ job: 'gitleaks', stage: 'scan', status: 'in_progress', at: T + 1 }),
+      job({ job: 'tests', stage: 'test', status: 'failure', at: T + 2 }),
+      job({ job: 'gitleaks', stage: 'scan', at: T + 3 }),
+      // De este workflow no se sabe nada: no se inventa cómo va.
+      job({ workflow: 'Otro', job: 'suelto', at: T + 4 }),
+    );
+    const [change] = changesOf(activity.log('myzum'));
+    expect(change?.steps).toMatchObject([{ name: 'CI', outcome: 'running' }]);
+    const parts = change?.steps.flatMap(partsOfStep) ?? [];
+    expect(parts.map((s) => [s.name, s.stage, s.outcome])).toEqual([
+      ['gitleaks', 'scan', 'ok'],
+      ['tests', 'test', 'fail'],
+    ]);
+    // Cómo está el proyecto lo dice el workflow: puede haber previsto que ese trabajo falle.
+    expect(activity.health('myzum')).toBe('running');
+    activity.receive(run({ sha: A, workflow: 'CI', stage: 'build', at: T + 5 }));
+    expect(activity.health('myzum')).toBe('ok');
+  });
+
+  it('muchos trabajos seguidos no se llevan a su workflow', () => {
+    const activity = watching(run({ sha: A, workflow: 'CI', status: 'in_progress' }));
+    for (let i = 1; i < 120; i++) {
+      const job = { job: `lote ${i}`, at: T + i };
+      activity.receive(run({ kind: 'ci.job', sha: A, workflow: 'CI', ...job }));
+    }
+    expect(activity.health('myzum')).toBe('running');
+    const [change] = changesOf(activity.log('myzum'));
+    expect(change?.steps[0]?.jobs?.length).toBe(40);
   });
 });

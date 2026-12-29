@@ -1,4 +1,4 @@
-import { GENERIC_ACTIONS, RECENT_EVENTS, storedEvent } from '@myzum/shared';
+import { GENERIC_ACTIONS, RECENT_EVENTS, RECENT_JOBS, storedEvent } from '@myzum/shared';
 import type {
   FullVisitorEvent,
   PageConfig,
@@ -12,6 +12,8 @@ import { eventFor, roundedHour, scrub, sourceOf, toFull, toSafe } from './projec
 
 /** Eventos que se recuerdan por proyecto, y durante cuánto. */
 export const MAX_EVENTS = 30;
+/** Trabajos de esos eventos. Van aparte: un workflow con cien no puede llevarse los demás avisos. */
+export const MAX_JOBS = 40;
 export const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 /** Proyectos que pueden seguir un mismo repo: cada uno cuesta una escritura por evento. */
 export const MAX_FOLLOWERS = 5;
@@ -24,7 +26,7 @@ export const SAFE_SPREAD = 0x3ffff;
 export const SAFE_MAX_MS = SAFE_MIN_MS + SAFE_SPREAD;
 
 /** Más lo último de cada acción que ya ve el modo seguro, que no se tira por falta de sitio. */
-const storedList = storedEvent.array().max(MAX_EVENTS + GENERIC_ACTIONS.length);
+const storedList = storedEvent.array().max(MAX_EVENTS + MAX_JOBS + GENERIC_ACTIONS.length);
 
 /**
  * El historial de una página, en su propio almacenamiento. Una fila por proyecto: guardar un evento
@@ -53,9 +55,10 @@ export class History {
       return source ? [{ project, source }] : [];
     });
     return following.slice(0, MAX_FOLLOWERS).flatMap(({ project, source }) => {
-      const event = eventFor(project, source, signal, now);
-      if (!event) return [];
       const before = this.#read(project.id, now);
+      const known = signal.kind === 'ci.job' ? withRun(signal, before) : signal;
+      const event = known && eventFor(project, source, known, now);
+      if (!event) return [];
       // GitHub repite avisos: el mismo hecho cuenta una vez.
       if (before.some((s) => s.event.id === event.id)) return [];
       const entry: StoredEvent = { repo: { id: repo.id, private: repo.private }, safeAt, event };
@@ -63,10 +66,19 @@ export class History {
       this.#write(project.id, trim(next, now));
       // Uno que llega tarde se guarda, pero no se cuenta como si acabase de pasar.
       const late = before.some(
-        (s) => s.event.kind === event.kind && s.event.occurredAt > event.occurredAt,
+        (s) => sameStep(s.event, event) && s.event.occurredAt > event.occurredAt,
       );
       const full = late ? null : toFull(event, source);
       return full ? [full] : [];
+    });
+  }
+
+  /** Ese trabajo se puede contar: si no, ni se gasta una escritura en él. */
+  knows(config: PageConfig, repo: RepoFacts, job: RepoSignal, now: number): boolean {
+    return config.projects.some((p) => {
+      const source = sourceOf(p, repo);
+      const known = source && withRun(job, this.#read(p.id, now));
+      return !!known && eventFor(p, source, known, now) !== null;
     });
   }
 
@@ -108,7 +120,10 @@ export class History {
         const mine = full.filter((x) => x.projectId === e?.projectId);
         // Lo último de cada tipo y, además, cómo han ido los pasos de los últimos cambios.
         const fresh = !mine.some((x) => x.kind === e?.kind);
-        const step = mine.length < RECENT_EVENTS && !mine.some((x) => e && sameStep(x, e));
+        const job = e?.kind === 'ci.job';
+        const alike = mine.filter((x) => (x.kind === 'ci.job') === job).length;
+        const room = alike < (job ? RECENT_JOBS : RECENT_EVENTS);
+        const step = room && !mine.some((x) => e && sameStep(x, e));
         if (e && (fresh || step)) full.push(e);
       } else if (entry.safeAt <= now) {
         const event = toSafe(entry.event);
@@ -227,8 +242,25 @@ export class History {
 }
 
 /** El mismo paso del mismo cambio: de sus avisos solo interesa el último. */
-const sameStep = (a: FullVisitorEvent, b: FullVisitorEvent) =>
-  a.kind === b.kind && a.stage === b.stage && a.sha === b.sha && a.workflow === b.workflow;
+type StepOf = Pick<FullVisitorEvent, 'kind' | 'stage' | 'sha' | 'workflow' | 'job'>;
+const sameStep = (a: StepOf, b: StepOf) =>
+  a.kind === b.kind &&
+  a.stage === b.stage &&
+  a.sha === b.sha &&
+  a.workflow === b.workflow &&
+  a.job === b.job;
+
+/**
+ * Un trabajo con lo que se sabe de su ejecución, o `null` si no se conoce. El aviso de un trabajo no
+ * dice si lo ha lanzado un desconocido desde una copia; el de su ejecución sí, y de esas no se guarda
+ * el nombre del workflow (ADR 0049).
+ */
+function withRun(job: RepoSignal, before: readonly StoredEvent[]): RepoSignal | null {
+  const run = before.find((s) => s.event.id.startsWith(`run-${String(job.run)}-`))?.event;
+  if (!run?.workflow) return null;
+  const { workflow, sha, ref } = run;
+  return { ...job, workflow, ...(sha && { sha }), ...(ref && { ref }) };
+}
 
 /** De una versión anterior o estropeado: se empieza de cero, que es solo historial. */
 function parse(json: string): StoredEvent[] {
@@ -244,10 +276,12 @@ const recent = (list: readonly StoredEvent[], now: number) =>
  */
 function trim(list: readonly StoredEvent[], now: number): StoredEvent[] {
   const shown = new Set<string>();
-  return list.filter(({ event, safeAt }, i) => {
+  const left = { jobs: MAX_JOBS, rest: MAX_EVENTS };
+  return list.filter(({ event, safeAt }) => {
+    if (event.kind === 'ci.job') return left.jobs-- > 0;
     const action = toSafe(event)?.action;
     const onShow = action !== undefined && safeAt <= now && !shown.has(action);
     if (onShow) shown.add(action);
-    return i < MAX_EVENTS || onShow;
+    return left.rest-- > 0 || onShow;
   });
 }

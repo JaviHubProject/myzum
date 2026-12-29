@@ -58,7 +58,7 @@ export function addGithubRoutes(app: App): void {
     if (known) {
       const body = parse(raw);
       const fits = isRepoEvent(event)
-        ? await onRepo(c, fromRepo(event, body))
+        ? await onRepo(c, event, fromRepo(event, body))
         : await onInstallation(c, fromInstallation(body));
       if (!fits) console.error('webhook_ignored', { event });
     }
@@ -75,9 +75,11 @@ function parse(raw: ArrayBuffer): unknown {
   }
 }
 
-async function onRepo(c: Ctx, found: ReturnType<typeof fromRepo>): Promise<boolean> {
+async function onRepo(c: Ctx, event: string, found: ReturnType<typeof fromRepo>): Promise<boolean> {
   if (!found) return false;
   const { ownerId, installationId, repo, signal, own } = found;
+  // Un trabajo en cola: uno por trabajo y nada que contar, así que no se mira ni la base de datos.
+  if (event === 'workflow_job' && !signal) return true;
   // Olvidar va antes que nada: también para quien ya no está invitado.
   if (found.gone) {
     // Primero lo que se enseña: si luego falla la lista del editor, no se ve nada de más.

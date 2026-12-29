@@ -26,7 +26,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * Lo que puede escribir una página al día (ADR 0037). La cuota gratuita de escritura es de todas.
  */
-export const DAILY = { events: 200, strangers: 40, saves: 200, cv: 20, invites: 100 } as const;
+export const DAILY = {
+  events: 200,
+  jobs: 400,
+  strangers: 40,
+  saves: 200,
+  cv: 20,
+  invites: 100,
+} as const;
 type Metered = keyof typeof DAILY;
 /** Marca de que quien opera la instancia ha retirado la página. */
 const RETIRED = 'retired';
@@ -186,6 +193,11 @@ export class PageDO extends DurableObject<Env> {
     if (config && this.#history.relabel(repo, now)) this.#history.tidy(config, now);
     if (this.retired()) return;
     if (!config || !signal || !config.projects.some((p) => sourceOf(p, repo))) return;
+    if (signal.kind === 'ci.job') {
+      // Al modo seguro no le llega nada, así que no hay entrega que preparar.
+      if (!this.#history.knows(config, repo, signal, now) || !this.withinDay('jobs')) return;
+      return this.#live.tell(this.#history.add(config, repo, signal, now, now), now);
+    }
     if (!this.withinDay(own ? 'events' : 'strangers')) return;
     // El modo seguro se entera a la vez de todo lo que haya pasado mientras tanto (T10).
     const together = alarm !== null && alarm >= now + SAFE_MIN_MS && alarm <= now + SAFE_MAX_MS;

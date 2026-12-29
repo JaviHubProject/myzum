@@ -136,7 +136,9 @@ pnpm 12 (versión exacta en `packageManager`). Node ≥ 24.
    proyección **y** a los tests de canarios.
 3. **Minimizar al recibir** (ADR 0003, 0011): los extractores de webhook copian solo las
    rutas de la lista blanca; zod valida ese objeto pequeño, nunca el payload entero.
-   Nunca se guardan emails, listas de archivos, diffs ni contenido de código.
+   Nunca se guardan emails, listas de archivos, diffs ni contenido de código. De un repo
+   público se leen los nombres de sus carpetas principales, se comparan y se tiran: solo
+   quedan hasta ocho nombres de partes (ADR 0048).
 4. **Simulación sin datos reales** (ADR 0005): el simulador corre en el cliente.
    `apps/worker` no puede importar `@myzum/simulator` (ESLint). Los sockets en modo
    simulación no reciben frames derivados de `ingest()`.
@@ -176,7 +178,8 @@ Las peticiones de visitantes no deben escribir en D1, salvo una denuncia (ADR 00
 ## Estado actual
 
 - Terminados: Fase 0, M0 (versión simple, ADR 0017), M1, M2, M4a, M4b, M3a, M6a y M6b, que incluye lo
-  que quedaba de M3, M5, M6 y M7a (resúmenes en `docs/hitos/`).
+  que quedaba de M3, M5, M6 y M7a (resúmenes en `docs/hitos/`). Después, el equipo de agentes en
+  directo (M7b) y las oficinas editables (ADR 0043 a 0049).
 - Hay dos despliegues: el **sitio personal** sin base de datos (ADR 0027) y la **plataforma**, que el
   Director pone en marcha desde su editor, en `/plataforma` (ADR 0038). **Fusionar en `main` despliega
   los dos** (ADR 0033).

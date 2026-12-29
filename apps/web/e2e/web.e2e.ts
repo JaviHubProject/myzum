@@ -134,6 +134,8 @@ describe('visita', () => {
       run('CI', 'in_progress', 'build'),
       run('CodeQL', 'success', 'scan'),
       run('Docs', 'failure', 'docs'),
+      { ...run('CI', 'success', 'scan'), kind: 'ci.job', job: 'gitleaks' },
+      { ...run('CI', 'in_progress', 'test'), kind: 'ci.job', job: 'pruebas' },
     ];
     const page = await visit(`${ORIGIN}/health`);
     await page.route('**/api/p/*/live', (route) =>
@@ -144,12 +146,15 @@ describe('visita', () => {
     await page.click('.enter');
     await page.waitForSelector('.office.ready');
     expect(await text(page, '.flow > li > strong')).toBe('feat: algo nuevo');
-    expect(await page.locator('.flow .steps li').allInnerTexts()).toEqual([
-      expect.stringMatching(/^CI\s+Integración continua · en marcha$/),
+    // Con trabajos, la sala la dice cada uno (ADR 0049).
+    expect(await page.locator('.flow > li > .steps > li').allInnerTexts()).toEqual([
+      expect.stringMatching(
+        /^CI\s+en marcha\s+gitleaks\s+Integración continua · bien\s+pruebas\s+Integración continua · en marcha$/,
+      ),
       expect.stringMatching(/^CodeQL\s+Integración continua · bien$/),
       expect.stringMatching(/^Docs\s+Integración continua · ha fallado$/),
     ]);
-    expect(await text(page, '.sign.is-fail')).toContain('CI · Docs');
+    expect(await text(page, '.sign.is-fail')).toContain('pruebas · Docs');
     expect(await text(page, '.panel .state')).toBe('Con problemas');
     // En calma no queda nada de lo real.
     await page.click('.visit >> text=En calma');

@@ -1972,3 +1972,8 @@ main#proyectos {
 .room-ai {
   --floor: #6a5acd;
 }
+
+.steps .steps {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0.35rem;
+}
