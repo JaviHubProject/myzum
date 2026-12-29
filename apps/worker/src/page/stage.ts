@@ -4,7 +4,7 @@ import type { EventKind, Stage } from '@myzum/shared';
 const BY_NAME: readonly (readonly [Stage, RegExp])[] = [
   [
     'scan',
-    /codeql|scorecard|security|segur|gitleaks|secret|trivy|snyk|semgrep|zizmor|sast|dast|audit|vulnerab|scan|dependency.review|revisi[oó]n de dependencias/i,
+    /codeql|scorecard|security|segur|gitleaks|secret|trivy|snyk|semgrep|zizmor|sast|dast|audit|vuln|scan|trufflehog|grype|checkov|tfsec|bandit|sonar|dependency.(?:review|check)|revisi[oó]n de dependencias/i,
   ],
   ['docs', /\b(?:docs?|documentation|documentaci[oó]n|storybook|wiki)\b/i],
   ['deploy', /deploy|desplieg|release|publish|publica|\bpages\b|\bcd\b|docker|ship/i],

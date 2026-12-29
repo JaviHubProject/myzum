@@ -73,11 +73,13 @@ export class History {
     });
   }
 
-  /** Se conoce la ejecución de ese trabajo: si no, ni se gasta una escritura en él. */
+  /** Ese trabajo se puede contar: si no, ni se gasta una escritura en él. */
   knows(config: PageConfig, repo: RepoFacts, job: RepoSignal, now: number): boolean {
-    return config.projects.some(
-      (p) => sourceOf(p, repo) && withRun(job, this.#read(p.id, now)) !== null,
-    );
+    return config.projects.some((p) => {
+      const source = sourceOf(p, repo);
+      const known = source && withRun(job, this.#read(p.id, now));
+      return !!known && eventFor(p, source, known, now) !== null;
+    });
   }
 
   /** Lo que se ha guardado de un repo sigue su visibilidad de hoy, no la de aquel día (T16). */

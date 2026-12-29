@@ -225,25 +225,34 @@ describe('lo que se guarda', () => {
     expect(await stored('ciudad-ada')).not.toMatch(/ci\.job|insulto/);
   });
 
-  it('los trabajos van con el permiso de los workflows, y los de seguridad con los dos', async () => {
+  it('los trabajos piden los dos permisos: sin uno, el que falta se sabría por descarte (ADR 0049)', async () => {
     const jobs = async () => {
       await deliver('workflow_run', workflowRun({ id: 701 }));
       await deliver('workflow_job', workflowJob(701));
       await deliver('workflow_job', workflowJob(701, { name: 'tests' }));
       return stored('ciudad-ada');
     };
-    await save(ada, following('ciudad-ada', { display: { ...ALL, branches: false } }));
-    expect(await jobs()).not.toMatch(/ci\.job|gitleaks|tests/);
-    // El build de antes se guardó sin su nombre: hace falta uno nuevo.
-    await save(ada, following('ciudad-ada', { project: { sources: [] } }));
-    await save(ada, following('ciudad-ada', { display: ALL }));
-    expect(await jobs()).toMatch(/gitleaks[^]*tests|tests[^]*gitleaks/);
-    // Al dejar de enseñar la seguridad se borra lo suyo, y al dejar de enseñar workflows, todo.
-    await save(ada, following('ciudad-ada', { display: { ...ALL, securityDetails: false } }));
-    expect(await stored('ciudad-ada')).toContain('tests');
-    expect(await stored('ciudad-ada')).not.toContain('gitleaks');
-    await save(ada, following('ciudad-ada', { display: { ...ALL, branches: false } }));
-    expect(await stored('ciudad-ada')).not.toMatch(/ci\.job|tests/);
+    const start = async (display: object) => {
+      await save(ada, following('ciudad-ada', { project: { sources: [] } }));
+      await save(ada, following('ciudad-ada', { display: { ...ALL, ...display } }));
+    };
+    for (const off of [{ branches: false }, { securityDetails: false }]) {
+      await runInDurableObject(await stubOf('ciudad-ada'), (_, state) => {
+        state.storage.kv.delete('jobs-today');
+      });
+      await start(off);
+      expect(await jobs(), JSON.stringify(off)).toContain('ci.run');
+      expect(await stored('ciudad-ada')).not.toMatch(/ci\.job|gitleaks|tests/);
+      // Ni gastan el cupo de los que sí se cuentan.
+      await runInDurableObject(await stubOf('ciudad-ada'), (_, state) => {
+        expect(state.storage.kv.get('jobs-today')).toBeUndefined();
+      });
+      await start({});
+      expect(await jobs()).toMatch(/gitleaks[^]*tests|tests[^]*gitleaks/);
+      // Al apagar uno de los dos, se borran.
+      await save(ada, following('ciudad-ada', { display: { ...ALL, ...off } }));
+      expect(await stored('ciudad-ada')).not.toMatch(/ci\.job|gitleaks|tests/);
+    }
   });
 
   it('un build con muchísimos trabajos no gasta el cupo de los demás avisos', async () => {

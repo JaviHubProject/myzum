@@ -28,7 +28,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const DAILY = {
   events: 200,
-  jobs: 600,
+  jobs: 400,
   strangers: 40,
   saves: 200,
   cv: 20,

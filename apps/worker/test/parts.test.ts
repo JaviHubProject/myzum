@@ -37,6 +37,12 @@ describe('departamentos reales (ADR 0048)', () => {
       CI: 'build',
       CodeQL: 'scan',
       'OpenSSF Scorecard': 'scan',
+      ...{
+        govulncheck: 'scan',
+        trufflehog: 'scan',
+        'dependency-check': 'scan',
+        SonarCloud: 'scan',
+      },
       'Deploy to production': 'deploy',
       'E2E tests': 'test',
       'pages build and deployment': 'deploy',

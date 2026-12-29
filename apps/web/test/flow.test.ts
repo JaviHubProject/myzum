@@ -118,4 +118,15 @@ describe('el camino de cada cambio (ADR 0048)', () => {
     activity.receive(run({ sha: A, workflow: 'CI', stage: 'build', at: T + 5 }));
     expect(activity.health('myzum')).toBe('ok');
   });
+
+  it('muchos trabajos seguidos no se llevan a su workflow', () => {
+    const activity = watching(run({ sha: A, workflow: 'CI', status: 'in_progress' }));
+    for (let i = 1; i < 120; i++) {
+      const job = { job: `lote ${i}`, at: T + i };
+      activity.receive(run({ kind: 'ci.job', sha: A, workflow: 'CI', ...job }));
+    }
+    expect(activity.health('myzum')).toBe('running');
+    const [change] = changesOf(activity.log('myzum'));
+    expect(change?.steps[0]?.jobs?.length).toBe(40);
+  });
 });

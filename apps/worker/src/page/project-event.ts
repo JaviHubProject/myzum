@@ -41,8 +41,9 @@ const mayTell = (
   { kind, workflow, job }: Pick<MyzumEvent, 'kind' | 'workflow' | 'job'>,
   { display }: GithubSource,
 ) =>
-  // De un trabajo solo hay nombre que contar, así que va entero con el permiso de los workflows.
-  (kind !== 'ci.job' || display.branches) &&
+  // Los trabajos piden los dos permisos: si se viesen todos menos los de seguridad, el que falta diría
+  // por descarte que es el que ha fallado (ADR 0049).
+  (kind !== 'ci.job' || (display.branches && display.securityDetails)) &&
   (display.securityDetails ||
     !(SECURITY_EVENT_KINDS.has(kind) || stageOf(kind, workflow, job) === 'scan'));
 

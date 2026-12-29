@@ -26,7 +26,7 @@ type Listener = (projectId: string, signal: OfficeSignal | null) => void;
 
 /** Copia de `CREW_QUIET_MS` (`@myzum/shared`), que no se importa para no traerse zod. */
 export const CREW_QUIET_MS = 10 * 60 * 1000;
-const KEEP = 80;
+const KEEP = 40;
 const EVERY_MS = 500;
 
 /** Un evento inventado, como lo vería el modo completo: solo el tipo y el estado. */
@@ -190,7 +190,10 @@ export class Activity {
     // Al entrar llegan varios de golpe, y no siempre en orden.
     const entry: Entry = { category, outcome, at, ...told };
     const next = [entry, ...log].sort((a, b) => b.at - a.at);
-    this.#log.set(projectId, next.slice(0, KEEP));
+    // Cada cual con su sitio: muchos trabajos seguidos no se llevan el aviso de su workflow.
+    const left = { jobs: KEEP, rest: KEEP };
+    const kept = next.filter((e) => left[e.job ? 'jobs' : 'rest']-- > 0);
+    this.#log.set(projectId, kept);
     const open = this.#open.get(projectId) ?? new Map<string, SignalCategory>();
     const name = told.workflow;
     // Cómo está el proyecto lo dice el workflow entero: que un trabajo falle puede estar previsto.

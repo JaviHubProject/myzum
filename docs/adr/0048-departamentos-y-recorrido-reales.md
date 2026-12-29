@@ -20,7 +20,7 @@ workflows contaban como «un build» y movían a los mismos personajes.
 4. **Quien entra ve también los pasos de los últimos cambios:** hasta 12 avisos por proyecto, en vez de solo el último.
 5. **Los departamentos se proponen a partir del repo.** De uno público, por el nombre de sus carpetas principales. De uno
    privado no se pide nada: siguen saliendo de sus lenguajes (ADR 0042). Si uno público pasa a privado, sus salas
-   vuelven al nombre de su tipo.
+   vuelven al nombre de su tipo cuando su dueño trae de nuevo sus datos.
 6. **Seis tipos de sala más:** pruebas, infraestructura, móvil, diseño, documentación e IA.
 7. **Una oficina ya tocada no se cambia sola:** se ofrece un botón, dice qué salas pondría y se puede deshacer.
 
