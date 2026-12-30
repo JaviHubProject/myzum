@@ -200,6 +200,7 @@ export interface EditStrings {
     dropRoom: string;
     furnish: string;
     addRoom: string;
+    ai: string;
     roomKind: string;
     kinds: Record<RoomKind, string>;
     lastRoom: string;
@@ -613,6 +614,7 @@ const es: EditStrings = {
     dropRoom: 'Quitar sala',
     furnish: 'Colocar los muebles',
     addRoom: 'Añadir sala',
+    ai: 'Que la monte mi IA',
     roomKind: 'Tipo',
     kinds: {
       frontend: 'Interfaz',
@@ -1076,6 +1078,7 @@ const en: EditStrings = {
     dropRoom: 'Remove room',
     furnish: 'Arrange the furniture',
     addRoom: 'Add room',
+    ai: 'Let my AI set it up',
     roomKind: 'Type',
     kinds: {
       frontend: 'Frontend',

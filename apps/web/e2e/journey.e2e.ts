@@ -473,12 +473,36 @@ describe('una persona nueva', () => {
     expect(await mia.getByLabel('Qué es').first().inputValue()).toBe('Ordena un taller.');
     expect(await mia.getByLabel('Tecnologías').inputValue()).toBe('TypeScript, CSS');
     await mia.getByLabel('Nombre', { exact: true }).fill('Taller');
+    // Su IA propone la oficina: se pega lo que conteste y queda montada (ADR 0051).
+    await mia.click('.tabs >> text=Oficina');
+    await mia.click('.edit-panel button >> text=Que la monte mi IA');
+    await mia.click('text=Ver el mensaje');
+    expect(await text(mia, '.ask pre')).toContain('El repositorio es privado');
+    const answer = {
+      rooms: [
+        { kind: 'backend', es: 'Banco de trabajo', en: 'Workbench' },
+        { kind: 'testing', es: 'Control de calidad' },
+      ],
+      team: [{ id: 'jefe', name: 'Maestra', room: 'Banco de trabajo' }],
+    };
+    await mia.screenshot({ path: '/tmp/ai.png' });
+    await mia
+      .getByLabel('2. Pega aquí su respuesta')
+      .fill(`Aquí tienes:\n\`\`\`json\n${JSON.stringify(answer)}\n\`\`\``);
+    await mia.waitForSelector('.edit-status >> text=Hecho: 2 salas y un agente');
+    await mia.waitForSelector('.edit-panel summary >> text=Control de calidad');
+    await mia.waitForTimeout(1500);
+    await mia.screenshot({ path: '/tmp/ai2.png' });
     await mia.click('.edit-panel .back');
     await mia.click('.tabs >> text=Ciudad');
     await mia.getByLabel('Dirección', { exact: true }).fill('ciudad-mia');
     await saved(mia);
     const seen = await (await fetch(`${ORIGIN}/api/p/ciudad-mia`)).text();
     expect(seen).toContain('Ordena un taller.');
+    expect(seen).toContain('Workbench');
+    expect(seen).toContain('Maestra');
+    // Con quién se corresponde solo lo sabe su dueña (ADR 0045).
+    expect(seen).not.toContain('jefe');
     expect(seen).not.toContain('secreto');
   });
 

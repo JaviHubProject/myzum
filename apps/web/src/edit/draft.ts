@@ -341,7 +341,8 @@ export function own(project: Project): { rooms: Room[]; agents: Agent[] } {
   return { rooms: project.rooms, agents: project.agents };
 }
 
-const ROLE_OF: Record<RoomKind, AgentRole> = {
+/** El papel de quien trabaja en cada sala. */
+export const ROLE_OF: Record<RoomKind, AgentRole> = {
   frontend: 'frontend',
   backend: 'backend',
   database: 'data',

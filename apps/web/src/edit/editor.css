@@ -669,6 +669,19 @@
   background: #00000040;
 }
 
+.ask pre {
+  max-height: 16rem;
+  margin: 0.6rem 0 0;
+  padding: 0.8rem;
+  overflow: auto;
+  border-radius: 0.6rem;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+  background: #00000040;
+}
+
 .guests {
   display: grid;
   gap: 0.5rem;

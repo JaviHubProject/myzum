@@ -115,12 +115,16 @@ describe('web compilada', () => {
     const catalogue = later.filter((f) => f.name.includes('/furnish-'));
     expect(catalogue).toHaveLength(1);
     expect(weight(catalogue)).toBeLessThan(10_000);
+    // La pantalla de tu IA, solo al abrirla (ADR 0051).
+    const helping = later.filter((f) => f.name.includes('/ai-'));
+    expect(helping).toHaveLength(1);
+    expect(weight(helping)).toBeLessThan(6_000);
     // El validador solo lo pide el editor: ningún otro trozo lo nombra.
     const checking = later.filter((f) => /^assets\/app\/src-[\w-]+\.js$/.test(f.name));
     expect(checking).toHaveLength(1);
     expect(weight(checking)).toBeLessThan(32_000);
     const visiting = later.filter(
-      (f) => ![...editing, ...catalogue, ...checking].includes(f) && !isPdf(f.name),
+      (f) => ![...editing, ...catalogue, ...helping, ...checking].includes(f) && !isPdf(f.name),
     );
     for (const f of visiting) expect(f.bytes.toString(), f.name).not.toContain('/src-');
     expect(weight(visiting)).toBeLessThan(220_000);
