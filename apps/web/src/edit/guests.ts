@@ -108,6 +108,21 @@ export function guestsPanel(d: Desk): HTMLElement[] {
 const ROUTE = ['branches', 'commitMessages', 'authors'] as const;
 const DISPLAY = ['branches', 'commitMessages', 'authors', 'securityDetails'] as const;
 
+/** El permiso para enseñar el edificio de un repo privado, si lo es. */
+export function optIn(d: Desk, p: Project): HTMLElement[] {
+  const source = p.sources.find((s) => s.connector === 'github');
+  if (source?.repoVisibility !== 'private') return [];
+  const g = d.s.github;
+  return [
+    checkField(d.form, {
+      label: g.optIn,
+      hint: g.optInHint,
+      value: source.privateOptIn,
+      onPick: (v) => d.change(`${p.id}.optIn`, () => (source.privateOptIn = v)),
+    }),
+  ];
+}
+
 /** De qué repo cuenta las cosas un edificio y qué se deja ver de él. */
 export function githubPanel(d: Desk, p: Project, path: string): HTMLElement[] {
   const { form, repos } = d;
@@ -191,14 +206,7 @@ export function githubPanel(d: Desk, p: Project, path: string): HTMLElement[] {
     more,
     ...(source
       ? [
-          source.repoVisibility === 'private'
-            ? checkField(form, {
-                label: g.optIn,
-                hint: g.optInHint,
-                value: source.privateOptIn,
-                onPick: (v) => d.change(`${p.id}.optIn`, () => (source.privateOptIn = v)),
-              })
-            : null,
+          ...optIn(d, p),
           h('h3', {}, g.shows),
           h('p', { class: 'hint' }, g.showsHint),
           ...(ROUTE.every((key) => source.display[key])

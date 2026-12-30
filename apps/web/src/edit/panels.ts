@@ -47,7 +47,7 @@ import {
   twice,
 } from './fields.ts';
 import type { Form } from './fields.ts';
-import { githubPanel, guestsPanel } from './guests.ts';
+import { githubPanel, guestsPanel, optIn } from './guests.ts';
 import type { Guests } from './guests.ts';
 import type * as Furnishing from './furnish.ts';
 import { crewPanel } from './crew.ts';
@@ -843,6 +843,7 @@ function facts(d: Desk, p: Project, path: string, title: HTMLElement): HTMLEleme
       value: p.visibility === 'public',
       onPick: (v) => d.change(`${p.id}.visibility`, () => (p.visibility = v ? 'public' : 'hidden')),
     }),
+    ...optIn(d, p),
     h('h3', {}, f.links),
     ...linkFields(d, PROJECT_KINDS, `${path}.links`, p.links, (v) => put(p, 'links', v)),
     twice(f.drop, f.sure(p.name), () => {

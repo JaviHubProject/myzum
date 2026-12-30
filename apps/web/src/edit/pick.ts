@@ -1,4 +1,4 @@
-import type { RepoCard } from '@myzum/shared';
+import type { OwnedRepo, RepoCard } from '@myzum/shared';
 import { h, outside } from '../dom.ts';
 import { housed } from './draft.ts';
 import { button } from './fields.ts';
@@ -11,6 +11,8 @@ export interface Picker {
   readonly chosen: Set<number>;
   load: () => void;
   build: (cards: readonly RepoCard[]) => void;
+  /** Uno privado, de los que ya están conectados. */
+  add: (repo: OwnedRepo) => void;
   /** Un proyecto que no está en GitHub. */
   blank: () => void;
 }
@@ -18,7 +20,11 @@ export interface Picker {
 export function pickPanel(d: Desk, picker: Picker, room: number): HTMLElement[] {
   const s = d.s.pick;
   const { cards, chosen } = picker;
-  const blank = [h('p', { class: 'hint' }, s.blankHint), button(s.blank, () => picker.blank())];
+  const blank = [
+    ...others(d, picker),
+    h('h3', {}, s.blankHint),
+    button(s.blank, () => picker.blank()),
+  ];
   if (cards === null) return [h('p', { role: 'status' }, s.loading), ...blank];
   if (cards === 'failed') {
     return [
@@ -68,6 +74,46 @@ export function pickPanel(d: Desk, picker: Picker, room: number): HTMLElement[] 
     h('ul', { class: 'repos', role: 'list' }, ...rows),
     go,
     ...blank,
+  ];
+}
+
+/**
+ * Los conectados que no salen en la lista de públicos: los privados y los que GitHub se haya dejado. Y
+ * dónde se añade el que tampoco salga aquí (ADR 0050).
+ */
+function others(d: Desk, picker: Picker): HTMLElement[] {
+  const { repos } = d;
+  const s = d.s.pick;
+  if (!repos) return [];
+  const known = housed(d.draft);
+  const { cards } = picker;
+  // Mientras llega la lista de públicos no se sabe cuáles faltan en ella.
+  const missing = (id: number) =>
+    cards === 'failed' || (cards !== null && !cards.some((c) => c.id === id));
+  const left = repos.repos.filter((r) => !known.has(r.id) && (r.private || missing(r.id)));
+  if (!left.length && !repos.install) return [];
+  const rows = left.map((r) => {
+    const go = button(s.add, () => (r.private ? picker.add(r) : picker.build([r])));
+    go.setAttribute('aria-label', s.addThis(r.name));
+    const about = [r.private ? d.s.github.isPrivate : '', r.facts?.about].filter(Boolean);
+    return h(
+      'li',
+      {},
+      h('span', {}, h('strong', {}, r.name), h('small', {}, about.join(' · '))),
+      go,
+    );
+  });
+  return [
+    h('h3', {}, s.others),
+    ...(left.length
+      ? [
+          h('p', { class: 'hint' }, s.othersHint),
+          h('ul', { class: 'others', role: 'list' }, ...rows),
+        ]
+      : []),
+    ...(repos.install
+      ? [h('p', { class: 'hint' }, s.missing), outside(repos.install, s.missingGo)]
+      : []),
   ];
 }
 

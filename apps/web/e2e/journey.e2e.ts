@@ -460,13 +460,16 @@ describe('una persona nueva', () => {
   it('asocia un repo privado y el edificio se rellena, sin decir cómo se llama', async () => {
     const mia = await signIn(55, 'mia');
     await mia.click('text=Crear mi ciudad');
-    await mia.click('text=Empezar uno vacío');
-    await mia.click('.tabs >> text=GitHub');
-    const repo = mia.getByLabel('Repositorio', { exact: true });
-    await repo.selectOption({ label: 'taller-secreto · privado' });
-    await mia.waitForSelector('.edit-status >> text=Este repositorio es privado');
+    // Sale al elegir, aunque no esté entre los públicos; y dónde se marca el que no salga (ADR 0050).
+    await mia.waitForSelector('.repos >> text=brujula');
+    expect(await text(mia, '.others')).toMatch(/^taller-secreto\s+privado · Ordena un taller/);
+    expect(await mia.getByText('Elegir repositorios en GitHub').getAttribute('href')).toBe(
+      'https://github.com/apps/myzum-e2e/installations/new',
+    );
+    await mia.click('.others button');
+    await mia.waitForSelector('.edit-status >> text=Ponle el nombre');
+    expect(await mia.getByLabel('Nombre', { exact: true }).inputValue()).toBe('Proyecto nuevo');
     await mia.click('text=Enseñar este edificio');
-    await mia.click('.tabs >> text=Datos');
     expect(await mia.getByLabel('Qué es').first().inputValue()).toBe('Ordena un taller.');
     expect(await mia.getByLabel('Tecnologías').inputValue()).toBe('TypeScript, CSS');
     await mia.getByLabel('Nombre', { exact: true }).fill('Taller');

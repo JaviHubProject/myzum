@@ -1,5 +1,13 @@
 import './editor.css';
-import type { CrewKey, Invite, Locale, NewInvite, RepoCard, RepoDetails } from '@myzum/shared';
+import type {
+  CrewKey,
+  Invite,
+  Locale,
+  NewInvite,
+  OwnedRepo,
+  RepoCard,
+  RepoDetails,
+} from '@myzum/shared';
 import type { User } from '../account.ts';
 import { BRAND } from '../brand.ts';
 import type { LiveView } from '../cards-view.ts';
@@ -30,9 +38,11 @@ import type { CvInfo, Issue, Loaded, Made, Offer, Repos } from './api.ts';
 import type { CrewDesk } from './crew.ts';
 import {
   arrange,
+  bringPrivate,
   bringRepo,
   furnish,
   History,
+  halfRead,
   isBare,
   newProject,
   previewOf,
@@ -264,7 +274,9 @@ export function editorView(o: EditorOptions): LiveView {
     unread,
     guests: o.local ? null : guests(),
     crew: o.local ? null : crew(),
-    picker: o.local ? null : { cards, chosen, load: () => void look(), build, blank: blankProject },
+    picker: o.local
+      ? null
+      : { cards, chosen, load: () => void look(), build, add: addPrivate, blank: blankProject },
     works,
     change: (key, how) => {
       history.keep(draft, key, Date.now());
@@ -399,6 +411,15 @@ export function editorView(o: EditorOptions): LiveView {
     go({ at: 'project', id: p.id, tab: 'facts' });
   }
 
+  /** De uno privado ya se sabe todo lo que se puede saber: falta el nombre, que lo pone su dueño. */
+  function addPrivate(repo: OwnedRepo): void {
+    history.keep(draft, '', 0);
+    const p = bringPrivate(draft, repo, s.buildings.fresh);
+    touched();
+    go({ at: 'project', id: p.id, tab: 'facts' });
+    say(s.pick.added);
+  }
+
   /** Los edificios se levantan mientras llega lo que hay que poner en cada uno. */
   function build(list: readonly RepoCard[]): void {
     history.keep(draft, '', 0);
@@ -463,9 +484,8 @@ export function editorView(o: EditorOptions): LiveView {
   /** Los edificios que se quedaron a medio leer la última vez. */
   function resume(): void {
     const halves = draft.projects.flatMap((p) => {
-      const source = p.sources.find((x) => x.connector === 'github');
-      const half = source && isBare(p, source.repoId) && !p.links;
-      return half ? [{ id: p.id, card: { id: source.repoId, name: p.name } }] : [];
+      const card = halfRead(p);
+      return card ? [{ id: p.id, card }] : [];
     });
     for (const { id } of halves) works.set(id, READING);
     halves.forEach(({ card, id }, i) => void raise(card, id, i * 500));
