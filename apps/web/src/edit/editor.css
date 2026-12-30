@@ -283,6 +283,35 @@
   color: var(--panel-mute);
 }
 
+.others {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.others li {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.2rem;
+  border-top: 1px solid #ffffff24;
+}
+
+.others span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.others small {
+  color: var(--panel-mute);
+}
+
+.others button {
+  flex: none;
+}
+
 .edit-panel .build {
   color: var(--on-accent);
   background: var(--accent);

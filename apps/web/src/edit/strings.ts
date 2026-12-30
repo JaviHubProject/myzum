@@ -61,6 +61,13 @@ export interface EditStrings {
     all: string;
     go: (n: number) => string;
     tooMany: (room: number) => string;
+    others: string;
+    othersHint: string;
+    add: string;
+    addThis: (name: string) => string;
+    added: string;
+    missing: string;
+    missingGo: string;
     blank: string;
     blankHint: string;
     empty: string;
@@ -374,6 +381,15 @@ const es: EditStrings = {
     all: 'Todos tus repositorios públicos ya tienen edificio.',
     go: (n) => (n ? `Construir ${n === 1 ? 'un edificio' : `${n} edificios`}` : 'Marca alguno'),
     tooMany: (room) => `Como mucho, ${room} a la vez`,
+    others: 'Privados y otros conectados',
+    othersHint:
+      'Solo tú ves esta lista. El edificio no lleva el nombre del repositorio ni sale en tu ciudad hasta que tú quieras.',
+    add: 'Añadir',
+    addThis: (name) => `Añadir ${name}`,
+    added:
+      'Añadido. Ponle el nombre que quieras enseñar y revisa el resto. Para que se vea, marca aquí mismo que quieres enseñarlo.',
+    missing: '¿No sale el que buscas? Márcalo en GitHub, también si es privado, y aparecerá aquí.',
+    missingGo: 'Elegir repositorios en GitHub',
     blank: 'Empezar uno vacío',
     blankHint: '¿Tu proyecto no está en GitHub?',
     empty: 'Añade al menos un proyecto antes de guardar.',
@@ -824,6 +840,16 @@ const en: EditStrings = {
     all: 'All your public repositories already have a building.',
     go: (n) => (n ? `Build ${n === 1 ? 'one building' : `${n} buildings`}` : 'Tick at least one'),
     tooMany: (room) => `At most ${room} at a time`,
+    others: 'Private and other connected ones',
+    othersHint:
+      'Only you see this list. The building does not carry the repository name, nor show in your city until you want it to.',
+    add: 'Add',
+    addThis: (name) => `Add ${name}`,
+    added:
+      'Added. Give it the name you want to show and check the rest. To make it visible, tick below that you want to show it.',
+    missing:
+      'Is the one you want missing? Tick it on GitHub, private ones too, and it will show up here.',
+    missingGo: 'Choose repositories on GitHub',
     blank: 'Start an empty one',
     blankHint: 'Is your project not on GitHub?',
     empty: 'Add at least one project before saving.',

@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { CREW_QUIET_MS } from '../src/activity.ts';
 import {
   arrange,
+  bringPrivate,
   bringRepo,
   dropRoom,
   freshId,
+  halfRead,
   heldBack,
   hireCrew,
   detach,
@@ -169,6 +171,21 @@ describe('borrador', () => {
     fill(open, { ...hidden, private: false }, 'Proyecto nuevo');
     expect(open.name).toBe('secreto');
     expect(fill(open, { id: 8, name: 'x', private: false }, 'Proyecto nuevo')).toBe(false);
+  });
+
+  it('el de un repo privado no lleva su nombre, no sale sin permiso y no se da por perdido (ADR 0050)', () => {
+    const draft = demo();
+    const p = bringPrivate(draft, { id: 9, name: 'secreto', private: true }, 'Proyecto nuevo');
+    expect(JSON.stringify(p)).not.toContain('secreto');
+    expect(heldBack(p)).toBe(true);
+    expect([...housed(draft)]).toContain(9);
+    expect(valid(draft)).toEqual([]);
+    // Sin descripción parece a medio leer, pero no hay nada público que leer: antes se borraba.
+    expect(halfRead(p)).toBeNull();
+    const open = bringRepo(draft, { id: 10, name: 'abierto' });
+    expect(halfRead(open)).toEqual({ id: 10, name: 'abierto' });
+    open.links = [];
+    expect(halfRead(open)).toBeNull();
   });
 
   it('un campo vacío se quita, no se guarda vacío', () => {

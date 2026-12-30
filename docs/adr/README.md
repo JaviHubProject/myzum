@@ -50,3 +50,4 @@ sustituidas por la nueva.
 | [0047](0047-catalogo-grande-de-muebles.md)                       | Catálogo grande de muebles y personajes                                                 |
 | [0048](0048-departamentos-y-recorrido-reales.md)                 | Departamentos y recorrido reales de cada proyecto                                       |
 | [0049](0049-trabajos-de-cada-workflow.md)                        | Los trabajos dentro de cada workflow                                                    |
+| [0050](0050-anadir-repos-privados.md)                            | Añadir un proyecto privado desde la lista                                               |

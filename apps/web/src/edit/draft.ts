@@ -7,6 +7,7 @@ import type {
   PublicPage,
   PublicProject,
   OwnedRepo,
+  RepoCard,
   RepoFacts,
   RepoSheet,
   RoomKind,
@@ -114,10 +115,33 @@ export function bringRepo(draft: Draft, repo: Pick<RepoFacts, 'id' | 'name'>): P
   return project;
 }
 
+/**
+ * Un edificio para un repo privado (ADR 0050). No lleva su nombre, que no se enseña, y no sale hasta que su
+ * dueño lo permita.
+ */
+export function bringPrivate(draft: Draft, repo: OwnedRepo, fresh: string): Project {
+  const project = newProject(draft, fresh);
+  project.sources = [sourceFor(repo)];
+  fill(project, repo, fresh);
+  return project;
+}
+
 /** Si sigue siendo el edificio de ese repo y nadie le ha puesto nada. */
 export const isBare = (project: Project, repoId: number): boolean =>
   project.summary.es === project.name &&
   project.sources.some((s) => s.connector === 'github' && s.repoId === repoId);
+
+/**
+ * Se quedó a medio leer: hay que volver a pedirlo. Uno privado nunca: no tiene nada público que leer, y se
+ * daría por desaparecido y se quitaría de la ciudad.
+ */
+export function halfRead(project: Project): RepoCard | null {
+  const source = project.sources.find((x) => x.connector === 'github');
+  if (source?.repoVisibility !== 'public' || !isBare(project, source.repoId) || project.links) {
+    return null;
+  }
+  return { id: source.repoId, name: project.name };
+}
 
 /** Lo que cuenta GitHub de él, sin pisar lo que su dueño haya escrito. `fresh`, el nombre de serie. */
 export function furnish(project: Project, d: RepoSheet, fresh = project.name): void {
