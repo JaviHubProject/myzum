@@ -9,7 +9,6 @@ import {
   freshId,
   halfRead,
   heldBack,
-  hireCrew,
   detach,
   fill,
   sourceFor,
@@ -42,24 +41,6 @@ it('un agente callado se olvida a la vez aquí y en el servidor', () => {
 });
 
 describe('borrador', () => {
-  it('pone al equipo de agentes en la oficina, sin repetir puesto ni pasar del tope', () => {
-    const { names } = EDIT.es.crew;
-    const posts = ['desarrollador', 'jefe', 'qa', 'revisor-seguridad'];
-    for (const crowd of [0, 3, 30]) {
-      const draft = demo();
-      const [project] = draft.projects;
-      own(project!);
-      for (let i = 0; i < crowd && project!.agents!.length < 12; i++)
-        newAgent(project!, `Extra ${i}`);
-      hireCrew(project!, names);
-      hireCrew(project!, names);
-      const hired = project!.agents!.flatMap((a) => a.crew ?? []).sort();
-      expect(hired, String(crowd)).toEqual(posts);
-      expect(project!.agents!.length).toBeLessThanOrEqual(12);
-      expect(valid(draft)).toEqual([]);
-    }
-  });
-
   it('la primera ciudad se puede guardar tal cual, sea cual sea el nombre de usuario', () => {
     for (const login of [
       'ada-demo',

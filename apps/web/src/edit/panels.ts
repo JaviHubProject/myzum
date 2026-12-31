@@ -51,8 +51,7 @@ import { githubPanel, guestsPanel, optIn } from './guests.ts';
 import type { Guests } from './guests.ts';
 import type * as Furnishing from './furnish.ts';
 import type * as Helping from './ai.ts';
-import { crewPanel } from './crew.ts';
-import type { CrewDesk } from './crew.ts';
+import type { CrewDesk } from './ai.ts';
 import { connectNote, pickPanel } from './pick.ts';
 import type { Picker } from './pick.ts';
 import { EDIT } from './strings.ts';
@@ -807,12 +806,23 @@ function people(
     ],
     (r) => r.id === current?.room,
   );
+  const team = (d.crew?.keys ?? []).filter((k) => k.projectId === p.id);
   return [
     showsField(d, p),
     h('p', { class: 'hint' }, t.hint),
     current ? person(d, p, current, `${path}.agents.${at}`, card) : null,
+    h('h3', {}, t.ai),
+    h(
+      'p',
+      { class: 'hint' },
+      team.length ? t.aiNow([...new Set(team.map((k) => k.ai))].length) : t.aiHint,
+    ),
+    button(
+      team.length ? t.aiSee : t.aiConnect,
+      () => d.go({ at: 'project', id: p.id, tab: 'people', ai: true }),
+      'main build',
+    ),
     h('h3', {}, t.rooms(rooms.length, MOST.rooms)),
-    button(t.ai, () => d.go({ at: 'project', id: p.id, tab: 'people', ai: true }), 'main build'),
     ...list,
     rooms.length < MOST.rooms
       ? button(t.addRoom, () =>
@@ -823,7 +833,6 @@ function people(
           }),
         )
       : null,
-    ...crewPanel(d, p),
   ].filter((x) => x !== null);
 }
 

@@ -1,4 +1,4 @@
-import { MAX_BEAT_BYTES } from '@myzum/shared';
+import { MAX_BEAT_BYTES, MAX_PLAN_BYTES } from '@myzum/shared';
 import type { PublicPage } from '@myzum/shared';
 import { addAuthRoutes } from './auth/routes.ts';
 import { createBase, notFound, PUBLIC_PAGE_CACHE, shell } from './base.ts';
@@ -6,7 +6,7 @@ import type { BaseEnv } from './base.ts';
 import { addNeighbourRoutes } from './neighbours/routes.ts';
 import { limited } from './security/limits.ts';
 import type { LimitEnv } from './security/limits.ts';
-import { addCrewRoutes, CREW_PATH } from './crew/routes.ts';
+import { addCrewRoutes, CREW_PATH, LINK_PATH, PLAN_PATH } from './crew/routes.ts';
 import { pageIdBySlug } from './db/index.ts';
 import { addGithubRoutes, MAX_WEBHOOK_BYTES, WEBHOOK_PATH } from './github/routes.ts';
 import { addLiveRoutes } from './live/routes.ts';
@@ -49,6 +49,8 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
     [WEBHOOK_PATH]: MAX_WEBHOOK_BYTES,
     [CV_PATH]: MAX_CV_BYTES,
     [CREW_PATH]: MAX_BEAT_BYTES,
+    [LINK_PATH]: MAX_BEAT_BYTES,
+    [PLAN_PATH]: MAX_PLAN_BYTES,
   });
 
   // Antes que ninguna ruta. Los avisos de GitHub no: vienen firmados y todos de las mismas direcciones.
@@ -58,6 +60,7 @@ export function createApp(send: typeof fetch = (input, init) => fetch(input, ini
     limited('LIMIT_WRITE'),
   );
   app.on('GET', '/auth/*', limited('LIMIT_WRITE'));
+  app.post(LINK_PATH, limited('LIMIT_WRITE'));
   app.post('/api/p/:slug/report', limited('LIMIT_RARE'));
   for (const path of ['/api/*', '/cv/*']) app.use(path, limited('LIMIT_READ'));
 

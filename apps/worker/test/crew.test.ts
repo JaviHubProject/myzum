@@ -1,7 +1,7 @@
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { crewMember, MAX_CREW_KEYS } from '@myzum/shared';
-import type { CrewKey, LiveState } from '@myzum/shared';
+import type { CrewKey, LiveState, WaitingPlan } from '@myzum/shared';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomToken, sha256Hex } from '../src/auth/tokens.ts';
 import { pageIdBySlug } from '../src/db/index.ts';
@@ -33,12 +33,23 @@ const save = async (b: Browser, config: unknown, revision: number) =>
       body: JSON.stringify(config),
     })
   ).status;
-const connect = async (b: Browser, key: string, projectId = 'tienda') =>
-  b.go('/api/my/crew', {
+const ask = async (b: Browser, projectId = 'tienda', ai = 'codex') => {
+  const res = await b.go('/api/my/crew/codes', {
     method: 'POST',
     headers: await ours(b),
-    body: JSON.stringify({ projectId, hash: await sha256Hex(key) }),
+    body: JSON.stringify({ projectId, ai }),
   });
+  expect(res.status).toBe(201);
+  return ((await res.json()) as { code: string }).code;
+};
+const link = (code: string, hash: string, vars: object = {}) =>
+  new Browser(vars).go('/api/equipo/enlazar', {
+    method: 'POST',
+    body: JSON.stringify({ code, hash }),
+  });
+/** Lo que hace el script en el equipo de quien trabaja: gasta el código con la huella de su llave. */
+const connect = async (b: Browser, key: string, projectId = 'tienda') =>
+  link(await ask(b, projectId), await sha256Hex(key));
 const beat = (over: object = {}) => ({
   page: 'ciudad-ada',
   post: 'desarrollador',
@@ -186,7 +197,8 @@ describe('el equipo de agentes en directo (ADR 0045)', () => {
     // La misma huella no se puede registrar en otra página.
     expect((await connect(bea, key)).status).toBe(409);
     const extra = randomToken();
-    const { key: made } = (await (await connect(ada, extra)).json()) as { key: CrewKey };
+    expect((await connect(ada, extra)).status).toBe(201);
+    const made = (await keysOf(ada))[0]!;
     const drop = async (b: Browser) =>
       (await b.go(`/api/my/crew/${made.id}`, { method: 'DELETE', headers: await ours(b) })).status;
     expect(await drop(bea)).toBe(404);
@@ -198,8 +210,8 @@ describe('el equipo de agentes en directo (ADR 0045)', () => {
     }
     expect((await connect(ada, randomToken())).status).toBe(409);
     // Desde otra web, no; sin entrar, tampoco.
-    const body = JSON.stringify({ projectId: 'tienda', hash: 'a'.repeat(64) });
-    expect((await bea.go('/api/my/crew', { method: 'POST', body })).status).toBe(403);
+    const body = JSON.stringify({ projectId: 'tienda', ai: 'codex' });
+    expect((await bea.go('/api/my/crew/codes', { method: 'POST', body })).status).toBe(403);
     expect((await new Browser().go('/api/my/crew')).status).toBe(401);
   });
 
@@ -286,5 +298,136 @@ describe('el equipo de agentes en directo (ADR 0045)', () => {
     );
     expect((await look('ciudad-ada', full)).crew).toEqual([]);
     expect((await tell(key, beat())).status).toBe(409);
+  });
+});
+
+describe('conectar una IA y que proponga la oficina (ADR 0052)', () => {
+  const PLAN = {
+    about: { es: 'Una tienda.' },
+    rooms: [{ kind: 'backend', es: 'Almacén' }],
+    team: [{ id: 'jefe', name: 'Jefa', room: 'Almacén' }],
+  };
+  const crewOf = async (b: Browser) =>
+    (await (await b.go('/api/my/crew')).json()) as { keys: CrewKey[]; plans: WaitingPlan[] };
+  const propose = (key: string, body: unknown, vars: object = {}) =>
+    new Browser(vars).go('/api/equipo/oficina', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}` },
+      body: JSON.stringify(body),
+    });
+  let owner: Browser;
+  let team: string;
+  beforeAll(async () => {
+    owner = await person(42, 'bea');
+    const { keys } = await crewOf(owner);
+    const headers = await ours(owner);
+    for (const { id } of keys) await owner.go(`/api/my/crew/${id}`, { method: 'DELETE', headers });
+    team = randomToken();
+  });
+
+  it('un código vale una vez, para un edificio, y dice qué IA es', async () => {
+    const hash = await sha256Hex(team);
+    const old = await ask(owner);
+    const code = await ask(owner, 'tienda', 'gemini');
+    // El segundo sustituye al primero.
+    expect((await link(old, hash)).status).toBe(403);
+    const res = await link(code, hash);
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ page: 'ciudad-bea', ai: 'gemini' });
+    expect((await link(code, await sha256Hex(randomToken()))).status).toBe(403);
+    expect((await crewOf(owner)).keys).toMatchObject([{ projectId: 'tienda', ai: 'gemini' }]);
+    expect((await tell(team, beat({ page: 'ciudad-bea' }))).status).toBe(204);
+  });
+
+  it('en la base no está el código, y caducado, inventado o de quien ya no puede no vale', async () => {
+    const hash = await sha256Hex(randomToken());
+    const code = await ask(owner);
+    const kept = await env.DB.prepare('SELECT * FROM crew_codes').all();
+    expect(kept.results).toHaveLength(1);
+    expect(JSON.stringify(kept.results)).not.toContain(code);
+    for (const bad of [randomToken(), 'corto', '', await sha256Hex(code)]) {
+      expect((await link(bad, hash)).status, bad).toBe(403);
+    }
+    expect((await link(code, 'no es una huella')).status).toBe(403);
+    await env.DB.prepare('UPDATE crew_codes SET expires_at = ?').bind(Date.now()).run();
+    expect((await link(code, hash)).status).toBe(403);
+    expect((await link(await ask(owner), hash, { INVITED_GITHUB_IDS: '41' })).status).toBe(403);
+    expect((await crewOf(owner)).keys).toHaveLength(1);
+  });
+
+  it('dos a la vez con el mismo código: solo entra uno', async () => {
+    const code = await ask(owner);
+    const hashes = await Promise.all([1, 2, 3, 4].map(() => sha256Hex(randomToken())));
+    const all = await Promise.all(hashes.map((h) => link(code, h)));
+    expect(all.map((r) => r.status).sort()).toEqual([201, 403, 403, 403]);
+  });
+
+  it('su propuesta espera a su dueña, y a nadie más', async () => {
+    const body = { page: 'ciudad-bea', plan: { ...PLAN, extra: 'CANARY' } };
+    expect((await propose(team, body)).status).toBe(204);
+    const { plans } = await crewOf(owner);
+    expect(plans).toEqual([{ projectId: 'tienda', plan: PLAN }]);
+    expect((await crewOf(ada)).plans).toEqual([]);
+    // No cambia nada de lo publicado.
+    expect(await (await new Browser().go('/api/p/ciudad-bea')).text()).not.toContain('Almacén');
+    // Pedir otra se lleva la que había sin ver, y anular la llave, también.
+    await ask(owner);
+    expect((await crewOf(owner)).plans).toEqual([]);
+    const lent = randomToken();
+    await connect(owner, lent);
+    expect((await propose(lent, body)).status).toBe(204);
+    const [last] = (await crewOf(owner)).keys;
+    const headers = await ours(owner);
+    await owner.go(`/api/my/crew/${last!.id}`, { method: 'DELETE', headers });
+    expect((await crewOf(owner)).plans).toEqual([]);
+    expect((await propose(team, body)).status).toBe(204);
+    // La siguiente la sustituye.
+    const other = { rooms: [{ kind: 'docs', es: 'Guías' }] };
+    expect((await propose(team, { page: 'ciudad-bea', plan: other })).status).toBe(204);
+    expect((await crewOf(owner)).plans).toEqual([{ projectId: 'tienda', plan: other }]);
+    const drop = async (b: Browser) =>
+      b.go('/api/my/crew/plans/tienda', { method: 'DELETE', headers: await ours(b) });
+    await drop(ada);
+    expect((await crewOf(owner)).plans).toHaveLength(1);
+    await drop(owner);
+    expect((await crewOf(owner)).plans).toEqual([]);
+  });
+
+  it('dice dónde está el fallo, nunca lo que traía, y sin llave no se escucha', async () => {
+    const bad = {
+      rooms: [
+        { kind: 'CANARY', es: 'x' },
+        { kind: 'docs', es: 'CANARY'.repeat(9) },
+      ],
+    };
+    const res = await propose(team, { page: 'ciudad-bea', plan: bad });
+    expect(res.status).toBe(400);
+    const said = await res.text();
+    expect(JSON.parse(said)).toEqual({
+      error: 'invalid',
+      where: ['plan.rooms.0.kind', 'plan.rooms.1.es'],
+    });
+    expect(said).not.toContain('CANARY');
+    const good = { page: 'ciudad-bea', plan: PLAN };
+    const common = { rooms: [{ kind: 'kitchen', es: 'Comedor' }] };
+    expect((await propose(team, { page: 'ciudad-bea', plan: common })).status).toBe(400);
+    const busy = { LIMIT_RARE: { limit: () => Promise.resolve({ success: false }) } };
+    expect((await propose(team, good, busy)).status).toBe(429);
+    expect((await propose(randomToken(), good)).status).toBe(403);
+    expect((await propose(team, { ...good, page: 'ciudad-ada' })).status).toBe(403);
+    expect((await propose(team, good, { INVITED_GITHUB_IDS: '41' })).status).toBe(403);
+    expect((await propose(team, { ...good, more: 'x'.repeat(17_000) })).status).toBe(413);
+    expect((await crewOf(owner)).plans).toEqual([]);
+  });
+
+  it('quitar el edificio se lleva su código y su propuesta', async () => {
+    const gone = randomToken();
+    expect((await connect(owner, gone, 'otro')).status).toBe(201);
+    expect((await propose(gone, { page: 'ciudad-bea', plan: PLAN })).status).toBe(204);
+    const code = await ask(owner, 'otro');
+    expect(await save(owner, staffed('ciudad-bea'), 2)).toBe(200);
+    expect((await crewOf(owner)).plans).toEqual([]);
+    expect((await link(code, await sha256Hex(randomToken()))).status).toBe(403);
+    expect((await propose(gone, { page: 'ciudad-bea', plan: PLAN })).status).toBe(403);
   });
 });

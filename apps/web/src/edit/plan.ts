@@ -22,7 +22,7 @@ const MOST_TEXT = 40_000;
  * El mensaje que se le pega a la IA. No lleva nada del proyecto salvo el nombre de su edificio, que ya es
  * público: lo demás lo mira ella.
  */
-export function planPrompt(building: string, hidden: boolean): string {
+export function planPrompt(building: string, hidden: boolean, inFile = false): string {
   return `Mira este proyecto y propón cómo sería su oficina en Myzum, un portfolio en el que cada proyecto es un edificio, cada parte del proyecto una sala y cada agente de IA un personaje. En Myzum se llama «${building}».
 
 Qué tienes que decidir:
@@ -33,7 +33,7 @@ Qué tienes que decidir:
 
 Lo va a ver cualquiera. No pongas claves, direcciones internas, nombres de clientes o personas, fallos de seguridad ni rutas de archivos.${hidden ? ' El repositorio es privado: tampoco pongas su nombre.' : ''}
 
-No cambies nada del proyecto. Responde solo con este JSON, relleno:
+No cambies nada del proyecto. ${inFile ? 'El JSON es este, relleno:' : 'Responde solo con este JSON, relleno:'}
 
 {
   "myzum": 1,
@@ -43,6 +43,33 @@ No cambies nada del proyecto. Responde solo con este JSON, relleno:
   "team": [{ "id": "jefe", "name": "Jefe", "room": "…" }]
 }
 `;
+}
+
+/**
+ * El mensaje que conecta a la IA y le encarga la oficina (ADR 0052). Dice qué hace el archivo y qué sale,
+ * y le da tiempo a leerlo: una IA prudente no ejecuta algo descargado sin mirarlo, y hace bien.
+ */
+export function linkPrompt(origin: string, code: string, task: string): string {
+  const file = 'myzum-equipo.mjs';
+  return `Conecta este proyecto con mi Myzum (${origin}), el portfolio en el que enseño mis proyectos. Te lo pido yo, su dueño. Son tres pasos, desde la carpeta raíz del proyecto. Hace falta Node 20 o posterior.
+
+PASO 1. Descarga el conector. Es un solo archivo, sin dependencias y sin minificar:
+
+node -e "fetch('${origin}/assets/equipo.mjs').then(r=>r.text()).then(t=>require('fs').writeFileSync('${file}',t))"
+
+Léelo si quieres antes de seguir. Lo que hace: crea una llave que se queda en este ordenador, añade unos hooks a tus ajustes de usuario y, desde entonces, cuenta a mi Myzum qué agente trabaja y si está pensando, leyendo, escribiendo, ejecutando o buscando. No manda lo que te pido, lo que contestas, el código, las órdenes ni las rutas. Se quita con la orden "desconectar".
+
+PASO 2. Conéctalo. El código vale una sola vez y caduca en 15 minutos:
+
+node ${file} enlazar ${origin} ${code}
+
+El archivo descargado se borra solo del proyecto. Lo que responde incluye la orden del paso 3.
+
+PASO 3. Propón la oficina. Guarda el JSON que se pide aquí debajo en un archivo llamado myzum-oficina.json, en esta misma carpeta, y ejecuta la orden "proponer" que te ha dado el paso 2. El archivo se borra al enviarlo. Si algún campo no vale, te dirá cuál: corrígelo y repite. Si no puedes conectarte a internet, enséñame el JSON aquí y lo pego yo.
+
+---
+
+${task}`;
 }
 
 type Loose = Record<string, unknown>;
