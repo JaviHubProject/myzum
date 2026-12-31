@@ -1,5 +1,6 @@
 import { loadMe } from '../account.ts';
 import type {
+  CrewAi,
   CrewKey,
   CvSheet,
   Invite,
@@ -7,6 +8,7 @@ import type {
   OwnedRepo,
   RepoCard,
   RepoDetails,
+  WaitingPlan,
 } from '@myzum/shared';
 import type { User } from '../account.ts';
 import type { Draft } from './draft.ts';
@@ -235,30 +237,40 @@ export async function loadInvites(get: typeof fetch = fetch): Promise<Invite[] |
   }
 }
 
-/** Las llaves de los equipos de agentes (ADR 0045). */
-export async function loadCrewKeys(get: typeof fetch = fetch): Promise<CrewKey[] | null> {
+/** Los equipos de agentes conectados y lo que han propuesto (ADR 0045, 0052). */
+export interface Crew {
+  keys: CrewKey[];
+  plans: WaitingPlan[];
+}
+export async function loadCrew(get: typeof fetch = fetch): Promise<Crew | null> {
   try {
     const res = await get('/api/my/crew', { headers: { Accept: 'application/json' } });
-    return res.ok ? ((await res.json()) as { keys: CrewKey[] }).keys : null;
+    return res.ok ? ((await res.json()) as Crew) : null;
   } catch {
     return null;
   }
 }
 
-/** Da por buena una llave por su huella. Null si no se admite. */
-export async function addCrewKey(
+/** Un código para conectar la IA de un edificio. Vale una vez y quince minutos. */
+export async function newCrewCode(
   user: User,
-  what: { projectId: string; hash: string },
+  what: { projectId: string; ai: CrewAi },
   get: typeof fetch = fetch,
-): Promise<CrewKey | null> {
+): Promise<string | null> {
   try {
     const headers = { 'Content-Type': 'application/json' };
     const init = { method: 'POST', headers, body: JSON.stringify(what) };
-    const res = await send(user, '/api/my/crew', init, get);
-    return res.ok ? ((await res.json()) as { key: CrewKey }).key : null;
+    const res = await send(user, '/api/my/crew/codes', init, get);
+    return res.ok ? ((await res.json()) as { code: string }).code : null;
   } catch {
     return null;
   }
+}
+
+/** Su propuesta ya está en el borrador: no hace falta guardarla más. */
+export async function dropPlan(user: User, projectId: string, get = fetch): Promise<void> {
+  const init = { method: 'DELETE' };
+  await send(user, `/api/my/crew/plans/${projectId}`, init, get).catch(() => undefined);
 }
 
 export async function dropCrewKey(

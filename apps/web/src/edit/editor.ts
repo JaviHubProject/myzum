@@ -1,13 +1,5 @@
 import './editor.css';
-import type {
-  CrewKey,
-  Invite,
-  Locale,
-  NewInvite,
-  OwnedRepo,
-  RepoCard,
-  RepoDetails,
-} from '@myzum/shared';
+import type { Invite, Locale, NewInvite, OwnedRepo, RepoCard, RepoDetails } from '@myzum/shared';
 import type { User } from '../account.ts';
 import { BRAND } from '../brand.ts';
 import type { LiveView } from '../cards-view.ts';
@@ -17,16 +9,17 @@ import { DRAFT_KEY, dropDraft, keepDraft, keptDraft } from '../kept.ts';
 import { saveCode, savedCode } from '../live.ts';
 import { applyTheme, palette } from '../theme.ts';
 import {
-  addCrewKey,
   createInvite,
   deleteAccount,
   dropCrewKey,
-  loadCrewKeys,
+  dropPlan,
+  loadCrew,
   loadInvites,
   loadOffer,
   loadProject,
   loadProjects,
   loadRepos,
+  newCrewCode,
   publish,
   publishState,
   removeInvite,
@@ -34,8 +27,8 @@ import {
   sendCv,
   sendSheets,
 } from './api.ts';
-import type { CvInfo, Issue, Loaded, Made, Offer, Repos } from './api.ts';
-import type { CrewDesk } from './crew.ts';
+import type { Crew, CvInfo, Issue, Loaded, Made, Offer, Repos } from './api.ts';
+import type { CrewDesk } from './ai.ts';
 import {
   arrange,
   bringPrivate,
@@ -120,7 +113,7 @@ export function editorView(o: EditorOptions): LiveView {
   let repos: Repos | null = null;
   const unread = new Set<number>();
   let invites: Invite[] | null = null;
-  let crewKeys: CrewKey[] | null = null;
+  let team: Crew | null | undefined;
   let made: Made | null = null;
   const blank = (): NewInvite => ({ label: '', mode: 'full', days: 30 });
   let asking = blank();
@@ -301,18 +294,25 @@ export function editorView(o: EditorOptions): LiveView {
   });
 
   const crew = (): CrewDesk => ({
-    keys: crewKeys,
-    add: (projectId, hash) =>
-      void addCrewKey(o.user, { projectId, hash }).then((key) => {
-        if (!key) return say(s.crew.refused);
-        crewKeys = [key, ...(crewKeys ?? [])];
-        render();
-        say(s.crew.connected);
-      }),
+    keys: team?.keys ?? [],
+    plans: team?.plans ?? [],
+    failed: team === null,
+    code: (projectId, ai) => newCrewCode(o.user, { projectId, ai }),
+    look: async () => {
+      const now = await loadCrew();
+      // Un fallo suelto no borra lo que se sabía.
+      if (closed || !now || JSON.stringify(now) === JSON.stringify(team)) return;
+      team = now;
+      render();
+    },
+    took: (projectId) => {
+      if (team) team = { ...team, plans: team.plans.filter((x) => x.projectId !== projectId) };
+      void dropPlan(o.user, projectId);
+    },
     drop: (id) =>
       void dropCrewKey(o.user, id).then((done) => {
         if (!done) return say(s.crew.refused);
-        crewKeys = crewKeys?.filter((k) => k.id !== id) ?? null;
+        if (team) team = { ...team, keys: team.keys.filter((k) => k.id !== id) };
         render();
         say(s.crew.dropped);
       }),
@@ -376,7 +376,7 @@ export function editorView(o: EditorOptions): LiveView {
 
   /** Lo que no hace falta para empezar a editar. */
   async function loadRest(): Promise<void> {
-    [repos, invites, crewKeys] = await Promise.all([loadRepos(), loadInvites(), loadCrewKeys()]);
+    [repos, invites, team] = await Promise.all([loadRepos(), loadInvites(), loadCrew()]);
     if (closed) return;
     const waiting =
       (place.at === 'home' && (place.tab === 'guests' || place.tab === 'buildings')) ||

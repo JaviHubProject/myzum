@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { projectId } from './config/v1.ts';
 import { epochMs, localId, pageSlug, randomId } from './ids.ts';
+import { roomKind } from './presets.ts';
+import { inviteCode } from './invite.ts';
 import { safeText } from './text.ts';
 
 /**
@@ -53,8 +55,48 @@ export type CrewMember = z.infer<typeof crewMember>;
 /** Sin noticias en este rato, el agente deja de estar trabajando. */
 export const CREW_QUIET_MS = 10 * 60 * 1000;
 
+/** Las IA que saben contar qué hacen: todas pueden ejecutar una orden en cada paso (ADR 0052). */
+export const CREW_AIS = ['claude', 'codex', 'cursor', 'gemini', 'copilot'] as const;
+export const crewAi = z.enum(CREW_AIS);
+export type CrewAi = z.infer<typeof crewAi>;
+
 /** Una llave de equipo. Se crea donde trabaja y aquí solo llega su huella, el SHA-256. */
-export const newCrewKey = z.strictObject({ projectId, hash: z.string().regex(/^[0-9a-f]{64}$/) });
-export const MAX_CREW_KEYS = 20;
-export const crewKey = z.strictObject({ id: randomId, projectId, createdAt: epochMs });
+export const crewKey = z.strictObject({ id: randomId, projectId, ai: crewAi, createdAt: epochMs });
 export type CrewKey = z.infer<typeof crewKey>;
+export const MAX_CREW_KEYS = 20;
+
+/** Lo que pide su dueño para conectar un edificio: un código que vale una vez y un rato. */
+export const newCrewCode = z.strictObject({ projectId, ai: crewAi });
+export const CREW_CODE_MS = 15 * 60 * 1000;
+/** Lo que manda el equipo con ese código: la huella de la llave que acaba de crear. */
+export const crewLink = z.strictObject({
+  code: inviteCode,
+  hash: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+/** El comedor y la recepción ya están: no se proponen. */
+const workKind = roomKind.exclude(['kitchen', 'reception']);
+
+/**
+ * La oficina que propone la IA de un proyecto (ADR 0051, 0052). De lo que mande solo se guarda esto, y
+ * no se publica: espera a que su dueño lo vea en el editor.
+ */
+export const officePlan = z.object({
+  about: z.object({ es: safeText(400), en: safeText(400).optional() }).optional(),
+  stack: z.array(safeText(24)).max(8).optional(),
+  rooms: z
+    .array(z.object({ kind: workKind, es: safeText(40), en: safeText(40).optional() }))
+    .min(1)
+    .max(10),
+  team: z
+    .array(z.object({ id: safeText(80), name: safeText(30), room: safeText(40) }))
+    .max(12)
+    .optional(),
+});
+export type OfficePlan = z.infer<typeof officePlan>;
+export const newOfficePlan = z.strictObject({ page: pageSlug, plan: officePlan });
+export const MAX_PLAN_BYTES = 16_384;
+export interface WaitingPlan {
+  projectId: string;
+  plan: OfficePlan;
+}

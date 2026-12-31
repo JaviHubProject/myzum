@@ -1,4 +1,8 @@
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { execSync } from 'node:child_process';
+import { createHmac } from 'node:crypto';
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Page } from 'playwright-core';
 import { describe, expect, inject, it } from 'vitest';
 import { text, visit } from './browser.ts';
@@ -244,37 +248,55 @@ describe('una persona nueva', () => {
   });
 
   it('conecta a su equipo de agentes y se les ve trabajar, solo a quien tiene un código', async () => {
-    const key = randomBytes(32).toString('base64url');
-    const beat = (over: object) =>
-      fetch(`${ORIGIN}/api/equipo`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}` },
-        body: JSON.stringify({
-          ...{
-            page: 'ciudad-grace',
-            post: 'qa',
-            run: 'encargo-0001',
-            doing: 'running',
-            state: 'working',
-          },
-          ...over,
-        }),
-      }).then((r) => r.status);
+    const home = mkdtempSync(join(tmpdir(), 'myzum-ia-'));
+    const env = { PATH: process.env['PATH'], HOME: home, NODE_NO_WARNINGS: '1' };
+    /** Lo que haría la IA: ejecutar en la carpeta del proyecto lo que dice el mensaje. */
+    const sh = (order: string, input = '') =>
+      execSync(order, { cwd: home, env, input, encoding: 'utf8' });
     const grace = await signIn(51, 'grace');
     await grace.click('text=Editar mi ciudad');
     await grace.click('.buildings .open >> nth=0');
     await grace.click('.tabs >> text=Oficina');
-    await grace.click('text=Poner a mi equipo en la oficina');
+    await grace.click('.edit-panel button >> text=Conectar mi IA');
+    await grace.getByLabel('¿Con qué IA trabajas en este proyecto?').selectOption('codex');
+    await grace.click('.edit-panel button >> text=Copiar el mensaje para Codex');
+    await grace.waitForSelector('.ai-wait >> text=Esperando a que se conecte');
+    await grace.click('text=Ver el mensaje');
+    const orders = (await text(grace, '.ask pre')).match(/^node .+$/gm) ?? [];
+    expect(orders).toHaveLength(2);
+    const [download = '', connect = ''] = orders;
+    sh(download);
+    const said = sh(connect);
+    expect(said).toContain('Conectado: Codex');
+    await grace.waitForSelector('.ai-wait >> text=Conectada');
+    // El mismo mensaje no sirve otra vez.
+    sh(download);
+    expect(() => sh(connect)).toThrow();
+
+    const plan = {
+      rooms: [{ kind: 'testing', es: 'Banco de pruebas' }],
+      team: [{ id: 'jefe', name: 'Capitana', room: 'Banco de pruebas' }],
+    };
+    writeFileSync(join(home, 'myzum-oficina.json'), JSON.stringify(plan));
+    sh(/node .+ proponer .+/.exec(said)?.[0] ?? '');
+    // Se coloca sola en el borrador, y no se publica hasta guardar.
+    await grace.waitForSelector('.edit-status >> text=Hecho: una sala y un agente');
+    await grace.waitForSelector('.edit-panel summary >> text=Banco de pruebas');
+    expect(await (await fetch(`${ORIGIN}/api/p/ciudad-grace`)).text()).not.toContain('Capitana');
     await saved(grace);
-    await grace.getByLabel('Huella de tu equipo').fill('no es una huella');
-    await grace.click('.edit-panel >> text="Conectar"');
-    await grace.waitForSelector('.edit-status >> text=no es una huella');
-    const print = createHash('sha256').update(key).digest('hex');
-    await grace.getByLabel('Huella de tu equipo').fill(print);
-    expect(await beat({})).toBe(403);
-    await grace.click('.edit-panel >> text="Conectar"');
-    await grace.waitForSelector('.guests >> text=Equipo conectado');
-    expect(await beat({})).toBe(204);
+
+    // Desde aquí, lo que cuentan los hooks que ha dejado puestos.
+    const { hooks } = JSON.parse(readFileSync(join(home, '.codex/hooks.json'), 'utf8')) as {
+      hooks: Record<string, { hooks: { command: string }[] }[]>;
+    };
+    const does = (event: string, over: object = {}) =>
+      sh(
+        hooks[event]?.[0]?.hooks[0]?.command ?? '',
+        JSON.stringify({
+          ...{ hook_event_name: event, session_id: 'una', cwd: realpathSync(home), ...over },
+        }),
+      );
+    does('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'CANARY' } });
 
     // Al entrar ya se ve lo que está haciendo, y lo siguiente llega solo.
     await grace.click('.edit-panel .back');
@@ -284,14 +306,13 @@ describe('una persona nueva', () => {
     await grace.click('.enter');
     await grace.waitForSelector('.office.ready');
     await grace.waitForSelector('.crew-now >> text=Ejecutando y probando');
-    expect(await beat({ doing: 'writing', state: 'trouble' })).toBe(204);
-    await grace.waitForSelector('.crew-now .is-trouble >> text=Atascado');
-    await grace.waitForSelector('.tag.stuck >> text=Atascado');
-    expect(await beat({ state: 'done' })).toBe(204);
+    does('PermissionRequest');
+    await grace.waitForSelector('.crew-now >> text=Espera un permiso');
+    does('Stop');
     await grace.waitForSelector('.crew-now .is-done');
 
     // Quien no tiene código no se entera ni de que existe.
-    expect(await beat({ doing: 'writing' })).toBe(204);
+    does('UserPromptSubmit');
     const anyone = await visit(`${ORIGIN}/p/ciudad-grace`);
     await anyone.waitForSelector('.city.ready');
     await anyone.click('.enter');
@@ -475,7 +496,8 @@ describe('una persona nueva', () => {
     await mia.getByLabel('Nombre', { exact: true }).fill('Taller');
     // Su IA propone la oficina: se pega lo que conteste y queda montada (ADR 0051).
     await mia.click('.tabs >> text=Oficina');
-    await mia.click('.edit-panel button >> text=Que la monte mi IA');
+    await mia.click('.edit-panel button >> text=Conectar mi IA');
+    await mia.getByLabel('¿Con qué IA trabajas en este proyecto?').selectOption('other');
     await mia.click('text=Ver el mensaje');
     expect(await text(mia, '.ask pre')).toContain('El repositorio es privado');
     const answer = {
@@ -485,14 +507,11 @@ describe('una persona nueva', () => {
       ],
       team: [{ id: 'jefe', name: 'Maestra', room: 'Banco de trabajo' }],
     };
-    await mia.screenshot({ path: '/tmp/ai.png' });
     await mia
-      .getByLabel('2. Pega aquí su respuesta')
+      .getByLabel('Pega aquí su respuesta')
       .fill(`Aquí tienes:\n\`\`\`json\n${JSON.stringify(answer)}\n\`\`\``);
     await mia.waitForSelector('.edit-status >> text=Hecho: 2 salas y un agente');
     await mia.waitForSelector('.edit-panel summary >> text=Control de calidad');
-    await mia.waitForTimeout(1500);
-    await mia.screenshot({ path: '/tmp/ai2.png' });
     await mia.click('.edit-panel .back');
     await mia.click('.tabs >> text=Ciudad');
     await mia.getByLabel('Dirección', { exact: true }).fill('ciudad-mia');

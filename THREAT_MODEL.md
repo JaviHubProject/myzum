@@ -65,7 +65,7 @@ Supuestos:
  GitHub ─(6) POST /webhooks ─▶ Worker (HMAC) ─┘
  Worker ─(7) GitHub, solo al entrar (OAuth → /user). Sin clave privada ni tokens de instalación
  Equipo del dueño ─(9) editor en 127.0.0.1, servicio que despliega (ADR 0032, 0033, 0038)
- Agentes de IA del dueño ─(10) POST /api/equipo ─▶ Worker (llave por edificio, ADR 0045)
+ Agentes de IA del dueño ─(10) POST /api/equipo* ─▶ Worker (llave por edificio, ADR 0045, 0052)
  CI ─(8) GitHub Actions → release firmado (SBOM + procedencia SLSA)
 ```
 
@@ -219,15 +219,18 @@ clave: todo llega por webhooks firmados. La actividad se obtiene de
 | T59 | I      | Las claves de la GitHub App se filtran al ponerla en marcha                      | Van de GitHub a Cloudflare sin pasar por disco, argumentos ni errores; la clave privada se descarta (ADR 0038)          | `platform.test.ts`                 |
 | T60 | S      | Una web ajena cuela su propia App en la plataforma                               | `state` aleatorio, de un solo uso y de una hora                                                                         | `platform.test.ts`                 |
 
-### 5.17 El equipo de agentes en directo (frontera 10, ADR 0045)
+### 5.17 El equipo de agentes en directo (frontera 10, ADR 0045, 0052)
 
-| ID  | STRIDE | Amenaza                                                                         | Mitigación                                                                                                                                                               | Verificación                                  |
-| --- | ------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| T62 | I      | Lo que se le pide al agente, el código, las órdenes o las rutas acaban en Myzum | Se recorta en el equipo de su dueño, campo a campo, y el servidor rechaza cualquier campo o valor fuera de la lista                                                      | Canarios en `equipo.test.ts` y `crew.test.ts` |
-| T63 | S      | Alguien se hace pasar por el equipo de otro                                     | Llave de 256 bits por edificio; solo se guarda su SHA-256; el aviso dice a qué página va; se anula al momento, y con ella lo que contó                                   | `crew.test.ts`                                |
-| T64 | I      | Quien no debe ve en qué trabaja el equipo                                       | Solo en el modo completo; ni la página pública ni el modo seguro dicen que exista                                                                                        | `crew.test.ts`, `journey.e2e.ts`              |
-| T65 | D      | Un equipo que avisa sin parar gasta la cuota gratuita                           | Un aviso cada 10 s por encargo, límite por llave y minuto, y 4.000 escrituras al día por página                                                                          | `crew.test.ts`, `equipo.test.ts`              |
-| T66 | E      | El hook que viene en el repo hace algo en el equipo de quien lo abre            | No tiene dependencias, no ejecuta nada de lo que recibe y sin haber conectado antes no manda nada. Está en `.claude/`, zona de control, así que un cambio ajeno se marca | `equipo.test.ts`                              |
+| ID  | STRIDE | Amenaza                                                                         | Mitigación                                                                                                                                                                                                                                                          | Verificación                                     |
+| --- | ------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| T62 | I      | Lo que se le pide al agente, el código, las órdenes o las rutas acaban en Myzum | Se recorta en el equipo de su dueño, campo a campo, y el servidor rechaza cualquier campo o valor fuera de la lista                                                                                                                                                 | Canarios en `equipo.test.ts` y `crew.test.ts`    |
+| T63 | S      | Alguien se hace pasar por el equipo de otro                                     | Llave de 256 bits por edificio; solo se guarda su SHA-256; el aviso dice a qué página va; se anula al momento, y con ella lo que contó                                                                                                                              | `crew.test.ts`                                   |
+| T64 | I      | Quien no debe ve en qué trabaja el equipo                                       | Solo en el modo completo; ni la página pública ni el modo seguro dicen que exista                                                                                                                                                                                   | `crew.test.ts`, `journey.e2e.ts`                 |
+| T65 | D      | Un equipo que avisa sin parar gasta la cuota gratuita                           | Un aviso cada 10 s por encargo, límite por llave y minuto, y 4.000 escrituras al día por página                                                                                                                                                                     | `crew.test.ts`, `equipo.test.ts`                 |
+| T66 | E      | El script hace algo de más en el equipo de quien lo ejecuta                     | Sin dependencias, sin minificar y no ejecuta nada de lo que recibe. Sin haber conectado antes no manda nada. No se actualiza solo. Solo escribe en su carpeta y, sin tocar lo ajeno, en los ajustes de la IA elegida. Su código está en `.claude/`, zona de control | `equipo.test.ts`                                 |
+| T71 | S      | Alguien usa el código de otro para conectar su propio equipo                    | 256 bits, un solo uso, 15 minutos y un edificio; solo se guarda su SHA-256; al conectarse sale en el editor con su fecha y se anula ahí                                                                                                                             | `crew.test.ts`                                   |
+| T72 | T      | Una llave robada, o una IA engañada, cambia la oficina que ve la gente          | La propuesta no publica nada: espera a su dueño, se coloca en el borrador y se puede deshacer. Solo se copian campos conocidos, y se pinta como texto                                                                                                               | `crew.test.ts`, `plan.test.ts`, `journey.e2e.ts` |
+| T73 | T, E   | La respuesta de una instancia ajena decide qué archivo se cambia en el equipo   | Solo se acepta una IA de la lista y una dirección con la forma esperada; las rutas están en el script                                                                                                                                                               | `equipo.test.ts`                                 |
 
 ### 5.18 Departamentos y recorrido de cada proyecto (ADR 0048, 0049)
 
@@ -264,6 +267,8 @@ clave: todo llega por webhooks firmados. La actividad se obtiene de
     título de cada encargo, si se activa, lo escribe un agente: puede decir de más (ADR 0045).
 11. **Un repo con cientos de trabajos por cambio gasta peticiones.** Los topes frenan lo que se guarda, no lo que
     GitHub manda, también desde una copia. GitHub pide aprobar los builds de quien colabora por primera vez (ADR 0049).
+12. **Conectar una IA es ejecutar un archivo que sirve ese Myzum.** Si la instancia es de otro o la han tomado, puede
+    servir otra cosa. Se puede leer antes, y el instalado solo cambia al conectar otra carpeta (ADR 0052).
 
 ## 7. Cuándo revisar este documento
 

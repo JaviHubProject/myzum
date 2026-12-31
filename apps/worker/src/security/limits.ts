@@ -56,9 +56,17 @@ export const limited =
     await next();
   };
 
-/** Un equipo de agentes, por su llave: aunque avise sin parar, no deja a su dueño sin poder guardar. */
-export async function mayTell(env: LimitEnv, hash: string): Promise<boolean> {
-  return !env.LIMIT_WRITE || (await env.LIMIT_WRITE.limit({ key: `crew:${hash}` })).success;
+/**
+ * Un equipo de agentes, por su llave: aunque avise sin parar, no deja a su dueño sin poder guardar.
+ * Proponer una oficina es de una vez, y cada propuesta escribe en la base de todos: `LIMIT_RARE`.
+ */
+export async function mayTell(
+  env: LimitEnv,
+  hash: string,
+  kind: 'LIMIT_WRITE' | 'LIMIT_RARE',
+): Promise<boolean> {
+  const limit = env[kind];
+  return !limit || (await limit.limit({ key: `crew:${hash}` })).success;
 }
 
 /** Lo mismo, contando por cuenta: quien ya está dentro no se esconde cambiando de red. */

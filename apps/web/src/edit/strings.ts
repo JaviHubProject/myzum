@@ -1,4 +1,3 @@
-import type { CrewNames } from './draft.ts';
 import type {
   AgentLook,
   AgentRole,
@@ -201,31 +200,18 @@ export interface EditStrings {
     furnish: string;
     addRoom: string;
     ai: string;
+    aiHint: string;
+    aiNow: (n: number) => string;
+    aiConnect: string;
+    aiSee: string;
     roomKind: string;
     kinds: Record<RoomKind, string>;
     lastRoom: string;
     noOffice: string;
   };
   crew: {
-    title: string;
-    hint: string;
-    hire: string;
-    hired: (names: string[]) => string;
-    hiredNow: string;
-    names: CrewNames;
-    saveFirst: string;
-    order: string;
-    print: string;
-    printHint: string;
-    connect: string;
-    wrong: string;
-    connected: string;
-    refused: string;
-    failed: string;
-    key: string;
-    drop: string;
-    sure: string;
     dropped: string;
+    refused: string;
     post: string;
     postHint: string;
   };
@@ -614,7 +600,15 @@ const es: EditStrings = {
     dropRoom: 'Quitar sala',
     furnish: 'Colocar los muebles',
     addRoom: 'Añadir sala',
-    ai: 'Que la monte mi IA',
+    ai: 'Tu IA en esta oficina',
+    aiHint:
+      'Claude Code, Codex, Cursor, Gemini, Copilot u otra: propone las salas según tu proyecto y se la ve trabajar en directo.',
+    aiNow: (n) =>
+      n === 1
+        ? 'Hay una IA conectada. Se la ve trabajar con un código tuyo con detalle.'
+        : `Hay ${n} IA conectadas. Se las ve trabajar con un código tuyo con detalle.`,
+    aiConnect: 'Conectar mi IA',
+    aiSee: 'Ver o cambiar mi IA',
     roomKind: 'Tipo',
     kinds: {
       frontend: 'Interfaz',
@@ -636,36 +630,11 @@ const es: EditStrings = {
     noOffice: 'Este tipo de oficina todavía no está construido.',
   },
   crew: {
-    title: 'Agentes de IA en directo',
-    hint: 'Si trabajas con Claude Code, cada agente puede ser un personaje: se le ve en su mesa y qué está haciendo. Solo lo ve quien tenga un código tuyo con detalle. Nunca salen lo que le pides, el código ni los archivos.',
-    hire: 'Poner a mi equipo en la oficina',
-    hired: (names) => `En esta oficina: ${names.join(', ')}.`,
-    hiredNow: 'Tu equipo ya tiene mesa. Guarda para que cuente.',
-    names: {
-      jefe: 'Jefe',
-      desarrollador: 'Desarrollador',
-      qa: 'QA',
-      'revisor-seguridad': 'Revisor',
-    },
-    saveFirst: 'Guarda tu ciudad y podrás conectar tu equipo.',
-    order:
-      'En el ordenador donde usas Claude Code, en una terminal dentro de la carpeta del proyecto, ejecuta esto y pega abajo la huella que te da:',
-    print: 'Huella de tu equipo',
-    printHint:
-      'Son 64 letras y números. Te la da la orden «conectar» en el ordenador donde trabaja Claude Code. La llave no sale de allí.',
-    connect: 'Conectar',
-    wrong: 'Eso no es una huella: son 64 letras y números.',
-    connected: 'Conectado. En cuanto un agente trabaje, se le verá en la oficina.',
-    refused:
-      'No se ha podido. Si esa huella ya estaba puesta, ejecuta la orden otra vez para tener una nueva.',
-    failed: 'No se han podido cargar tus equipos. Recarga la página.',
-    key: 'Equipo conectado',
-    drop: 'Anular',
-    sure: 'Pulsa otra vez',
-    dropped: 'Anulado. Ese equipo ya no puede contar nada.',
+    dropped: 'Anulada. Ya no puede contar nada.',
+    refused: 'No se ha podido. Prueba otra vez en un momento.',
     post: 'Agente de IA al que representa',
     postHint:
-      'El nombre de su puesto en Claude Code, como «qa». La sesión principal es «jefe». Vacío, ninguno.',
+      'El nombre de ese agente en tu IA, como «qa». La sesión principal es «jefe». Vacío, ninguno.',
   },
   furnish: {
     back: 'Volver a la oficina',
@@ -1078,7 +1047,15 @@ const en: EditStrings = {
     dropRoom: 'Remove room',
     furnish: 'Arrange the furniture',
     addRoom: 'Add room',
-    ai: 'Let my AI set it up',
+    ai: 'Your AI in this office',
+    aiHint:
+      'Claude Code, Codex, Cursor, Gemini, Copilot or another: it suggests the rooms from your project and people see it working live.',
+    aiNow: (n) =>
+      n === 1
+        ? 'One AI is connected. It is seen working with a detailed code from you.'
+        : `${n} AIs are connected. They are seen working with a detailed code from you.`,
+    aiConnect: 'Connect my AI',
+    aiSee: 'See or change my AI',
     roomKind: 'Type',
     kinds: {
       frontend: 'Frontend',
@@ -1100,36 +1077,11 @@ const en: EditStrings = {
     noOffice: 'This kind of office has not been built yet.',
   },
   crew: {
-    title: 'AI agents, live',
-    hint: 'If you work with Claude Code, each agent can be a character: people see it at its desk and what it is doing. Only those with a detailed code from you can see it. What you ask, the code and the files never leave.',
-    hire: 'Bring my team into the office',
-    hired: (names) => `In this office: ${names.join(', ')}.`,
-    hiredNow: 'Your team has a desk. Save to make it count.',
-    names: {
-      jefe: 'Lead',
-      desarrollador: 'Developer',
-      qa: 'QA',
-      'revisor-seguridad': 'Reviewer',
-    },
-    saveFirst: 'Save your city and you will be able to connect your team.',
-    order:
-      'On the computer where you use Claude Code, in a terminal inside the project folder, run this and paste below the fingerprint it gives you:',
-    print: 'Fingerprint of your team',
-    printHint:
-      '64 letters and numbers. The “conectar” command gives it to you on the computer where Claude Code works. The key never leaves it.',
-    connect: 'Connect',
-    wrong: 'That is not a fingerprint: it has 64 letters and numbers.',
-    connected: 'Connected. As soon as an agent works, it will show in the office.',
-    refused:
-      'It did not work. If that fingerprint was already in use, run the command again to get a new one.',
-    failed: 'Your teams could not be loaded. Reload the page.',
-    key: 'Team connected',
-    drop: 'Revoke',
-    sure: 'Press again',
-    dropped: 'Revoked. That team can no longer say anything.',
+    dropped: 'Revoked. It can no longer say anything.',
+    refused: 'It did not work. Try again in a moment.',
     post: 'AI agent it stands for',
     postHint:
-      'The name of its job in Claude Code, such as “qa”. The main session is “jefe”. Empty for none.',
+      'The name of that agent in your AI, such as “qa”. The main session is “jefe”. Empty for none.',
   },
   furnish: {
     back: 'Back to the office',

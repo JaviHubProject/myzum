@@ -381,31 +381,6 @@ export function newAgent(project: Project, name: string, where?: string): Agent 
   return agent;
 }
 
-/** El equipo de quien trabaja con Claude Code: cada puesto, un personaje (ADR 0045). */
-const CREW = [
-  { crew: 'jefe', role: 'devops', kind: 'cicd', look: 'robot' },
-  { crew: 'desarrollador', role: 'backend', kind: 'backend', look: undefined },
-  { crew: 'qa', role: 'frontend', kind: 'frontend', look: undefined },
-  { crew: 'revisor-seguridad', role: 'security', kind: 'security', look: undefined },
-] as const;
-export type CrewNames = Record<(typeof CREW)[number]['crew'], string>;
-
-/** Da un personaje a cada puesto que no lo tenga: el que ya está en su sala o, si no, uno nuevo. */
-export function hireCrew(project: Project, names: CrewNames): void {
-  const { rooms, agents } = own(project);
-  for (const { crew, role, kind, look } of CREW) {
-    if (agents.some((a) => a.crew === crew)) continue;
-    const room = rooms.find((r) => r.kind === kind);
-    const agent =
-      agents.find((a) => a.role === role && !a.crew) ??
-      (agents.length < 12 ? newAgent(project, names[crew], room?.id) : null) ??
-      agents.find((a) => !a.crew);
-    if (!agent) return;
-    Object.assign(agent, { crew, role, name: names[crew] });
-    if (look) agent.look = look;
-  }
-}
-
 export function newRoom(project: Project, kind: RoomKind, name: LocalizedText): Room {
   const { rooms } = own(project);
   const room: Room = {
