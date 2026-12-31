@@ -51,3 +51,4 @@ sustituidas por la nueva.
 | [0048](0048-departamentos-y-recorrido-reales.md)                 | Departamentos y recorrido reales de cada proyecto                                       |
 | [0049](0049-trabajos-de-cada-workflow.md)                        | Los trabajos dentro de cada workflow                                                    |
 | [0050](0050-anadir-repos-privados.md)                            | Añadir un proyecto privado desde la lista                                               |
+| [0051](0051-la-oficina-la-propone-tu-ia.md)                      | La oficina la propone tu IA                                                             |

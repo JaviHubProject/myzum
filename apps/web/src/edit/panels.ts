@@ -50,6 +50,7 @@ import type { Form } from './fields.ts';
 import { githubPanel, guestsPanel, optIn } from './guests.ts';
 import type { Guests } from './guests.ts';
 import type * as Furnishing from './furnish.ts';
+import type * as Helping from './ai.ts';
 import { crewPanel } from './crew.ts';
 import type { CrewDesk } from './crew.ts';
 import { connectNote, pickPanel } from './pick.ts';
@@ -62,7 +63,14 @@ export type ProjectTab = keyof EditStrings['projectTabs'];
 /** Qué se está editando. */
 export type Place =
   | { at: 'home'; tab: HomeTab; /** Eligiendo qué proyectos construir. */ pick?: boolean }
-  | { at: 'project'; id: string; tab: ProjectTab; agent?: string; room?: string };
+  | {
+      at: 'project';
+      id: string;
+      tab: ProjectTab;
+      agent?: string;
+      room?: string;
+      /** La pantalla de su IA. */ ai?: true;
+    };
 
 /** Lo que un panel necesita del editor. */
 export interface Desk {
@@ -669,6 +677,7 @@ const roomName = (kind: RoomKind): LocalizedText => ({
 /** La oficina, sala a sala: de qué tipo es cada una y quién trabaja en ella. */
 /** El plano y el catálogo de muebles: se descargan al abrir la primera sala. */
 let furnishing: typeof Furnishing | null = null;
+let helping: typeof Helping | undefined;
 
 /** Real, simulado o en calma: lo decide el dueño para cada edificio (ADR 0046). */
 function showsField(d: Desk, p: Project): HTMLElement {
@@ -691,7 +700,7 @@ function people(
   d: Desk,
   p: Project,
   path: string,
-  { agent: chosen, room }: { agent?: string; room?: string },
+  { agent: chosen, room, ai }: { agent?: string; room?: string; ai?: true },
 ): HTMLElement[] {
   const { s, form } = d;
   const t = s.people;
@@ -728,6 +737,17 @@ function people(
       agents.length < MOST.agents ? h('li', {}, add) : null,
     );
   };
+  if (ai && helping) return helping.aiPanel(d, p);
+  if (ai) {
+    void import('./ai.ts').then(
+      (m) => {
+        helping = m;
+        d.go({ at: 'project', id: p.id, tab: 'people', ai });
+      },
+      () => d.say(s.furnish.loading),
+    );
+    return [h('p', { class: 'hint' }, s.furnish.loading)];
+  }
   const inside = rooms.find((r) => r.id === room);
   if (inside && furnishing) return furnishing.furnishPanel(d, p, inside);
   if (inside) {
@@ -792,6 +812,7 @@ function people(
     h('p', { class: 'hint' }, t.hint),
     current ? person(d, p, current, `${path}.agents.${at}`, card) : null,
     h('h3', {}, t.rooms(rooms.length, MOST.rooms)),
+    button(t.ai, () => d.go({ at: 'project', id: p.id, tab: 'people', ai: true }), 'main build'),
     ...list,
     rooms.length < MOST.rooms
       ? button(t.addRoom, () =>
