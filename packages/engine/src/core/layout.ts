@@ -6,7 +6,15 @@ import type {
   RoomItem,
   RoomKind,
 } from '@myzum/shared';
-import { checkItems, entriesOf, footprint, stand, USUAL_ITEMS, walkable } from './furniture.ts';
+import {
+  checkItems,
+  entriesOf,
+  footprint,
+  stand,
+  USUAL_ITEMS,
+  usualItems,
+  walkable,
+} from './furniture.ts';
 import type { CellRect } from './grid.ts';
 import { buildGrid, freeCells, isCommon } from './preset.ts';
 import type { AgentDef, FurnitureDef, PresetDef, RoomDef, SeatDef } from './preset.ts';
@@ -182,7 +190,8 @@ function split(
 
 /** Lleva los muebles de la muestra a su sala. Lo que estaba en una esquina sigue en la esquina. */
 function furnish(plan: PresetDef, from: PresetDef, { room, model, rect }: Placed): void {
-  const items = room.items ?? (model.id.startsWith('@') ? USUAL_ITEMS[room.kind] : undefined);
+  const items =
+    room.items ?? (model.id.startsWith('@') ? usualItems(room.kind, rect.w) : undefined);
   if (items) return arrange(plan, { ...room, items }, rect);
   const base = model.rect;
   // En una sala doble, lo del lado derecho es un conjunto (mesa y bancos) y se mueve junto.
@@ -210,6 +219,8 @@ function furnish(plan: PresetDef, from: PresetDef, { room, model, rect }: Placed
     const at = move(s.at);
     plan.lounge.push({ ...s, id: `${room.id}-${s.id}`, room: room.id, at });
   }
+  const more = usualItems(room.kind, rect.w).slice(USUAL_ITEMS[room.kind].length);
+  if (more.length) arrange(plan, { ...room, items: more }, rect);
   const makesCoffee = from.coffeeSpots.filter((c) => inside(c, base));
   plan.coffeeSpots.push(...makesCoffee.map((c) => move(c)));
 }
