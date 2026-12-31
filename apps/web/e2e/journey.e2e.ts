@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from 'playwright-core';
@@ -248,11 +248,13 @@ describe('una persona nueva', () => {
   });
 
   it('conecta a su equipo de agentes y se les ve trabajar, solo a quien tiene un código', async () => {
-    const home = mkdtempSync(join(tmpdir(), 'myzum-ia-'));
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'myzum-ia-')));
+    const work = join(home, 'compilador');
+    mkdirSync(work);
     const env = { PATH: process.env['PATH'], HOME: home, NODE_NO_WARNINGS: '1' };
     /** Lo que haría la IA: ejecutar en la carpeta del proyecto lo que dice el mensaje. */
     const sh = (order: string, input = '') =>
-      execSync(order, { cwd: home, env, input, encoding: 'utf8' });
+      execSync(order, { cwd: work, env, input, encoding: 'utf8' });
     const grace = await signIn(51, 'grace');
     await grace.click('text=Editar mi ciudad');
     await grace.click('.buildings .open >> nth=0');
@@ -277,7 +279,7 @@ describe('una persona nueva', () => {
       rooms: [{ kind: 'testing', es: 'Banco de pruebas' }],
       team: [{ id: 'jefe', name: 'Capitana', room: 'Banco de pruebas' }],
     };
-    writeFileSync(join(home, 'myzum-oficina.json'), JSON.stringify(plan));
+    writeFileSync(join(work, 'myzum-oficina.json'), JSON.stringify(plan));
     sh(/node .+ proponer .+/.exec(said)?.[0] ?? '');
     // Se coloca sola en el borrador, y no se publica hasta guardar.
     await grace.waitForSelector('.edit-status >> text=Hecho: una sala y un agente');
@@ -293,7 +295,7 @@ describe('una persona nueva', () => {
       sh(
         hooks[event]?.[0]?.hooks[0]?.command ?? '',
         JSON.stringify({
-          ...{ hook_event_name: event, session_id: 'una', cwd: realpathSync(home), ...over },
+          ...{ hook_event_name: event, session_id: 'una', cwd: work, ...over },
         }),
       );
     does('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'CANARY' } });
