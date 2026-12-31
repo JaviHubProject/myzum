@@ -20,11 +20,11 @@ export const repoDetails = repoFacts.pick({ id: true, name: true }).extend({
   /** Salas que tienen sentido según sus lenguajes. Falta si no se sabe. */
   rooms: z.array(roomKind).max(12).optional(),
   /**
-   * Las partes que tiene de verdad (ADR 0048): sus carpetas, si es público, y sus automatismos. El
-   * nombre es el suyo en el repo.
+   * Los departamentos que le corresponden (ADR 0048, 0053), según sus carpetas, si es público, y sus
+   * automatismos.
    */
   parts: z
-    .array(z.strictObject({ kind: roomKind, name: safeText(40) }))
+    .array(z.strictObject({ kind: roomKind, name: safeText(40), en: safeText(40).optional() }))
     .max(10)
     .optional(),
 });

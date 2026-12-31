@@ -1,4 +1,4 @@
-import { parsePageConfig } from '@myzum/shared';
+import { MAX_OFFICE_ROOMS, parsePageConfig } from '@myzum/shared';
 import { describe, expect, it } from 'vitest';
 import { newProject, own, starter } from '../src/edit/draft.ts';
 import { applyPlan, planPrompt, readPlan } from '../src/edit/plan.ts';
@@ -88,6 +88,8 @@ describe('la oficina que propone una IA (ADR 0051)', () => {
     expect(plan?.team).toEqual([{ id: 'jefe', name: 'Jefe', room: -1 }]);
     const crowd = Array.from({ length: 30 }, (_, i) => ({ id: `a${i}`, name: 'A' }));
     expect(readPlan(JSON.stringify({ rooms: ANSWER.rooms, team: crowd }))?.team).toHaveLength(12);
+    const pieces = Array.from({ length: 10 }, (_, i) => ({ kind: 'docs', es: `Pieza ${i}` }));
+    expect(readPlan(JSON.stringify({ rooms: pieces }))?.rooms).toHaveLength(MAX_OFFICE_ROOMS);
     const half = readPlan(JSON.stringify({ rooms: [{ kind: 'docs', es: `${'x'.repeat(39)}🐻` }] }));
     expect(half?.rooms[0]?.name.es).toBe('x'.repeat(39));
     for (const junk of [

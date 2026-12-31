@@ -74,6 +74,8 @@ export const crewLink = z.strictObject({
   hash: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
+/** Departamentos, no piezas del proyecto (ADR 0053). Su dueño puede añadir más a mano. */
+export const MAX_OFFICE_ROOMS = 6;
 /** El comedor y la recepción ya están: no se proponen. */
 const workKind = roomKind.exclude(['kitchen', 'reception']);
 
@@ -87,7 +89,7 @@ export const officePlan = z.object({
   rooms: z
     .array(z.object({ kind: workKind, es: safeText(40), en: safeText(40).optional() }))
     .min(1)
-    .max(10),
+    .max(MAX_OFFICE_ROOMS),
   team: z
     .array(z.object({ id: safeText(80), name: safeText(30), room: safeText(40) }))
     .max(12)

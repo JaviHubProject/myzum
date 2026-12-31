@@ -201,7 +201,7 @@ function untouched(project: Project): boolean {
 }
 
 /**
- * Una sala por cada parte de verdad del proyecto, con su nombre (ADR 0048). Los personajes se quedan:
+ * Una sala por departamento, con su nombre (ADR 0048, 0053). Los personajes se quedan:
  * cada uno va a una sala de lo suyo, y a las que queden vacías llega alguien.
  */
 export function settle(project: Project, parts: Parts): void {
@@ -213,11 +213,16 @@ export function settle(project: Project, parts: Parts): void {
     return at < 0 ? undefined : free.splice(at, 1)[0];
   };
   const ids: string[] = [];
-  const next: Room[] = parts.map(({ kind, name }) => {
+  const next: Room[] = parts.map(({ kind, name, en }) => {
     const was = reuse(kind);
     const id = was?.id ?? freshId(name, [...rooms.map((r) => r.id), ...ids], 'sala');
     ids.push(id);
-    return { ...(was?.items && { items: was.items }), id, kind, name: { es: name } };
+    return {
+      ...(was?.items && { items: was.items }),
+      id,
+      kind,
+      name: { es: name, ...(en && { en }) },
+    };
   });
   // El comedor y la recepción no son departamentos: se quedan como estén.
   next.push(...rooms.filter((r) => isCommon(r.kind)).slice(0, 12 - next.length));
