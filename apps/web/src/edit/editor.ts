@@ -297,6 +297,7 @@ export function editorView(o: EditorOptions): LiveView {
     keys: team?.keys ?? [],
     plans: team?.plans ?? [],
     failed: team === null,
+    live: () => see.click(),
     code: (projectId, ai) => newCrewCode(o.user, { projectId, ai }),
     look: async () => {
       const now = await loadCrew();

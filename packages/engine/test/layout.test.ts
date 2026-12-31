@@ -65,6 +65,22 @@ describe('layoutOffice', () => {
     expect(mine.furniture.filter((f) => f.model === 'chairDesk')).toHaveLength(6);
   });
 
+  it('una sala que se ensancha no queda medio vacía', () => {
+    for (const kind of ['infra', 'backend'] as const) {
+      const work = (['ai', 'backend', 'testing', 'security', kind] as const).map((k, i) =>
+        room(`s${i}`, k),
+      );
+      const plan = layout([...work, room('k', 'kitchen'), room('r', 'reception')]);
+      const wide = plan.rooms.find((r) => r.id === 's4')!.rect;
+      expect(wide.w).toBeGreaterThanOrEqual(13);
+      const far = [...plan.furniture, ...plan.procedural].filter(
+        (f) => f.room === 's4' && f.at.i >= wide.x + 7,
+      );
+      expect(far.length, kind).toBeGreaterThanOrEqual(3);
+      expect(plan.lounge.some((l) => l.room === 's4')).toBe(true);
+    }
+  });
+
   it('con cualquier config válida: caben todos, no se pisan y se llega a todas partes', () => {
     const rooms = fc.uniqueArray(
       fc.record({

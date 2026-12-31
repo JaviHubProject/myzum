@@ -285,6 +285,15 @@ describe('una persona nueva', () => {
     await grace.waitForSelector('.edit-status >> text=Hecho: una sala y un agente');
     await grace.waitForSelector('.edit-panel summary >> text=Banco de pruebas');
     expect(await (await fetch(`${ORIGIN}/api/p/ciudad-grace`)).text()).not.toContain('Capitana');
+    // La plantilla: se ve quién sobra, y de un clic se queda solo su equipo.
+    const crowd = grace.locator('.staff li');
+    expect(await crowd.count()).toBeGreaterThan(1);
+    await grace.locator('.staff').scrollIntoViewIfNeeded();
+    await grace.waitForTimeout(1200);
+    await grace.screenshot({ path: '/tmp/s1.png' });
+    await grace.click('.edit-panel button >> text=Dejar solo a mi equipo de IA');
+    await grace.waitForSelector('.edit-status >> text=Fuera de la plantilla');
+    expect(await crowd.allInnerTexts()).toEqual([expect.stringContaining('Capitana')]);
     await saved(grace);
 
     // Desde aquí, lo que cuentan los hooks que ha dejado puestos.
@@ -301,9 +310,7 @@ describe('una persona nueva', () => {
     does('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'CANARY' } });
 
     // Al entrar ya se ve lo que está haciendo, y lo siguiente llega solo.
-    await grace.click('.edit-panel .back');
-    await grace.click('.tabs >> text=Invitados');
-    await grace.click('text=Ver mi ciudad en directo');
+    await grace.click('.edit-panel button >> text=Verla trabajar en directo');
     await grace.waitForSelector('.city.ready');
     await grace.click('.enter');
     await grace.waitForSelector('.office.ready');

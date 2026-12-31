@@ -204,6 +204,14 @@ export interface EditStrings {
     aiNow: (n: number) => string;
     aiConnect: string;
     aiSee: string;
+    aiLive: string;
+    staff: (now: number, most: number) => string;
+    staffHint: string;
+    trim: (names: string[]) => string;
+    leave: string;
+    left: (names: string[]) => string;
+    standsFor: (post: string) => string;
+    standsForNone: string;
     roomKind: string;
     kinds: Record<RoomKind, string>;
     lastRoom: string;
@@ -605,10 +613,20 @@ const es: EditStrings = {
       'Claude Code, Codex, Cursor, Gemini, Copilot u otra: propone las salas según tu proyecto y se la ve trabajar en directo.',
     aiNow: (n) =>
       n === 1
-        ? 'Hay una IA conectada. Se la ve trabajar con un código tuyo con detalle.'
-        : `Hay ${n} IA conectadas. Se las ve trabajar con un código tuyo con detalle.`,
+        ? 'Hay una IA conectada. Aquí los personajes solo pasean: se la ve trabajar en tu ciudad. La ves tú y quien tenga un código tuyo con detalle.'
+        : `Hay ${n} IA conectadas. Aquí los personajes solo pasean: se las ve trabajar en tu ciudad. Las ves tú y quien tenga un código tuyo con detalle.`,
     aiConnect: 'Conectar mi IA',
     aiSee: 'Ver o cambiar mi IA',
+    aiLive: 'Verla trabajar en directo',
+    staff: (now, most) => `Plantilla: ${now} de ${most}`,
+    staffHint: 'Quién trabaja aquí y en qué departamento. Cámbialo o quita a quien sobre.',
+    trim: (names) =>
+      `Dejar solo a mi equipo de IA (se va${names.length > 1 ? 'n' : ''} ${names.join(', ')})`,
+    leave: 'Quitar',
+    left: (names) =>
+      `Fuera de la plantilla: ${names.join(', ')}. Con Deshacer vuelve${names.length > 1 ? 'n' : ''}.`,
+    standsFor: (post) => `Es «${post}» en tu IA: se le ve cuando trabaja.`,
+    standsForNone: 'No es ningún agente de tu IA. Solo reacciona a lo que pasa en GitHub.',
     roomKind: 'Tipo',
     kinds: {
       frontend: 'Interfaz',
@@ -1052,10 +1070,19 @@ const en: EditStrings = {
       'Claude Code, Codex, Cursor, Gemini, Copilot or another: it suggests the rooms from your project and people see it working live.',
     aiNow: (n) =>
       n === 1
-        ? 'One AI is connected. It is seen working with a detailed code from you.'
-        : `${n} AIs are connected. They are seen working with a detailed code from you.`,
+        ? 'One AI is connected. Here the characters just walk around: it is seen working in your city, by you and by those with a detailed code from you.'
+        : `${n} AIs are connected. Here the characters just walk around: they are seen working in your city, by you and by those with a detailed code from you.`,
     aiConnect: 'Connect my AI',
     aiSee: 'See or change my AI',
+    aiLive: 'Watch it work live',
+    staff: (now, most) => `Staff: ${now} of ${most}`,
+    staffHint:
+      'Who works here and in which department. Move people or remove those you do not need.',
+    trim: (names) => `Keep only my AI team (${names.join(', ')} will leave)`,
+    leave: 'Remove',
+    left: (names) => `No longer on the staff: ${names.join(', ')}. Undo brings them back.`,
+    standsFor: (post) => `It is “${post}” in your AI: people see it when it works.`,
+    standsForNone: 'It is not an agent of your AI. It only reacts to what happens on GitHub.',
     roomKind: 'Type',
     kinds: {
       frontend: 'Frontend',

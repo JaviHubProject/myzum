@@ -539,3 +539,17 @@ export function walkable(
   }
   return best;
 }
+
+/**
+ * Los muebles con los que viene una sala de ese ancho. La última de cada fila se ensancha: en cada
+ * trozo de más va un rincón de reunión, para que no quede medio vacía.
+ */
+export function usualItems(kind: RoomKind, width: number): readonly RoomItem[] {
+  if (kind === 'kitchen' || kind === 'reception') return USUAL_ITEMS[kind];
+  const more: RoomItem[] = [];
+  // Una sala mide seis, y con su tabique, siete. Las puertas caen en la cuarta celda: queda libre.
+  for (let x = 7; x + 6 <= width; x += 7) {
+    more.push(item('round', x, 1), item('board', x + 1, 5, 2), item('palm', x, 5));
+  }
+  return [...USUAL_ITEMS[kind], ...more];
+}

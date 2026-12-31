@@ -695,6 +695,56 @@ function showsField(d: Desk, p: Project): HTMLElement {
   );
 }
 
+/** Toda la gente de la oficina junta: dónde trabaja cada uno, a quién representa y quién sobra. */
+function staff(d: Desk, p: Project): (HTMLElement | null)[] {
+  const t = d.s.people;
+  const { rooms, agents } = own(p);
+  const desks = (a: Agent) =>
+    rooms
+      .filter((r) => !isCommon(r.kind) || r.id === a.room)
+      .map((r) => ({ value: r.id, text: textIn(r.name, d.locale) }));
+  const leave = (who: readonly Agent[]) => {
+    d.rebuild(() => (p.agents = agents.filter((a) => !who.includes(a))));
+    d.say(t.left(who.map((a) => a.name)));
+  };
+  const spare = agents.filter((a) => !a.crew);
+  return [
+    h('h3', {}, t.staff(agents.length, MOST.agents)),
+    h('p', { class: 'hint' }, t.staffHint),
+    // Solo si se sabe quién es de su equipo; si no, se irían todos.
+    spare.length && spare.length < agents.length
+      ? button(t.trim(spare.map((a) => a.name)), () => leave(spare))
+      : null,
+    h(
+      'ul',
+      { class: 'staff', role: 'list' },
+      ...agents.map((a) => {
+        const go = button(t.leave, () => leave([a]), 'danger');
+        go.setAttribute('aria-label', `${t.leave}: ${a.name}`);
+        return h(
+          'li',
+          {},
+          selectField(d.form, {
+            label: a.name,
+            hint: a.crew ? t.standsFor(a.crew) : t.standsForNone,
+            value: a.room,
+            options: desks(a),
+            onPick: (v) => d.rebuild(() => (a.room = v)),
+          }),
+          go,
+        );
+      }),
+    ),
+    agents.length < MOST.agents
+      ? button(t.add, () => {
+          let id: string | undefined;
+          d.rebuild(() => (id = newAgent(p, t.fresh)?.id));
+          if (id !== undefined) d.go({ at: 'project', id: p.id, tab: 'people', agent: id });
+        })
+      : null,
+  ];
+}
+
 function people(
   d: Desk,
   p: Project,
@@ -822,6 +872,8 @@ function people(
       () => d.go({ at: 'project', id: p.id, tab: 'people', ai: true }),
       'main build',
     ),
+    team.length ? button(t.aiLive, () => d.crew?.live()) : null,
+    ...staff(d, p),
     h('h3', {}, t.rooms(rooms.length, MOST.rooms)),
     ...list,
     rooms.length < MOST.rooms

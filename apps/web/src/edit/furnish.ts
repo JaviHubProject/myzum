@@ -1,4 +1,4 @@
-import { CATALOG, checkItems, footprint, USUAL_ITEMS } from '@myzum/engine';
+import { CATALOG, checkItems, footprint, usualItems } from '@myzum/engine';
 import type { FurnitureKind, Project, RoomItem } from '@myzum/shared';
 import { h } from '../dom.ts';
 import { textIn } from '../i18n.ts';
@@ -29,7 +29,7 @@ export function furnishPanel(d: Desk, p: Project, room: Room): HTMLElement[] {
   const floor = h('div', { class: 'floor', role: 'group', 'aria-label': t.floor });
   floor.style.gridTemplateColumns = `repeat(${rect.w}, 1fr)`;
   const tools = h('div', { class: 'row' });
-  const now = () => room.items ?? USUAL_ITEMS[room.kind];
+  const now = () => room.items ?? usualItems(room.kind, rect.w);
   /** Por qué no ha podido ser, al lado del plano: la barra de arriba queda lejos. */
   const note = h('p', { class: 'wrong', role: 'alert' });
   const say = (text: string) => note.replaceChildren(text);

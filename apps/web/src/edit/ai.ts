@@ -18,6 +18,8 @@ export interface CrewDesk extends Crew {
   /** Su propuesta ya está colocada. */
   took: (projectId: string) => void;
   drop: (id: string) => void;
+  /** Abre su ciudad con lo que pasa de verdad: aquí no se ve. */
+  live: () => void;
 }
 
 /** El mismo nombre en todos los idiomas. */
