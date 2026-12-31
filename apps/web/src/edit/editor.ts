@@ -44,7 +44,7 @@ import {
 import type { Draft } from './draft.ts';
 import { button, Form } from './fields.ts';
 import type { Guests } from './guests.ts';
-import { fieldPath, panelOf, placeOf } from './panels.ts';
+import { fieldPath, frontOf, panelOf, placeOf } from './panels.ts';
 import type { Desk, Place } from './panels.ts';
 import type { ReadPdf } from './pdf.ts';
 import type { Picker } from './pick.ts';
@@ -130,7 +130,7 @@ export function editorView(o: EditorOptions): LiveView {
     calm: o.calm,
     onTower: (i) => {
       const p = draft.projects[i];
-      if (p && !works.has(p.id)) go({ at: 'project', id: p.id, tab: 'look' });
+      if (p && !works.has(p.id)) go(frontOf(p));
     },
     onAgent: (agent) => {
       if (place.at === 'project') go({ at: 'project', id: place.id, tab: 'people', agent });
