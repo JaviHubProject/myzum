@@ -53,3 +53,4 @@ sustituidas por la nueva.
 | [0050](0050-anadir-repos-privados.md)                            | Añadir un proyecto privado desde la lista                                               |
 | [0051](0051-la-oficina-la-propone-tu-ia.md)                      | La oficina la propone tu IA                                                             |
 | [0052](0052-conectar-cualquier-ia-con-un-mensaje.md)             | Conectar cualquier IA con un mensaje                                                    |
+| [0053](0053-salas-como-departamentos.md)                         | Las salas son departamentos                                                             |

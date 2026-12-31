@@ -316,11 +316,9 @@ describe('los datos de los repos conectados (ADR 0042)', () => {
     const parts = (id: number) =>
       (found.find((r) => r.id === id)?.facts as { parts?: object }).parts;
     expect(parts(962)).toEqual([
-      { kind: 'frontend', name: 'Web' },
-      { kind: 'backend', name: 'Worker' },
-      { kind: 'docs', name: 'Docs' },
-      { kind: 'cicd', name: 'CI/CD' },
-      { kind: 'security', name: 'Seguridad' },
+      { kind: 'backend', name: 'Desarrollo', en: 'Development' },
+      { kind: 'security', name: 'Seguridad', en: 'Security' },
+      { kind: 'cicd', name: 'Sistemas', en: 'Operations' },
     ]);
     expect(parts(960)).toBeUndefined();
     expect(gh.calls.filter((c) => /\/960\/(?:contents|actions)/.test(c.url))).toEqual([]);
@@ -341,7 +339,7 @@ describe('los datos de los repos conectados (ADR 0042)', () => {
     // De `apps` no contesta.
     expect(await read()).toBeUndefined();
     gh.api[`${base}/contents/apps`] = dirs('web');
-    expect((await read())?.map((p) => p.name)).toEqual(['Web', 'Docs']);
+    expect((await read())?.map((p) => p.name)).toEqual(['Desarrollo']);
     // Mirado y sin nada que decir no es lo mismo que no saberlo.
     gh.api[`${base}/contents/`] = dirs('cosas');
     expect(await read()).toEqual([]);

@@ -13,8 +13,8 @@ export interface Plan {
 
 /** Las salas en las que se trabaja; el comedor y la recepción ya están. */
 const KINDS = (Object.keys(ROLE_OF) as RoomKind[]).filter((k) => !isCommon(k));
-/** Con el comedor y la recepción, el tope de una oficina. */
-const MOST_ROOMS = 10;
+/** El mismo que en el servidor: son departamentos, no piezas del proyecto (ADR 0053). */
+const MOST_ROOMS = 6;
 const MOST_TEAM = 12;
 const MOST_TEXT = 40_000;
 
@@ -23,11 +23,11 @@ const MOST_TEXT = 40_000;
  * público: lo demás lo mira ella.
  */
 export function planPrompt(building: string, hidden: boolean, inFile = false): string {
-  return `Mira este proyecto y propón cómo sería su oficina en Myzum, un portfolio en el que cada proyecto es un edificio, cada parte del proyecto una sala y cada agente de IA un personaje. En Myzum se llama «${building}».
+  return `Mira este proyecto y propón cómo sería su oficina en Myzum, un portfolio en el que cada proyecto es un edificio, cada sala un departamento y cada agente de IA un personaje. En Myzum se llama «${building}».
 
 Qué tienes que decidir:
-1. Las salas: de 3 a ${MOST_ROOMS}, una por cada parte que exista de verdad en el proyecto (carpetas, servicios, automatismos). No inventes partes. De cada una, su tipo y un nombre corto, de 40 letras como mucho, en español y en inglés.
-   Tipos: ${KINDS.join(', ')}.
+1. Las salas: son los departamentos de una empresa pequeña que hiciera este proyecto, como Dirección, Desarrollo, Calidad, Seguridad, Sistemas, Diseño o Datos. De 3 a 5 suele bastar, y nunca más de ${MOST_ROOMS}. No hagas una sala por carpeta, servicio o función: la web, la API y el acceso de usuarios los hace el mismo departamento, Desarrollo. Pon solo los que tengan trabajo de verdad aquí, y que cada agente del equipo tenga el suyo. El comedor y la recepción ya están. De cada una, su tipo y un nombre de una o dos palabras, en español y en inglés.
+   Tipos: ${KINDS.join(', ')}. Para Dirección usa ai; para Desarrollo, backend, y para Calidad, testing.
 2. El equipo: los agentes de IA que trabajan en este proyecto. Tú eres "jefe". Si hay subagentes definidos, uno por cada uno, con su nombre exacto en "id". Si no hay, solo "jefe". En "room", el nombre en español de su sala.
 3. Una descripción de una o dos frases, para alguien que no lo conoce, y hasta 8 tecnologías.
 

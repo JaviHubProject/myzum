@@ -118,7 +118,7 @@ describe('web compilada', () => {
     // La pantalla de tu IA, solo al abrirla (ADR 0051).
     const helping = later.filter((f) => f.name.includes('/ai-'));
     expect(helping).toHaveLength(1);
-    expect(weight(helping)).toBeLessThan(6_000);
+    expect(weight(helping)).toBeLessThan(7_000);
     // El validador solo lo pide el editor: ningún otro trozo lo nombra.
     const checking = later.filter((f) => /^assets\/app\/src-[\w-]+\.js$/.test(f.name));
     expect(checking).toHaveLength(1);
