@@ -320,6 +320,11 @@ describe('visita', () => {
     const { page, saved } = await editor();
     expect(await page.locator('.edit-top .save').isDisabled()).toBe(true);
     await page.click('.buildings .open >> nth=0');
+    // Se entra en la oficina, y cómo es por fuera queda al final.
+    const tabs = page.locator('.edit-panel .tabs button');
+    expect(await tabs.allInnerTexts()).toEqual(['Oficina', 'Datos', 'GitHub', 'Edificio']);
+    expect(await text(page, '.fold summary')).toContain('Interfaz');
+    await page.click('.tabs >> text=Edificio');
     await page.click('.pictures >> text=Piña');
     await page.click('.swatches >> nth=0 >> .swatch >> nth=3');
     await page.click('.tabs >> text=Oficina');
@@ -434,6 +439,7 @@ describe('visita', () => {
   ])('el editor cabe en un %s', async (_name, width, height) => {
     const { page } = await editor({ viewport: { width, height }, hasTouch: true });
     await page.tap('.buildings .open >> nth=0');
+    await page.tap('.tabs >> text=Edificio');
     await page.tap('.pictures >> text=Vela');
     await page.tap('.edit-top .save', { trial: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

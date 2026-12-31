@@ -188,7 +188,7 @@ function buildings(d: Desk): HTMLElement[] {
       b.disabled = to < 0 || to >= draft.projects.length;
       return b;
     };
-    const open = button(p.name, () => d.go({ at: 'project', id: p.id, tab: 'look' }), 'open');
+    const open = button(p.name, () => d.go(frontOf(p)), 'open');
     open.setAttribute('aria-label', s.buildings.edit(p.name));
     const upTo = d.works.get(p.id);
     open.disabled = upTo !== undefined;
@@ -986,6 +986,13 @@ export function panelOf(d: Desk, place: Place): HTMLElement[] {
     ...inside,
   ];
 }
+
+/** Al abrir un edificio se entra en su oficina. Si no tiene, lo que hay que ver es por fuera. */
+export const frontOf = (p: Project): Place => ({
+  at: 'project',
+  id: p.id,
+  tab: planOf(p) ? 'people' : 'look',
+});
 
 /** Dónde se corrige un error, según el sitio de la config que señala el servidor. */
 export function placeOf(path: string, draft: Draft): Place {

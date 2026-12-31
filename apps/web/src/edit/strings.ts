@@ -17,7 +17,7 @@ import type { PdfProblem } from './pdf.ts';
 export interface EditStrings {
   title: string;
   tabs: { buildings: string; city: string; cv: string; guests: string; more: string };
-  projectTabs: { look: string; people: string; facts: string; github: string };
+  projectTabs: { people: string; facts: string; github: string; look: string };
   guests: {
     hint: string;
     saveFirst: string;
@@ -329,7 +329,7 @@ export interface EditStrings {
 const es: EditStrings = {
   title: 'Editar mi ciudad',
   tabs: { buildings: 'Edificios', city: 'Ciudad', cv: 'CV', guests: 'Invitados', more: 'Copia' },
-  projectTabs: { look: 'Edificio', people: 'Oficina', facts: 'Datos', github: 'GitHub' },
+  projectTabs: { people: 'Oficina', facts: 'Datos', github: 'GitHub', look: 'Edificio' },
   guests: {
     hint: 'Cualquiera puede ver tu ciudad con su dirección. Lo que pasa de verdad en tus repositorios solo lo ve quien tenga un código tuyo.',
     saveFirst: 'Guarda tu ciudad y podrás invitar.',
@@ -779,7 +779,7 @@ const es: EditStrings = {
 const en: EditStrings = {
   title: 'Edit my city',
   tabs: { buildings: 'Buildings', city: 'City', cv: 'CV', guests: 'Guests', more: 'Backup' },
-  projectTabs: { look: 'Building', people: 'Office', facts: 'Details', github: 'GitHub' },
+  projectTabs: { people: 'Office', facts: 'Details', github: 'GitHub', look: 'Building' },
   guests: {
     hint: 'Anyone can see your city with its address. What is really going on in your repositories is only for people who have a code from you.',
     saveFirst: 'Save your city and you will be able to invite people.',
